@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.htr_registry import InferenceJobInput
+from app.htr_inference import _confidence_provenance
 from app.htr_storage import model_root, resolve_model_key
 
 
@@ -25,3 +26,18 @@ def test_model_storage_resolves_only_under_private_root(monkeypatch, tmp_path):
     path = resolve_model_key("model.safetensors")
     assert path == (root / "model.safetensors").resolve()
     assert path.is_relative_to(root)
+
+
+def test_kraken_confidences_are_preserved_as_raw_uncalibrated_values():
+    mean, values, method = _confidence_provenance([0.8, 0.9, 1.0])
+    assert mean == pytest.approx(0.9)
+    assert values == [0.8, 0.9, 1.0]
+    assert method == "mean_kraken_decoder_output_confidence_uncalibrated"
+
+
+@pytest.mark.parametrize("values", [[float("nan")], [float("inf")], [-0.1], [1.1], []])
+def test_invalid_kraken_confidences_are_not_persisted(values):
+    mean, raw, method = _confidence_provenance(values)
+    assert mean is None
+    assert raw == []
+    assert method is None
