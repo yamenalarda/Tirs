@@ -38,8 +38,16 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   const incomingUrl = new URL(request.url);
+  // The public Pages API keeps its /api prefix, while FastAPI exposes
+  // liveness/readiness at /health and /health/ready.
+  const upstreamPath =
+    incomingUrl.pathname === "/api/health"
+      ? "/health"
+      : incomingUrl.pathname === "/api/health/ready"
+        ? "/health/ready"
+        : incomingUrl.pathname;
   const upstreamUrl = new URL(
-    incomingUrl.pathname + incomingUrl.search,
+    upstreamPath + incomingUrl.search,
     apiOrigin.origin,
   );
   const headers = new Headers(request.headers);
