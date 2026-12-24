@@ -18,7 +18,7 @@ again at export time:
 
 1. The manuscript page is published.
 2. The page license is verified and explicitly grants model-training permission.
-3. The line geometry is legacy-reviewed or independently expert-reviewed.
+3. The line geometry has an explicit independent expert review in M4.
 4. The transcription revision is independently reviewed.
 5. A separate authenticated expert explicitly approves that exact revision for HTR.
 6. The approved revision is the latest revision for its line.
