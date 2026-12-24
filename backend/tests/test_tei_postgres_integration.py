@@ -155,3 +155,103 @@ def test_tei_endpoint_exports_postgres_rows_and_filters_hidden_data(tei_postgres
     assert [child.tag.rsplit("}", 1)[-1] for child in root] == [
         "teiHeader", "facsimile", "text", "standOff"
     ]
+
+
+
+def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres_client):
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url) as connection:
+        reviewer_id = connection.execute(
+            """INSERT INTO users
+               (email, password_hash, role, account_status, email_verified_at)
+               VALUES ('m10-reviewer@tirs.example.org', 'not-used', 'expert', 'active', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+        approver_id = connection.execute(
+            """INSERT INTO users
+               (email, password_hash, role, account_status, email_verified_at)
+               VALUES ('m10-approver@tirs.example.org', 'not-used', 'expert', 'active', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+        page_license = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_training, review_status, reviewed_by, reviewed_at)
+               VALUES ('M10-PAGE-TRAIN', 'Synthetic page training', TRUE,
+                       'verified', 'integration-test', NOW()) RETURNING id"""
+        ).fetchone()[0]
+        text_license = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_training, review_status, reviewed_by, reviewed_at)
+               VALUES ('M10-TEXT-TRAIN', 'Synthetic text training', TRUE,
+                       'verified', 'integration-test', NOW()) RETURNING id"""
+        ).fetchone()[0]
+        source_id = connection.execute(
+            """INSERT INTO archival_sources (institution, title)
+               VALUES ('Synthetic M10 Archive', 'Synthetic approval witness') RETURNING id"""
+        ).fetchone()[0]
+        page_id = connection.execute(
+            """INSERT INTO manuscript_pages
+               (source_id, page_label, image_object_key, image_sha256, media_type,
+                license_id, record_status)
+               VALUES (%s, 'M10-1r', 'private/m10-synthetic.png', %s,
+                       'image/png', %s, 'published') RETURNING id""",
+            (source_id, "b" * 64, page_license),
+        ).fetchone()[0]
+        line_id = connection.execute(
+            """INSERT INTO page_lines
+               (page_id, line_number, baseline, polygon, review_status, reviewed_by, reviewed_at)
+               VALUES (%s, 1, '[[0, 10], [100, 10]]',
+                       '[[0, 0], [100, 0], [100, 20], [0, 20]]',
+                       'reviewed', %s, NOW()) RETURNING id""",
+            (page_id, reviewer_id),
+        ).fetchone()[0]
+        revision_id = connection.execute(
+            """INSERT INTO transcription_revisions
+               (page_line_id, revision_number, text_syriac, origin, review_status,
+                created_by, reviewed_by, reviewed_at, transcription_license_id)
+               VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed',
+                       'synthetic-author', %s, NOW(), %s) RETURNING id""",
+            (line_id, reviewer_id, text_license),
+        ).fetchone()[0]
+        digest = "c" * 64
+        approval_id = connection.execute(
+            """INSERT INTO expert_training_approvals
+               (revision_id, expert_identifier, approval_note, approved_by_user_id,
+                approval_status, approval_snapshot_sha256)
+               VALUES (%s, 'synthetic-expert', 'Synthetic independent approval',
+                       %s, 'active', %s) RETURNING id""",
+            (revision_id, approver_id, digest),
+        ).fetchone()[0]
+
+        eligible = connection.execute(
+            "SELECT approval_event_id FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchone()
+        assert eligible is not None
+        first_event_id = eligible["approval_event_id"]
+
+        connection.execute(
+            """UPDATE expert_training_approvals
+               SET approval_status = 'revoked', revoked_at = NOW()
+               WHERE id = %s""",
+            (approval_id,),
+        )
+        events = connection.execute(
+            """SELECT event_type, approval_status FROM htr_training_approval_events
+               WHERE approval_id = %s ORDER BY id""",
+            (approval_id,),
+        ).fetchall()
+        assert [(row["event_type"], row["approval_status"]) for row in events] == [
+            ("approved", "active"), ("revoked", "revoked")
+        ]
+        assert connection.execute(
+            "SELECT 1 FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchone() is None
+
+        with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+            connection.execute(
+                "UPDATE htr_training_approval_events SET approval_note = 'tampered' WHERE id = %s",
+                (first_event_id,),
+            )
+        connection.rollback()

@@ -169,7 +169,6 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                 "training_approval_event_id": row["training_approval_event_id"],
                 "approval_snapshot_sha256": row["approval_snapshot_sha256"],
                 "license_id": row["license_id"],
-                "transcription_license_id": row["transcription_license_id"],
             })
 
     storage = get_storage_backend()
