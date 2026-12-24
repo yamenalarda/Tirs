@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: tirs-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: TIRS_STORAGE_BACKEND
+        value: disabled
