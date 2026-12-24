@@ -44,6 +44,10 @@ class ModelEvaluationInput(BaseModel):
     evaluation_method: str = Field(min_length=3, max_length=500)
 
 
+class EvaluationJobInput(BaseModel):
+    evaluation_export_id: int = Field(gt=0)
+
+
 class ModelValidationInput(BaseModel):
     validation_note: str = Field(min_length=20, max_length=4000)
 
@@ -147,6 +151,7 @@ def record_htr_model_evaluation(
     payload: ModelEvaluationInput,
     user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
 ):
+    raise HTTPException(status_code=410, detail="Manual CER/WER submission is disabled. Queue a server-executed held-out evaluation job.")
     with _connect() as connection:
         with connection.cursor() as cursor:
             model = cursor.execute(
@@ -268,6 +273,8 @@ def validate_htr_model(
             ).fetchone()
             if evaluation is None or evaluation["export_status"] != "exported":
                 raise HTTPException(status_code=409, detail="A current held-out test evaluation is required before validation")
+            if evaluation["metrics"].get("source") != "tirs_kraken_worker":
+                raise HTTPException(status_code=409, detail="Only a server-executed, checksum-verified Kraken evaluation can support model validation")
             if not evaluation["metrics"].get("test_line_count"):
                 raise HTTPException(status_code=409, detail="Evaluation report does not contain a non-empty held-out test set")
             updated = cursor.execute(
@@ -283,6 +290,121 @@ def validate_htr_model(
                    {"model_id": model_id, "evaluation_id": evaluation["id"],
                     "evaluation_export_id": evaluation["evaluation_export_id"]})
     return dict(updated)
+
+
+@router.post("/expert/htr/models/{model_id}/evaluation-jobs", status_code=202)
+def queue_htr_model_evaluation(
+    model_id: int,
+    payload: EvaluationJobInput,
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            model = cursor.execute(
+                """SELECT id, status, training_export_id, artifact_sha256, artifact_object_key
+                   FROM htr_models WHERE id = %s FOR UPDATE""",
+                (model_id,),
+            ).fetchone()
+            if model is None:
+                raise HTTPException(status_code=404, detail="HTR model not found")
+            if model["status"] != "candidate" or not model["artifact_object_key"]:
+                raise HTTPException(status_code=409, detail="Evaluation requires a candidate model with a privately stored artifact")
+            evaluation_export = cursor.execute(
+                """SELECT id, status, item_count, manifest_sha256, export_key
+                   FROM htr_dataset_exports WHERE id = %s FOR UPDATE""",
+                (payload.evaluation_export_id,),
+            ).fetchone()
+            if evaluation_export is None:
+                raise HTTPException(status_code=404, detail="Evaluation dataset snapshot not found")
+            if evaluation_export["status"] != "exported" or not evaluation_export["manifest_sha256"] or not evaluation_export["export_key"]:
+                raise HTTPException(status_code=409, detail="Evaluation requires a complete exported snapshot")
+            eligible = cursor.execute(
+                """SELECT COUNT(*) AS count FROM htr_dataset_export_items i
+                   JOIN training_eligible_revisions v
+                     ON v.revision_id = i.revision_id
+                    AND v.approval_id = i.training_approval_id
+                    AND v.transcription_license_id = i.transcription_license_id
+                   WHERE i.export_id = %s""",
+                (payload.evaluation_export_id,),
+            ).fetchone()["count"]
+            if eligible != evaluation_export["item_count"]:
+                raise HTTPException(status_code=403, detail="Evaluation dataset contains lines whose rights are no longer valid")
+            test_rows = cursor.execute(
+                """SELECT COUNT(*) AS line_count, COUNT(DISTINCT m.id) AS manuscript_count
+                   FROM htr_dataset_export_items i
+                   JOIN manuscript_pages p ON p.id = i.page_id
+                   JOIN manuscripts m ON m.id = p.manuscript_id
+                   WHERE i.export_id = %s AND i.split = 'test'""",
+                (payload.evaluation_export_id,),
+            ).fetchone()
+            if not test_rows["line_count"] or not test_rows["manuscript_count"]:
+                raise HTTPException(status_code=409, detail="Evaluation snapshot has no held-out test manuscripts")
+            overlap = cursor.execute(
+                """SELECT 1
+                   FROM htr_dataset_export_items train_item
+                   JOIN manuscript_pages train_page ON train_page.id = train_item.page_id
+                   JOIN htr_dataset_export_items test_item
+                     ON test_item.export_id = %s AND test_item.split = 'test'
+                   JOIN manuscript_pages test_page ON test_page.id = test_item.page_id
+                   WHERE train_item.export_id = %s
+                     AND train_item.split IN ('train', 'validation')
+                     AND train_page.manuscript_id = test_page.manuscript_id
+                   LIMIT 1""",
+                (payload.evaluation_export_id, model["training_export_id"]),
+            ).fetchone()
+            if overlap:
+                raise HTTPException(status_code=409, detail="Evaluation test manuscripts overlap with this model's training or validation manuscripts")
+            try:
+                job = cursor.execute(
+                    """INSERT INTO htr_model_evaluation_jobs
+                       (model_id, evaluation_export_id, requested_by)
+                       VALUES (%s, %s, %s)
+                       RETURNING id, model_id, evaluation_export_id, status, created_at""",
+                    (model_id, payload.evaluation_export_id, user["id"]),
+                ).fetchone()
+            except Exception as exc:
+                if getattr(exc, "sqlstate", None) == "23505":
+                    raise HTTPException(status_code=409, detail="An evaluation job already exists for this model and dataset") from exc
+                raise
+            _audit(cursor, user["id"], "htr.model_evaluation_queued", None,
+                   {"evaluation_job_id": job["id"], "model_id": model_id,
+                    "evaluation_export_id": payload.evaluation_export_id})
+    return dict(job)
+
+
+@router.get("/expert/htr/evaluation-jobs")
+def list_htr_evaluation_jobs(
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT j.id, j.model_id, m.model_name, m.model_version,
+                      j.evaluation_export_id, j.status, j.evaluation_id,
+                      j.report_sha256, j.error_code, j.created_at,
+                      j.started_at, j.completed_at
+               FROM htr_model_evaluation_jobs j
+               JOIN htr_models m ON m.id = j.model_id
+               ORDER BY j.created_at DESC, j.id DESC LIMIT 100"""
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/expert/htr/evaluation-jobs/{job_id}")
+def get_htr_evaluation_job(
+    job_id: int,
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        row = connection.execute(
+            """SELECT id, model_id, evaluation_export_id, requested_by,
+                      status, evaluation_id, report_sha256, error_code,
+                      created_at, started_at, completed_at
+               FROM htr_model_evaluation_jobs WHERE id = %s""",
+            (job_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="HTR evaluation job not found")
+    return dict(row)
 
 
 class InferenceJobInput(BaseModel):
