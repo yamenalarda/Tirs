@@ -1,11 +1,225 @@
+import { useEffect, useMemo, useState } from "react";
+
+type Language = "en" | "ar";
+type Tab = "sources" | "pages" | "dictionary";
+type Source = { id: number; institution: string; collection_name?: string | null; shelfmark?: string | null; title: string; catalog_uri?: string | null; bibliographic_citation?: string | null };
+type Page = { id: number; source_id: number; page_label: string; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number };
+type Line = { id: number; page_id: number; line_number: number; baseline: number[][]; polygon: number[][] };
+type Transcription = { line_id: number; line_number: number; revision_id: number; revision_number: number; text_syriac: string; transliteration_ar?: string | null; transliteration_latn?: string | null; origin: string };
+type Entry = { id: number; lemma: string; normalized_lemma: string; language_code: string; gloss: string; grammatical_note?: string | null; source_title: string; bibliographic_citation: string; source_uri?: string | null };
+
+const copy = {
+  en: {
+    eyebrow: "DIGITAL SCHOLARSHIP · CHRISTIAN PALESTINIAN ARAMAIC",
+    title: "Tirs",
+    subtitle: "A research workspace for preserving, reading, and studying Christian Palestinian Aramaic heritage.",
+    sources: "Archives & sources", pages: "Manuscript pages", dictionary: "Dictionary",
+    sourcesIntro: "Archival catalogue metadata currently available in the research database.",
+    pagesIntro: "Only manuscript pages with verified permission for public display appear here.",
+    dictionaryIntro: "Search licensed lexicon entries. Results are shown only when both the entry and its source permit display.",
+    loading: "Loading records…", empty: "No records are available yet.", error: "The research API could not be reached.",
+    search: "Search Syriac lemma", searchButton: "Search", institution: "Institution", collection: "Collection",
+    shelfmark: "Shelfmark", catalog: "Catalogue", open: "View page details", back: "Back to pages",
+    lines: "Lines", reviewedText: "Reviewed transcription", noText: "No expert-reviewed transcription is available for this page.",
+    noLines: "No line geometry is available for this page.", noEntries: "No licensed entries match this search.",
+    line: "Line", source: "Source", gloss: "Gloss", language: "Language", citation: "Citation",
+    dimensions: "Dimensions", license: "License record", researchNote: "Research integrity",
+    integrity: "Unreviewed readings, restricted images, and unverified dictionary material are not presented as scholarly evidence.",
+    footer: "Tirs · Research platform · Metadata and text only; no manuscript images are hosted in this interface.",
+  },
+  ar: {
+    eyebrow: "بحث رقمي · الآرامية الفلسطينية المسيحية",
+    title: "طِرْس",
+    subtitle: "مساحة بحثية لصون التراث الآرامي الفلسطيني المسيحي وقراءته ودراسته.",
+    sources: "الأرشيف والمصادر", pages: "صفحات المخطوطات", dictionary: "القاموس",
+    sourcesIntro: "بيانات الفهارس الأرشيفية المتاحة حالياً في قاعدة البيانات البحثية.",
+    pagesIntro: "تظهر هنا فقط صفحات المخطوطات التي تم التحقق من امتلاكها إذن العرض العام.",
+    dictionaryIntro: "ابحث في مداخل القاموس المرخصة. لا تظهر النتائج إلا إذا سمح ترخيص المدخل ومصدره بالعرض.",
+    loading: "جارٍ تحميل السجلات…", empty: "لا توجد سجلات متاحة حالياً.", error: "تعذر الاتصال بواجهة البحث.",
+    search: "ابحث عن مدخل سرياني", searchButton: "بحث", institution: "المؤسسة", collection: "المجموعة",
+    shelfmark: "رقم الحفظ", catalog: "الفهرس", open: "عرض تفاصيل الصفحة", back: "العودة للصفحات",
+    lines: "الأسطر", reviewedText: "النص المحقق", noText: "لا توجد قراءة راجعها خبير لهذه الصفحة بعد.",
+    noLines: "لا تتوفر هندسة للأسطر في هذه الصفحة.", noEntries: "لا توجد مداخل مرخصة تطابق البحث.",
+    line: "السطر", source: "المصدر", gloss: "المعنى", language: "اللغة", citation: "الإحالة",
+    dimensions: "الأبعاد", license: "سجل الترخيص", researchNote: "النزاهة البحثية",
+    integrity: "لا نعرض القراءات غير المراجعة أو الصور المقيدة أو المواد المعجمية غير الموثقة بوصفها أدلة علمية.",
+    footer: "طِرْس · منصة بحثية · بيانات وصفية ونصوص فقط؛ لا تستضيف هذه الواجهة صور المخطوطات.",
+  },
+};
+
+async function api<T>(path: string): Promise<T> {
+  const response = await fetch(path, { headers: { Accept: "application/json" } });
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json() as Promise<T>;
+}
+
 export default function App() {
+  const [language, setLanguage] = useState<Language>(() => {
+    const saved = localStorage.getItem("tirs-language");
+    return saved === "ar" ? "ar" : "en";
+  });
+  const [tab, setTab] = useState<Tab>("sources");
+  const [sources, setSources] = useState<Source[]>([]);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [selectedPage, setSelectedPage] = useState<Page | null>(null);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [transcriptions, setTranscriptions] = useState<Transcription[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const t = copy[language];
+  const direction = language === "ar" ? "rtl" : "ltr";
+
+  useEffect(() => {
+    localStorage.setItem("tirs-language", language);
+    document.documentElement.lang = language;
+    document.documentElement.dir = direction;
+  }, [language, direction]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    const request = tab === "sources"
+      ? api<Source[]>("/api/v1/sources").then((data) => active && setSources(data))
+      : tab === "pages"
+        ? api<Page[]>("/api/v1/manuscript-pages").then((data) => active && setPages(data))
+        : Promise.resolve();
+    request.catch(() => active && setError(t.error)).finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [tab, t.error]);
+
+  useEffect(() => {
+    if (!selectedPage) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    Promise.all([
+      api<Line[]>(`/api/v1/manuscript-pages/${selectedPage.id}/lines`),
+      api<Transcription[]>(`/api/v1/manuscript-pages/${selectedPage.id}/transcriptions`),
+    ]).then(([lineData, textData]) => {
+      if (active) { setLines(lineData); setTranscriptions(textData); }
+    }).catch(() => active && setError(t.error)).finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [selectedPage, t.error]);
+
+  const sourceById = useMemo(() => new Map(sources.map((source) => [source.id, source])), [sources]);
+
+  async function searchDictionary(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!query.trim()) return;
+    setLoading(true);
+    setError("");
+    try { setEntries(await api<Entry[]>(`/api/v1/dictionary/entries?q=${encodeURIComponent(query.trim())}`)); }
+    catch { setError(t.error); }
+    finally { setLoading(false); }
+  }
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "sources", label: t.sources }, { id: "pages", label: t.pages }, { id: "dictionary", label: t.dictionary },
+  ];
+
   return (
-    <main className="shell" dir="rtl" lang="ar">
-      <p className="eyebrow">TIRS · طِرْس</p>
-      <h1>طِرْس</h1>
-      <p className="subtitle">منصة بحثية لصون التراث الآرامي الفلسطيني المسيحي ودراسته.</p>
-      <div className="status">بيئة التطوير جاهزة — لا توجد بيانات أو ميزات بحثية مفعّلة بعد.</div>
-      <p className="english" dir="ltr">Development foundation · No manuscript data is included.</p>
-    </main>
+    <div className="app-shell" dir={direction}>
+      <header className="topbar">
+        <a className="brand" href="#" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
+          <span className="brand-mark">ܛ</span><span>TIRS</span>
+        </a>
+        <div className="topbar-right">
+          <span className="topbar-note">SCHOLARLY ARCHIVE</span>
+          <label className="language-switch">
+            <span className="sr-only">Interface language</span>
+            <select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Interface language">
+              <option value="en">English</option><option value="ar">العربية</option>
+            </select>
+          </label>
+        </div>
+      </header>
+
+      <main>
+        <section className="hero">
+          <p className="eyebrow">{t.eyebrow}</p>
+          <div className="hero-row">
+            <div><h1>{t.title}<span className="title-dot">.</span></h1><p className="hero-subtitle">{t.subtitle}</p></div>
+            <div className="hero-seal" aria-hidden="true"><span>ܐ</span><small>ܫܠܡܐ</small></div>
+          </div>
+          <div className="hero-rule"><span /></div>
+        </section>
+
+        <section className="workspace">
+          <nav className="tabs" aria-label="Research sections">
+            {tabs.map((item) => <button key={item.id} className={tab === item.id ? "tab active" : "tab"} onClick={() => { setSelectedPage(null); setTab(item.id); }}>{item.label}</button>)}
+          </nav>
+
+          {selectedPage ? (
+            <section className="content-panel">
+              <button className="back-link" onClick={() => setSelectedPage(null)}>← {t.back}</button>
+              <div className="section-heading"><div><p className="section-kicker">MANUSCRIPT RECORD · {selectedPage.id}</p><h2>{selectedPage.page_label}</h2></div><span className="verified-tag">DISPLAY RIGHTS VERIFIED</span></div>
+              <div className="metadata-strip">
+                <div><span>{t.source}</span><strong>{sourceById.get(selectedPage.source_id)?.title ?? `Source #${selectedPage.source_id}`}</strong></div>
+                <div><span>{t.dimensions}</span><strong>{selectedPage.width_px && selectedPage.height_px ? `${selectedPage.width_px} × ${selectedPage.height_px}` : "—"}</strong></div>
+                <div><span>{t.license}</span><strong>#{selectedPage.license_id}</strong></div>
+              </div>
+              <h3 className="subheading">{t.lines}</h3>
+              {loading ? <p className="muted">{t.loading}</p> : lines.length === 0 ? <p className="empty-state">{t.noLines}</p> : (
+                <div className="line-list">{lines.map((line) => {
+                  const text = transcriptions.filter((item) => item.line_id === line.id);
+                  return <article className="line-card" key={line.id}>
+                    <span className="line-number">{line.line_number.toString().padStart(2, "0")}</span>
+                    <div className="line-body">
+                      {text.length ? text.map((revision) => <div className="transcription" key={revision.revision_id}>
+                        <p className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</p>
+                        {revision.transliteration_ar && <p className="transliteration" dir="rtl">{revision.transliteration_ar}</p>}
+                        {revision.transliteration_latn && <p className="transliteration" dir="ltr">{revision.transliteration_latn}</p>}
+                      </div>) : <p className="muted">{t.noText}</p>}
+                    </div>
+                    <span className="reviewed-label">REVIEWED</span>
+                  </article>;
+                })}</div>
+              )}
+            </section>
+          ) : (
+            <section className="content-panel">
+              <div className="section-heading"><div><p className="section-kicker">RESEARCH CATALOGUE</p><h2>{tabs.find((item) => item.id === tab)?.label}</h2></div></div>
+              <p className="section-description">{tab === "sources" ? t.sourcesIntro : tab === "pages" ? t.pagesIntro : t.dictionaryIntro}</p>
+
+              {tab === "dictionary" && <form className="search-form" onSubmit={searchDictionary}>
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} />
+                <button type="submit">{t.searchButton}</button>
+              </form>}
+
+              {loading && <p className="muted loading-state">{t.loading}</p>}
+              {error && <div className="error-state" role="alert">{error}</div>}
+
+              {!loading && !error && tab === "sources" && (sources.length ? <div className="record-grid">{sources.map((source) => <article className="record-card" key={source.id}>
+                <span className="record-id">SOURCE · {String(source.id).padStart(4, "0")}</span><h3>{source.title}</h3>
+                <p className="record-institution">{source.institution}</p>
+                {source.collection_name && <p className="record-meta">{t.collection}: {source.collection_name}</p>}
+                {source.shelfmark && <p className="record-meta">{t.shelfmark}: {source.shelfmark}</p>}
+                {source.catalog_uri && <a className="text-link" href={source.catalog_uri} target="_blank" rel="noreferrer">{t.catalog} ↗</a>}
+              </article>)}</div> : <p className="empty-state">{t.empty}</p>)}
+
+              {!loading && !error && tab === "pages" && (pages.length ? <div className="record-grid">{pages.map((page) => <article className="record-card page-card" key={page.id}>
+                <span className="record-id">MANUSCRIPT PAGE · {String(page.id).padStart(4, "0")}</span><h3>{page.page_label}</h3>
+                <p className="record-institution">{sourceById.get(page.source_id)?.title ?? `Source #${page.source_id}`}</p>
+                <p className="record-meta">{page.media_type} · {page.width_px && page.height_px ? `${page.width_px} × ${page.height_px}` : "—"}</p>
+                <button className="text-link-button" onClick={() => setSelectedPage(page)}>{t.open} ↗</button>
+              </article>)}</div> : <p className="empty-state">{t.empty}</p>)}
+
+              {!loading && !error && tab === "dictionary" && (entries.length ? <div className="dictionary-list">{entries.map((entry) => <article className="dictionary-card" key={entry.id}>
+                <div className="dictionary-head"><h3 lang="syc" dir="rtl">{entry.lemma}</h3><span>{entry.language_code}</span></div>
+                <p className="dictionary-gloss">{entry.gloss}</p>
+                {entry.grammatical_note && <p className="record-meta">{entry.grammatical_note}</p>}
+                <p className="record-meta">{t.source}: {entry.source_title}</p><p className="citation">{entry.bibliographic_citation}</p>
+              </article>)}</div> : query.trim() ? <p className="empty-state">{t.noEntries}</p> : <p className="empty-state">{t.empty}</p>)}
+            </section>
+          )}
+        </section>
+
+        <aside className="integrity-note"><span className="integrity-icon">✳</span><div><strong>{t.researchNote}</strong><p>{t.integrity}</p></div></aside>
+      </main>
+      <footer className="footer"><span>ܛ TIRS</span><p>{t.footer}</p><span>CPA · DIGITAL HUMANITIES</span></footer>
+    </div>
   );
 }
