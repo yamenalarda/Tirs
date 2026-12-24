@@ -135,3 +135,39 @@ the test split is empty or if the corpus is too small to support a meaningful es
   evaluation automation are later M5 work.
 - HTR predictions must enter Tirs as unreviewed suggestions; they do not become
   scholarly transcriptions until a human expert reviews them.
+
+
+## M5 phase 2 — model registry and held-out evaluation
+
+The registry records model metadata, artifact SHA-256, the artifact's declared
+license, engine/version, and the exact exported training snapshot. Model files
+are not uploaded to or served by the API in this phase; operators must keep
+artifacts in controlled private storage and verify the digest before use.
+
+Endpoints:
+
+- `POST /api/v1/expert/htr/models` — register a candidate model.
+- `GET /api/v1/expert/htr/models` and `GET /api/v1/expert/htr/models/{id}` — list
+  model provenance and evaluation history.
+- `POST /api/v1/expert/htr/models/{id}/evaluations` — record a held-out test
+  evaluation, including CER, WER, counts, report SHA-256, Unicode normalization,
+  whitespace policy, and evaluation method.
+- `POST /api/v1/admin/htr/models/{id}/validate` — an administrator other than
+  the model registrant records an explicit validation decision and rationale.
+
+A model can be registered only against an exported snapshot with non-empty
+training and validation partitions. Evaluation uses only the snapshot's test
+partition and verifies that its manuscript IDs do not overlap with the model's
+training or validation manuscripts. The submitted line count must match the
+test partition. The API records reported metrics and provenance; it does not
+recompute CER/WER from raw predictions in this phase.
+
+No arbitrary CER/WER acceptance threshold is imposed. Validation is an explicit
+administrative scholarly decision based on the recorded report, corpus size,
+normalization policy, manuscript diversity, and error analysis. This is not
+equivalent to declaring a generally accurate CPA model. A revoked training
+snapshot continues to revoke dependent model records through the migration
+009 trigger.
+
+The API does not yet perform inference, train models, host model artifacts, or
+publish predictions. These remain later M5 work.

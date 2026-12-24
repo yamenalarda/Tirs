@@ -185,3 +185,11 @@ redistribution or public-display rights.
 
 No real manuscript images or transcriptions are included in this migration or seeded
 into the repository. The migration creates provenance structures only.
+
+
+## Migration 010 — independent HTR model validation
+
+`010_m5_htr_model_validation.sql` adds the identity, timestamp, and required
+scholarly rationale for an administrator's model-validation decision. A model
+cannot enter the `validated` state without this provenance. Validation provenance
+is retained if a model is later revoked because its training rights are withdrawn.
