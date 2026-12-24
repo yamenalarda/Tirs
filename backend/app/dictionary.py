@@ -280,6 +280,8 @@ def search_entries(
     offset: int = Query(default=0, ge=0),
 ) -> list[dict[str, Any]]:
     """Return reviewed CPA entries with explicit match mode and verified display rights."""
+    normalized_query = unicodedata.normalize("NFC", q.strip())
+    pattern = normalized_query if match == "exact" else (f"{normalized_query}%" if match == "prefix" else f"%{normalized_query}%")
     with _connect() as connection:
         rows = connection.execute(
             """

@@ -99,7 +99,7 @@ def parse_dictionary_csv(raw: bytes) -> tuple[list[dict[str, Any]], int]:
             except ValueError as exc:
                 raise ValueError(f"Row {row_number}: sense_number must be a positive integer") from exc
             if sense_number < 1 or sense_number > 999:
-                raise ValueError(f"Row {row_number}: sense_number must be between 1 and 999")
+                raise ValueError(f"Row {row_number}: sense_number must be a positive integer between 1 and 999")
             if any(sense["sense_number"] == sense_number for sense in grouped[key]["senses"]):
                 raise ValueError(f"Row {row_number}: duplicate sense number for lemma {lemma}")
             gloss = values["gloss"]
