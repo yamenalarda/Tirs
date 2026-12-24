@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.htr_registry import TrainingJobInput
-from app.htr_training import _experiment, _safe_manifest_paths
+from app.htr_training import _experiment, _safe_manifest_paths, _verify_export
 
 
 def test_training_job_restricts_architecture_and_resources():
@@ -53,3 +53,53 @@ def test_training_manifest_requires_all_three_splits(tmp_path):
     manifest = {"splits": {"train": ["train.xml"], "validation": ["val.xml"], "test": []}}
     with pytest.raises(ValueError, match="empty_test_split"):
         _safe_manifest_paths(tmp_path.resolve(), manifest)
+
+
+def test_training_verifies_manifest_page_xml_and_image_hashes(tmp_path):
+    import hashlib
+
+    export = tmp_path / "export"
+    export.mkdir()
+    splits = {"train": [], "validation": [], "test": []}
+    items = []
+    for index, split in enumerate(("train", "validation", "test"), start=1):
+        folder = export / split
+        folder.mkdir()
+        image_name = f"page_{index}.png"
+        image_bytes = f"synthetic-image-{index}".encode()
+        (folder / image_name).write_bytes(image_bytes)
+        xml_name = f"page_{index}.xml"
+        xml_bytes = (
+            '<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15">'
+            f'<Page imageFilename="{image_name}" imageWidth="10" imageHeight="10"/>'
+            '</PcGts>'
+        ).encode()
+        (folder / xml_name).write_bytes(xml_bytes)
+        relative = f"{split}/{xml_name}"
+        splits[split].append(relative)
+        items.append({
+            "page_xml": relative,
+            "page_xml_sha256": hashlib.sha256(xml_bytes).hexdigest(),
+            "image_sha256": hashlib.sha256(image_bytes).hexdigest(),
+            "split": split,
+            "manuscript_id": index,
+            "line_count": 1,
+        })
+    (export / "DATA_RIGHTS.txt").write_text("PRIVATE", encoding="utf-8")
+    manifest = {
+        "export_id": 9, "text_direction": "right-to-left",
+        "item_count": 3, "page_count": 3, "splits": splits, "items": items,
+    }
+    manifest_bytes = json.dumps(manifest, sort_keys=True).encode()
+    (export / "manifest.json").write_bytes(manifest_bytes)
+    job = {
+        "dataset_export_id": 9, "item_count": 3,
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+    }
+    loaded, paths = _verify_export(job, export.resolve())
+    assert loaded["page_count"] == 3
+    assert len(paths["train"]) == len(paths["validation"]) == len(paths["test"]) == 1
+
+    (export / "validation/page_2.png").write_bytes(b"tampered")
+    with pytest.raises(ValueError, match="page_image_integrity_failure"):
+        _verify_export(job, export.resolve())
