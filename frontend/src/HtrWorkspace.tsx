@@ -6,7 +6,7 @@ type Role = "researcher" | "expert" | "admin";
 type Dataset = { id: number; dataset_name: string; dataset_version: string; status: string; item_count: number; manifest_sha256?: string | null; created_at: string; exported_at?: string | null };
 type Model = { id: number; model_name: string; model_version: string; engine_name: string; engine_version: string; artifact_sha256: string; artifact_license: string; training_export_id: number; status: string; artifact_uploaded: boolean; evaluation_count: number; validated_by?: number | null; validated_at?: string | null };
 type Page = { id: number; page_label: string; folio_label?: string | null; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number; manuscript_id: number; shelfmark: string; title: string };
-type Job = { id: number; page_id: number; model_id: number; status: string; result_revision_ids: number[]; error_code?: string | null; created_at: string; completed_at?: string | null };
+type Job = { id: number; page_id: number; model_id: number; status: string; result_revision_ids: number[]; result_revisions?: { id: number; page_line_id: number; text_syriac: string; review_status: string; htr_confidence?: number | null; htr_raw_confidences?: number[]; htr_confidence_method?: string | null }[]; error_code?: string | null; created_at: string; completed_at?: string | null };
 
 const text = {
   en: {
@@ -18,7 +18,7 @@ const text = {
     models: "Model registry", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
     evaluation: "Record held-out evaluation", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
     validate: "Validate model", validationNote: "Validation rationale",
-    inference: "Queue inference", page: "Processing-authorized manuscript page", model: "Validated model", queue: "Queue recognition", jobs: "Inference jobs", noJobs: "No inference jobs yet.", refresh: "Refresh", status: "Status", resultRevisions: "Draft revisions", errorCode: "Error code",
+    inference: "Queue inference", page: "Processing-authorized manuscript page", model: "Validated model", queue: "Queue recognition", jobs: "Inference jobs", noJobs: "No inference jobs yet.", refresh: "Refresh", status: "Status", resultRevisions: "Draft revisions", rawConfidence: "Raw decoder confidence (uncalibrated)", confidenceUnavailable: "Raw confidence unavailable", errorCode: "Error code",
     noPages: "No published page currently has verified processing permission.", rightsNote: "Processing permission is independent of display, download, redistribution, and training permission. Predictions remain unreviewed drafts and are not public scholarly text.", noEligibleModel: "No validated model with a private artifact is available.", select: "Select…",
     loadError: "Could not load HTR data.", saved: "Saved.", failed: "Request failed.", fileTooLarge: "The model file exceeds 512 MiB.", hashError: "Could not calculate the file checksum.", artifactMissing: "Select a .safetensors file first.", noExportedDataset: "The selected dataset must be exported and contain the required split.", reportHashHelp: "SHA-256 of the full evaluation report (stored for provenance; the API does not recompute CER/WER).",
   },
@@ -31,7 +31,7 @@ const text = {
     models: "سجل النماذج", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
     evaluation: "تسجيل تقييم مستقل", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
     validate: "اعتماد النموذج", validationNote: "مبررات الاعتماد",
-    inference: "تشغيل التعرّف", page: "صفحة لديها إذن معالجة موثّق", model: "نموذج معتمد", queue: "إضافة مهمة تعرّف", jobs: "مهام التعرّف", noJobs: "لا توجد مهام بعد.", refresh: "تحديث", status: "الحالة", resultRevisions: "مسودات القراءة", errorCode: "رمز الخطأ",
+    inference: "تشغيل التعرّف", page: "صفحة لديها إذن معالجة موثّق", model: "نموذج معتمد", queue: "إضافة مهمة تعرّف", jobs: "مهام التعرّف", noJobs: "لا توجد مهام بعد.", refresh: "تحديث", status: "الحالة", resultRevisions: "مسودات القراءة", rawConfidence: "ثقة المرمّز الخام (غير معايرة)", confidenceUnavailable: "قيم الثقة الخام غير متاحة", errorCode: "رمز الخطأ",
     noPages: "لا توجد حالياً صفحة منشورة تملك إذن معالجة موثّقاً.", noEligibleModel: "لا يوجد نموذج معتمد وملفه محفوظ بشكل خاص.", rightsNote: "إذن المعالجة مستقل عن العرض والتنزيل وإعادة التوزيع والتدريب. تبقى النتائج مسودات غير مراجعة ولا تُعرض كنص علمي عام.", select: "اختر…",
     loadError: "تعذر تحميل بيانات HTR.", saved: "تم الحفظ.", failed: "فشل الطلب.", fileTooLarge: "حجم ملف النموذج يتجاوز 512 ميغابايت.", hashError: "تعذر حساب بصمة الملف.", artifactMissing: "اختر ملف .safetensors أولاً.", noExportedDataset: "يجب تصدير مجموعة البيانات المختارة وأن تحتوي على التقسيم المطلوب.", reportHashHelp: "بصمة SHA-256 لتقرير التقييم كاملاً؛ تُحفظ للتوثيق ولا يعيد الخادم حساب CER/WER.",
   },
@@ -293,6 +293,11 @@ export default function HtrWorkspace({ token, language, userRole }: {
         {jobs.length ? <div className="htr-list">{jobs.map((job) => <article className="htr-row" key={job.id}>
           <div><strong>Job #{job.id} · {t.status}: {job.status}</strong><span>Page #{job.page_id} · Model #{job.model_id} · {new Date(job.created_at).toLocaleString()}</span>
             {job.result_revision_ids?.length > 0 && <span>{t.resultRevisions}: {job.result_revision_ids.map((id) => `#${id}`).join(", ")}</span>}
+            {job.result_revisions?.map((revision) => <div className="htr-result" key={revision.id}>
+              <span className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</span>
+              <span>{t.status}: {revision.review_status} · {revision.htr_confidence == null ? t.confidenceUnavailable : `${t.rawConfidence}: ${Number(revision.htr_confidence).toFixed(3)}`}</span>
+              {revision.htr_raw_confidences?.length ? <code>{revision.htr_raw_confidences.map(value => Number(value).toFixed(2)).join(", ")}</code> : null}
+            </div>)}
             {job.error_code && <span>{t.errorCode}: {job.error_code}</span>}
           </div>
         </article>)}</div> : <p className="muted">{t.noJobs}</p>}
