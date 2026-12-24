@@ -36,6 +36,10 @@ const labels = {
     error: "The request could not be completed.", rights: "Rights gate",
     rightsNote: "Each page requires its own license record. New uploads are private by default; upload does not grant display, download, redistribution, or training permission.",
     chooseCollection: "Choose collection", chooseManuscript: "Choose manuscript",
+    notes: "Private research notes", noteType: "Note type", noteBody: "Research note", saveNote: "Save private note",
+    lineEditor: "Page line segmentation", choosePage: "Choose published page", lineNumber: "Line number",
+    baseline: "Baseline JSON coordinates", polygon: "Polygon JSON coordinates", saveLine: "Submit geometry for review",
+    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.",
   },
   ar: {
     title: "M4 · مساحة أبحاث المخطوطات",
@@ -54,6 +58,10 @@ const labels = {
     error: "تعذر إتمام الطلب.", rights: "بوابة الحقوق",
     rightsNote: "كل صفحة تتطلب سجل ترخيص خاصاً بها. الصور المرفوعة خاصة افتراضياً؛ والرفع لا يمنح إذن العرض أو التنزيل أو إعادة التوزيع أو التدريب.",
     chooseCollection: "اختر المجموعة", chooseManuscript: "اختر المخطوط",
+    notes: "ملاحظات بحثية خاصة", noteType: "نوع الملاحظة", noteBody: "الملاحظة البحثية", saveNote: "حفظ الملاحظة الخاصة",
+    lineEditor: "تقسيم أسطر الصفحة", choosePage: "اختر صفحة منشورة", lineNumber: "رقم السطر",
+    baseline: "إحداثيات خط الأساس بصيغة JSON", polygon: "إحداثيات المضلع بصيغة JSON", saveLine: "إرسال الهندسة للمراجعة",
+    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.",
   },
 };
 
@@ -82,6 +90,16 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
   const [sequence, setSequence] = useState("");
   const [licenseId, setLicenseId] = useState("");
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [editorManuscriptId, setEditorManuscriptId] = useState("");
+  const [editorDetails, setEditorDetails] = useState<Manuscript | null>(null);
+  const [notes, setNotes] = useState<ResearchNote[]>([]);
+  const [noteBody, setNoteBody] = useState("");
+  const [noteType, setNoteType] = useState("research");
+  const [selectedPageId, setSelectedPageId] = useState("");
+  const [lineRows, setLineRows] = useState<LineRow[]>([]);
+  const [lineNumber, setLineNumber] = useState("1");
+  const [baselineJson, setBaselineJson] = useState("[[0, 10], [100, 10]]");
+  const [polygonJson, setPolygonJson] = useState("[[0, 0], [100, 0], [100, 20], [0, 20]]");
 
   const request = useCallback(async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
     if (!token) throw new Error("Authentication required");
@@ -146,7 +164,54 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
     } finally { setBusy(false); }
   }
 
-  const selected = manuscripts.find((item) => item.id === Number(selectedManuscript));
+  useEffect(() => {
+    if (!editorManuscriptId) { setEditorDetails(null); setNotes([]); return; }
+    Promise.all([
+      request<Manuscript>("/api/v1/research/manuscripts/" + editorManuscriptId),
+      request<ResearchNote[]>("/api/v1/research/manuscripts/" + editorManuscriptId + "/notes"),
+    ]).then(([details, noteRows]) => {
+      setEditorDetails(details); setNotes(noteRows);
+      setSelectedPageId(details.pages?.[0]?.id ? String(details.pages[0].id) : "");
+    }).catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
+  }, [editorManuscriptId, request, t.error]);
+
+  useEffect(() => {
+    if (!selectedPageId) { setLineRows([]); return; }
+    request<LineRow[]>("/api/v1/research/pages/" + selectedPageId + "/lines")
+      .then(setLineRows)
+      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
+  }, [selectedPageId, request, t.error]);
+
+  async function saveResearchNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!editorManuscriptId || !noteBody.trim()) return;
+    setBusy(true);
+    try {
+      await request("/api/v1/research/manuscripts/" + editorManuscriptId + "/notes", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ note_type: noteType, body: noteBody }),
+      });
+      setNoteBody("");
+      const rows = await request<ResearchNote[]>("/api/v1/research/manuscripts/" + editorManuscriptId + "/notes");
+      setNotes(rows); setMessage(t.created);
+    } catch (error) { setMessage(error instanceof Error ? error.message : t.error); }
+    finally { setBusy(false); }
+  }
+
+  async function saveLineGeometry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if (!selectedPageId) return;
+    setBusy(true);
+    try {
+      const baseline = JSON.parse(baselineJson) as number[][];
+      const polygon = JSON.parse(polygonJson) as number[][];
+      await request("/api/v1/research/pages/" + selectedPageId + "/lines", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ line_number: Number(lineNumber), baseline, polygon }),
+      });
+      setLineRows(await request<LineRow[]>("/api/v1/research/pages/" + selectedPageId + "/lines"));
+      setLineNumber(String(Number(lineNumber) + 1)); setMessage(t.created);
+    } catch (error) { setMessage(error instanceof Error ? error.message : t.error); }
+    finally { setBusy(false); }
+  }
 
   return (
     <section className="admin-panel manuscript-workspace" dir={language === "ar" ? "rtl" : "ltr"}>
@@ -206,13 +271,50 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
         </form>
         <div className="integrity-note"><strong>{t.rights}</strong><p>{t.rightsNote}</p></div>
       </section>
+      <section className="source-registration manuscript-editor">
+        <h3>{t.notes} · {t.lineEditor}</h3>
+        <select value={editorManuscriptId} onChange={(e) => setEditorManuscriptId(e.target.value)}>
+          <option value="">{t.chooseManuscript}</option>
+          {manuscripts.map((m) => <option key={m.id} value={m.id}>{m.shelfmark} · {m.title}</option>)}
+        </select>
+        {editorDetails && <>
+          <form className="workflow-form" onSubmit={saveResearchNote}>
+            <select value={noteType} onChange={(e) => setNoteType(e.target.value)}>
+              <option value="research">Research</option><option value="codicology">Codicology</option>
+              <option value="palaeography">Palaeography</option><option value="rights">Rights</option><option value="question">Question</option>
+            </select>
+            <textarea required value={noteBody} onChange={(e) => setNoteBody(e.target.value)} placeholder={t.noteBody}/>
+            <button disabled={busy || !noteBody.trim()}>{t.saveNote}</button>
+          </form>
+          <div className="admin-list">{notes.length ? notes.map((note) => <article className="audit-row" key={note.id}>
+            <strong>{note.note_type}</strong><p>{note.body}</p><span>{new Date(note.created_at).toLocaleString()}</span>
+          </article>) : <p className="muted">{t.noNotes}</p>}</div>
+          {editorDetails.record_status === "published" && editorDetails.pages?.length ? <>
+            <h3>{t.lineEditor}</h3>
+            <select value={selectedPageId} onChange={(e) => setSelectedPageId(e.target.value)}>
+              <option value="">{t.choosePage}</option>
+              {editorDetails.pages.map((page) => <option key={page.id} value={page.id}>{page.page_label}</option>)}
+            </select>
+            <form className="workflow-form workflow-grid" onSubmit={saveLineGeometry}>
+              <input type="number" min="1" required value={lineNumber} onChange={(e) => setLineNumber(e.target.value)} placeholder={t.lineNumber}/>
+              <textarea required value={baselineJson} onChange={(e) => setBaselineJson(e.target.value)} placeholder={t.baseline}/>
+              <textarea required value={polygonJson} onChange={(e) => setPolygonJson(e.target.value)} placeholder={t.polygon}/>
+              <button disabled={busy || !selectedPageId}>{t.saveLine}</button>
+            </form>
+            <div className="admin-list">{lineRows.length ? lineRows.map((line) => <article className="audit-row" key={line.id}>
+              <strong>Line {line.line_number} · {line.review_status}</strong>
+              <span>Baseline: {JSON.stringify(line.baseline)} · Polygon: {JSON.stringify(line.polygon)}</span>
+            </article>) : <p className="muted">{t.noLines}</p>}</div>
+          </> : null}
+        </>}
+      </section>
       <section className="source-registration">
         <h3>{t.records}</h3>
         {manuscripts.length === 0 ? <p className="empty-state">{t.empty}</p> : <div className="record-grid">{manuscripts.map((m) => <article className="record-card" key={m.id}>
           <span className="record-id">MANUSCRIPT · {String(m.id).padStart(4, "0")} · {m.record_status}</span>
           <h3>{m.title}</h3><p className="record-institution">{m.shelfmark}</p>
           <p className="record-meta">{m.institution_name || m.collection_name || "—"} · {m.date_display || "—"}</p>
-          <p className="record-meta">{t.pages}: {m.pages?.length ?? "—"}</p>
+          <p className="record-meta">{t.pages}: {m.page_count ?? 0}</p>
         </article>)}</div>}
       </section>
     </section>
