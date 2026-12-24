@@ -210,10 +210,22 @@ def submit_entry(
     with _connect() as connection:
         with connection.cursor() as cursor:
             source = cursor.execute(
-                "SELECT id FROM dictionary_sources WHERE id = %s", (payload.source_id,)
+                "SELECT id, language_scope FROM dictionary_sources WHERE id = %s",
+                (payload.source_id,),
             ).fetchone()
             if source is None:
                 raise HTTPException(status_code=422, detail="Dictionary source does not exist")
+            declared_scopes = {
+                part.strip().upper()
+                for part in source["language_scope"].replace(";", ",").split(",")
+            }
+            if payload.dialect_code.upper() != "CPA" or not (
+                {"CPA", "CHRISTIAN PALESTINIAN ARAMAIC"} & declared_scopes
+            ):
+                raise HTTPException(
+                    status_code=422,
+                    detail="A source explicitly scoped to CPA is required for CPA entries",
+                )
             cursor.execute(
                 """
                 INSERT INTO dictionary_entries
