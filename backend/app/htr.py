@@ -233,7 +233,12 @@ def create_htr_dataset_snapshot(
                    JOIN page_lines pl ON pl.id = tr.page_line_id
                    JOIN manuscript_pages p ON p.id = pl.page_id
                    JOIN manuscripts m ON m.id = p.manuscript_id
-                   WHERE NOT EXISTS (
+                   WHERE cardinality(m.dialect_codes) > 0
+                     AND NOT EXISTS (
+                       SELECT 1 FROM unnest(m.dialect_codes) AS dialect(code)
+                       WHERE lower(dialect.code) NOT IN ('cpa', 'christian-palestinian-aramaic')
+                   )
+                     AND NOT EXISTS (
                        SELECT 1 FROM transcription_revisions newer
                        WHERE newer.page_line_id = tr.page_line_id
                          AND newer.revision_number > tr.revision_number
