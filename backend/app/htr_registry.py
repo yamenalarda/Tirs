@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-from typing import Any
+from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -359,6 +359,135 @@ async def upload_htr_model_artifact(
         raise
     finally:
         await file.close()
+
+
+class TrainingJobInput(BaseModel):
+    dataset_export_id: int = Field(gt=0)
+    model_name: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9._ -]*$")
+    model_version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+    artifact_license: str = Field(min_length=3, max_length=2000)
+    architecture: Literal["vgsl", "ppocrv6"] = "vgsl"
+    epochs: int = Field(default=24, ge=1, le=200)
+    batch_size: int = Field(default=8, ge=1, le=64)
+    seed: int = Field(default=42, ge=0, le=2147483647)
+
+
+@router.post("/expert/htr/training-jobs", status_code=202)
+def create_htr_training_job(
+    payload: TrainingJobInput,
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            dataset = cursor.execute(
+                """SELECT id, status, item_count, export_key, manifest_sha256
+                   FROM htr_dataset_exports WHERE id = %s FOR UPDATE""",
+                (payload.dataset_export_id,),
+            ).fetchone()
+            if dataset is None:
+                raise HTTPException(status_code=404, detail="HTR dataset snapshot not found")
+            if dataset["status"] != "exported" or not dataset["export_key"] or not dataset["manifest_sha256"]:
+                raise HTTPException(status_code=409, detail="Training requires a fully exported dataset snapshot")
+            counts = cursor.execute(
+                """SELECT i.split, COUNT(*) AS item_count,
+                          COUNT(DISTINCT m.id) AS manuscript_count
+                   FROM htr_dataset_export_items i
+                   JOIN manuscript_pages p ON p.id = i.page_id
+                   JOIN manuscripts m ON m.id = p.manuscript_id
+                   WHERE i.export_id = %s
+                   GROUP BY i.split""",
+                (payload.dataset_export_id,),
+            ).fetchall()
+            split_counts = {row["split"]: row for row in counts}
+            if any(split not in split_counts or split_counts[split]["item_count"] < 1
+                   or split_counts[split]["manuscript_count"] < 1
+                   for split in ("train", "validation", "test")):
+                raise HTTPException(status_code=409, detail="Training requires non-empty train, validation, and held-out test manuscript splits")
+            overlap = cursor.execute(
+                """SELECT COUNT(*) AS overlap_count FROM (
+                     SELECT m.id
+                     FROM htr_dataset_export_items i
+                     JOIN manuscript_pages p ON p.id = i.page_id
+                     JOIN manuscripts m ON m.id = p.manuscript_id
+                     WHERE i.export_id = %s
+                     GROUP BY m.id HAVING COUNT(DISTINCT i.split) > 1
+                   ) overlaps""",
+                (payload.dataset_export_id,),
+            ).fetchone()["overlap_count"]
+            if overlap:
+                raise HTTPException(status_code=409, detail="A manuscript appears in more than one dataset split")
+            eligible = cursor.execute(
+                """SELECT COUNT(*) AS item_count
+                   FROM htr_dataset_export_items i
+                   JOIN training_eligible_revisions v
+                     ON v.revision_id = i.revision_id
+                    AND v.approval_id = i.training_approval_id
+                    AND v.transcription_license_id = i.transcription_license_id
+                   WHERE i.export_id = %s""",
+                (payload.dataset_export_id,),
+            ).fetchone()["item_count"]
+            if eligible != dataset["item_count"]:
+                raise HTTPException(status_code=403, detail="Dataset contains lines whose training rights are no longer valid")
+            existing_model = cursor.execute(
+                "SELECT id FROM htr_models WHERE model_name = %s AND model_version = %s",
+                (payload.model_name, payload.model_version),
+            ).fetchone()
+            if existing_model:
+                raise HTTPException(status_code=409, detail="A model with this name and version is already registered")
+            try:
+                job = cursor.execute(
+                    """INSERT INTO htr_training_jobs
+                       (dataset_export_id, requested_by, model_name, model_version,
+                        artifact_license, architecture, epochs, batch_size, seed)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                       RETURNING id, dataset_export_id, model_name, model_version,
+                                 architecture, epochs, batch_size, seed, status, created_at""",
+                    (payload.dataset_export_id, user["id"], payload.model_name,
+                     payload.model_version, payload.artifact_license, payload.architecture,
+                     payload.epochs, payload.batch_size, payload.seed),
+                ).fetchone()
+            except Exception as exc:
+                if getattr(exc, "sqlstate", None) == "23505":
+                    raise HTTPException(status_code=409, detail="A training job or model with this name and version already exists") from exc
+                raise
+            _audit(cursor, user["id"], "htr.training_queued", None,
+                   {"training_job_id": job["id"], "dataset_export_id": payload.dataset_export_id,
+                    "architecture": payload.architecture, "epochs": payload.epochs,
+                    "batch_size": payload.batch_size})
+    return dict(job)
+
+
+@router.get("/expert/htr/training-jobs")
+def list_htr_training_jobs(
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT id, dataset_export_id, requested_by, model_name, model_version,
+                      architecture, epochs, batch_size, seed, status, model_id,
+                      error_code, created_at, started_at, completed_at, updated_at
+               FROM htr_training_jobs ORDER BY created_at DESC, id DESC LIMIT 100"""
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/expert/htr/training-jobs/{job_id}")
+def get_htr_training_job(
+    job_id: int,
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        row = connection.execute(
+            """SELECT id, dataset_export_id, requested_by, model_name, model_version,
+                      artifact_license, architecture, epochs, batch_size, seed, status,
+                      model_id, output_metadata, error_code, created_at, started_at,
+                      completed_at, updated_at
+               FROM htr_training_jobs WHERE id = %s""",
+            (job_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="HTR training job not found")
+    return dict(row)
 
 
 @router.get("/expert/htr/processable-pages")
