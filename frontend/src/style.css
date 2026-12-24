@@ -167,3 +167,7 @@ main{max-width:1120px;margin:0 auto}.hero{padding:74px 0 35px}.eyebrow{margin:0 
 .dictionary-import-sample span{color:#777568}
 .dictionary-import-preview h4{margin:16px 0 8px;font-size:12px;color:#777568}
 @media(max-width:560px){.search-form select{min-height:42px}.dictionary-import-stats{gap:10px}}
+
+
+/* Manuscript-led identity */
+.brand{gap:12px;font-family:Georgia,"Times New Roman",serif;font-size:21px;font-weight:500;letter-spacing:.015em;color:#493b2b}.brand-mark{width:48px;height:42px;flex:0 0 48px;object-fit:cover;object-position:center;border-radius:2px;box-shadow:0 1px 5px #3d2e1c24}.hero-seal{width:154px;height:104px;border:0;border-radius:2px;transform:none;overflow:hidden;box-shadow:0 2px 12px #3d2e1c18}.hero-seal img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}@media(max-width:560px){.brand{font-size:18px}.brand-mark{width:40px;height:36px;flex-basis:40px}.hero-seal{width:96px;height:66px}}
