@@ -251,3 +251,13 @@ sense counts, importing administrator, and timestamp. Imported entries retain
 a reference to their batch. Unique source/checksum pairs prevent accidental
 re-imports. The migration also adds focused lookup indexes. It creates no
 lexical entries or sample corpus data.
+
+
+## Migration 016 — M8 grounded translation foundation
+
+`016_m8_grounded_translation.sql` adds source-text digests and reviewer
+provenance to translation suggestions, plus a normalized evidence-link table
+for dictionary entries, dictionary senses, reading annotations, and
+bibliography records. Evidence rows point to existing records; they do not
+copy source passages. The migration creates no translations and starts no
+model operation.
