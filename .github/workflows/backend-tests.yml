@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference"]
   pull_request:
-    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference"]
 
 permissions:
   contents: read
