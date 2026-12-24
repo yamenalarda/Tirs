@@ -32,6 +32,13 @@ def _connect():
 def _claim_job() -> dict[str, Any] | None:
     with _connect() as connection:
         with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE htr_model_evaluation_jobs
+                   SET status = 'failed', error_code = 'worker_lease_expired',
+                       completed_at = NOW(), updated_at = NOW()
+                   WHERE status = 'running'
+                     AND started_at < NOW() - INTERVAL '48 hours'"""
+            )
             row = cursor.execute(
                 """SELECT id FROM htr_model_evaluation_jobs
                    WHERE status = 'queued' ORDER BY created_at, id
