@@ -50,6 +50,22 @@ def _split_for_manuscript(manuscript_id: int) -> str:
     return "test"
 
 
+
+@router.get("/expert/htr/training-licenses")
+def list_htr_training_licenses(
+    user: dict[str, Any] = Depends(require_roles("researcher", "expert", "admin")),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT id, license_code, name, rights_holder, license_uri,
+                      attribution_required
+               FROM licenses
+               WHERE review_status = 'verified' AND allows_training = TRUE
+               ORDER BY name, id"""
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 @router.post("/expert/transcriptions/{revision_id}/training-approval", status_code=201)
 def approve_revision_for_training(
     revision_id: int,
