@@ -25,3 +25,8 @@ Project architecture, database design, scholarly standards, transcription conven
 ## M10 — Expert approval provenance and snapshot integrity
 
 - [M10 approval provenance and snapshot integrity](M10_APPROVAL_PROVENANCE.md)
+
+
+## M11 — Deployment and public demo readiness
+
+- [Deployment and public demo readiness](M11_DEPLOYMENT_AND_DEMO.md)
