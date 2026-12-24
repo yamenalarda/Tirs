@@ -2,7 +2,7 @@ name: Backend tests
 
 on:
   push:
-    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference", "m5/htr-workspace", "m5/htr-confidence", "m5/htr-training", "m5/htr-readiness", "m6/corpus-preparation", "m7/dictionary-import-lookup"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference", "m5/htr-workspace", "m5/htr-confidence", "m5/htr-training", "m5/htr-readiness", "m6/corpus-preparation", "m7/dictionary-import-lookup", "m8/grounded-ai-translation"]
   pull_request:
     branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference", "m5/htr-workspace", "m5/htr-confidence", "m5/htr-training", "m5/htr-readiness"]
 
@@ -66,7 +66,7 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package.json
-      - name: Install frontend dependencies
+      - name: Install backend dependencies
         run: npm install --no-audit --no-fund
       - name: Type-check and build frontend
         run: npm run build
