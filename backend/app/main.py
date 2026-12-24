@@ -147,8 +147,10 @@ from app.auth import router as auth_router  # noqa: E402
 from app.dictionary import router as dictionary_router  # noqa: E402
 from app.manuscripts import router as manuscripts_router  # noqa: E402
 from app.transcriptions import router as transcriptions_router  # noqa: E402
+from app.htr import router as htr_router  # noqa: E402
 
 app.include_router(auth_router)
 app.include_router(dictionary_router)
 app.include_router(manuscripts_router)
 app.include_router(transcriptions_router)
+app.include_router(htr_router)
