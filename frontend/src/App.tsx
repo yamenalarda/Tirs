@@ -298,7 +298,7 @@ export default function App() {
     <div className="app-shell" dir={direction}>
       <header className="topbar">
         <a className="brand" href="#" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
-          <img className="brand-mark" src="/tirs-seal.svg" alt="" /><span>TIRS</span>
+          <img className="brand-mark" src="/tirs-manuscript.png" alt="" /><span>Tirs</span>
         </a>
         <div className="topbar-right">
           <span className="topbar-note">SCHOLARLY ARCHIVE</span>
@@ -316,7 +316,7 @@ export default function App() {
           <p className="eyebrow">{t.eyebrow}</p>
           <div className="hero-row">
             <div><h1>{t.title}<span className="title-dot">.</span></h1><p className="hero-subtitle">{t.subtitle}</p></div>
-            <div className="hero-seal" aria-hidden="true"><span>ܐ</span><small>ܫܠܡܐ</small></div>
+            <div className="hero-seal"><img src="/tirs-manuscript.png" alt="Syriac manuscript illumination and writing" /></div>
           </div>
           <div className="hero-rule"><span /></div>
         </section>
