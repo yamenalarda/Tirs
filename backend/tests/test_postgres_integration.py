@@ -1238,3 +1238,98 @@ def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapsh
         ).fetchone()
     assert status[0] == "revoked"
     assert status[1] is None and status[2] is None
+
+
+def test_m5_inference_requires_separate_processing_permission(postgres_client, tmp_path, monkeypatch):
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path / "manuscripts"))
+    monkeypatch.setenv("TIRS_HTR_MODEL_ROOT", str(tmp_path / "models"))
+    url = os.environ["DATABASE_URL"]
+    _, admin_password = _create_admin(url, "m5-inference-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m5-inference-admin@tirs.example.org", "password": admin_password},
+    )
+    admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    expert_headers = _create_expert(
+        postgres_client, url, admin_headers, "m5-inference-expert@tirs.example.org"
+    )
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=admin_headers,
+        json={"name": "M5 Inference Synthetic Archive"},
+    ).json()
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=admin_headers,
+        json={"institution_id": institution["id"], "name": "Inference Repository"},
+    ).json()
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=admin_headers,
+        json={"repository_id": repository["id"], "name": "Inference Collection"},
+    ).json()
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=admin_headers,
+        json={"collection_id": collection["id"], "shelfmark": "M5-INF-SYNTH-01",
+              "title": "Synthetic inference permission fixture"},
+    ).json()
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_training,
+                allows_processing, review_status, reviewed_by, reviewed_at)
+               VALUES ('M5-INFERENCE-DISPLAY-ONLY', 'Display only fixture',
+                       TRUE, FALSE, FALSE, 'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M5 inference fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
+        headers=admin_headers,
+        data={"page_label": "1r", "license_id": str(license_id)},
+        files={"file": ("1r.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201
+    page_id = uploaded.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript['id']}/publish",
+        headers=admin_headers,
+    ).status_code == 200
+
+    with psycopg.connect(url) as connection:
+        model_id = connection.execute(
+            """INSERT INTO htr_models
+               (model_name, model_version, engine_name, engine_version,
+                artifact_sha256, artifact_license, status, created_by,
+                validated_by, validated_at, validation_note, artifact_object_key)
+               VALUES ('Synthetic inference model', '0.0.1', 'kraken', '7.3.0',
+                       %s, 'Synthetic test-only license', 'validated', %s,
+                       %s, NOW(), 'Synthetic test fixture validation', 'test-model.safetensors')
+               RETURNING id""",
+            ("a" * 64, int(login.json()["user"]["id"]), int(login.json()["user"]["id"])),
+        ).fetchone()[0]
+
+    denied = postgres_client.post(
+        "/api/v1/expert/htr/inference-jobs", headers=expert_headers,
+        json={"page_id": page_id, "model_id": model_id},
+    )
+    assert denied.status_code == 403
+
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE licenses SET allows_processing = TRUE WHERE id = %s", (license_id,)
+        )
+    allowed = postgres_client.post(
+        "/api/v1/expert/htr/inference-jobs", headers=expert_headers,
+        json={"page_id": page_id, "model_id": model_id},
+    )
+    assert allowed.status_code == 202
+    assert allowed.json()["status"] == "queued"
+    assert allowed.json()["page_id"] == page_id
+    assert allowed.json()["model_id"] == model_id
+
+    with psycopg.connect(url) as connection:
+        state = connection.execute(
+            "SELECT status FROM htr_inference_jobs WHERE id = %s",
+            (allowed.json()["id"],),
+        ).fetchone()[0]
+    assert state == "queued"
