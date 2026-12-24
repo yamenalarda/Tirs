@@ -7,13 +7,13 @@ type Repository = { id: number; institution_id: number; name: string; institutio
 type Collection = { id: number; repository_id: number; name: string; repository_name: string; institution_name: string };
 type Manuscript = {
   id: number; collection_id: number; shelfmark: string; title: string;
-  date_display?: string | null; record_status: string;
+  date_display?: string | null; record_status: string; page_count?: number;
   collection_name?: string; repository_name?: string; institution_name?: string;
   pages?: Page[];
 };
 type Page = {
   id: number; page_label: string; folio_label?: string | null; folio_side: string;
-  sequence_number?: number | null; media_type: string; image_bytes?: number;
+  sequence_number?: number | null; media_type: string; image_bytes?: number; storage_backend?: string;
   license_id: number; record_status: string;
 };
 type Props = { token: string | null; language: Language };
