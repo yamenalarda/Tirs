@@ -249,23 +249,51 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
 
     with _db_connect() as connection:
         with connection.cursor() as cursor:
-            current = cursor.execute(
-                """SELECT COUNT(*) AS count
+            final_rows = cursor.execute(
+                """SELECT i.approval_snapshot_sha256, tr.id AS revision_id,
+                          tr.revision_number, tr.text_syriac, p.id AS page_id,
+                          p.image_sha256, p.license_id, tr.transcription_license_id,
+                          pl.baseline, pl.polygon
                    FROM htr_dataset_export_items i
-                   JOIN training_eligible_revisions e ON e.revision_id = i.revision_id
+                   JOIN training_eligible_revisions e
+                     ON e.revision_id = i.revision_id
+                    AND e.approval_id = i.training_approval_id
+                    AND e.approval_event_id = i.training_approval_event_id
+                    AND e.approval_snapshot_sha256 = i.approval_snapshot_sha256
+                    AND e.transcription_license_id = i.transcription_license_id
+                   JOIN transcription_revisions tr ON tr.id = i.revision_id
+                   JOIN page_lines pl ON pl.id = tr.page_line_id
+                   JOIN manuscript_pages p ON p.id = i.page_id AND p.id = pl.page_id
                    WHERE i.export_id = %s""",
                 (export_id,),
-            ).fetchone()["count"]
-            if current != len(rows):
+            ).fetchall()
+            if len(final_rows) != len(rows):
                 raise PermissionError("Training rights changed during export; dataset status was not advanced")
-            cursor.execute(
+            for row in final_rows:
+                digest = approval_snapshot_sha256({
+                    "id": row["revision_id"],
+                    "revision_number": row["revision_number"],
+                    "text_syriac": row["text_syriac"],
+                    "page_id": row["page_id"],
+                    "image_sha256": row["image_sha256"],
+                    "license_id": row["license_id"],
+                    "transcription_license_id": row["transcription_license_id"],
+                    "baseline": row["baseline"],
+                    "polygon": row["polygon"],
+                })
+                if digest != row["approval_snapshot_sha256"]:
+                    raise PermissionError("Approved source changed during export; dataset status was not advanced")
+            updated = cursor.execute(
                 """UPDATE htr_dataset_exports
                    SET status = 'exported', manifest_sha256 = %s,
                        exported_at = NOW(),
                        export_metadata = export_metadata || %s::jsonb
-                   WHERE id = %s AND status = 'prepared'""",
+                   WHERE id = %s AND status = 'prepared'
+                   RETURNING id""",
                 (manifest_hash, json.dumps({"page_count": len(grouped), "split_counts": {k: len(v) for k, v in splits.items()}}), export_id),
-            )
+            ).fetchone()
+            if updated is None:
+                raise PermissionError("Dataset was revoked before export could be finalized")
     return {"export_id": export_id, "manifest_sha256": manifest_hash,
             "line_count": len(rows), "page_count": len(grouped),
             "split_counts": {key: len(value) for key, value in splits.items()}}
