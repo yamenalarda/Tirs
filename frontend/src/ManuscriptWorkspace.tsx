@@ -113,6 +113,7 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
   const [annotationEnd, setAnnotationEnd] = useState("1");
   const [annotationStatus, setAnnotationStatus] = useState<"clear" | "uncertain" | "restored">("uncertain");
   const [annotationNote, setAnnotationNote] = useState("");
+  const [imageDimensions, setImageDimensions] = useState({ width: 1000, height: 1000 });
   const [drawingStart, setDrawingStart] = useState<[number, number] | null>(null);
   const [drawingPreview, setDrawingPreview] = useState<[number, number] | null>(null);
   const [lineNumber, setLineNumber] = useState("1");
