@@ -6,7 +6,7 @@
 - Run the existing FastAPI/Python 3.12 backend as a Docker web service on Render.
 - Use Frankfurt as the initial region to reduce round-trip distance for the current audience.
 - Keep PostgreSQL external to this service and configure it through `DATABASE_URL` in the next database milestone.
-- Keep manuscript objects in private Cloudflare R2 storage. The API is configured to require the R2 adapter rather than silently writing uploads to an ephemeral container filesystem.
+- Keep manuscript objects in private Cloudflare R2 storage. Until that storage milestone is configured, the deployed API uses a fail-closed storage adapter that returns HTTP 503 for image upload/read operations instead of writing to an ephemeral container filesystem.
 - Keep the Pages Function as the browser-facing same-origin API proxy. Set `TIRS_API_ORIGIN` in the Cloudflare Pages project to the deployed API origin; browser clients continue calling `/api/...` on the Tirs site.
 
 ## Deployment configuration
@@ -37,7 +37,7 @@ The service is intentionally not deployable until the external database URL and 
 
 ## Operational gates
 
-- Do not use local manuscript storage on Render's ephemeral filesystem.
+- Do not use local manuscript storage on Render's ephemeral filesystem. The API remains in fail-closed storage mode until the private R2 storage milestone supplies its credentials.
 - Do not enable HTR workers or start training as part of M12.
 - Before opening public registration, configure API rate limiting for registration/login, monitoring, database backups, and a verified email-delivery workflow.
 - Store all credentials in provider secret settings; never commit them to this repository.
