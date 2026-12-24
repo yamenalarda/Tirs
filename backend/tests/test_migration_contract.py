@@ -39,6 +39,7 @@ def test_training_requires_expert_approval_and_explicit_license_permission():
     assert "CREATE VIEW training_eligible_revisions" in sql
     assert "l.review_status = 'verified'" in sql
     assert "l.allows_training = TRUE" in sql
+    assert "tr.review_status = 'reviewed'" in sql
 
 
 def test_machine_translation_suggestions_keep_provenance():
