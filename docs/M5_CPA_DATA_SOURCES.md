@@ -1,0 +1,95 @@
+# M5 CPA Data Sources and Rights Register
+
+This register identifies real, citable CPA manuscript sources that can support M5
+operational validation and later training. It deliberately distinguishes catalogue
+metadata, manuscript-image rights, transcription rights, and AI/HTR permissions.
+
+## 1. Codex Climaci Rescriptus (CCR)
+
+- Repository: Museum of the Bible, collection ID `MS.000149.1-.86`.
+- CPA content: Western/Christian Palestinian Aramaic undertexts, with portions
+  from several earlier manuscripts incorporated into the palimpsest.
+- Source record: https://collections.museumofthebible.org/artifacts/32858-codex-climaci-rescriptus-uncial-0250
+- Image downloads: https://www.museumofthebible.org/ccr-creative-commons-licensed-images
+- Published image license: Creative Commons Attribution-ShareAlike 4.0 International
+  (CC BY-SA 4.0), as stated on the Museum's image page. Each image download includes
+  its own attribution/credit text file; retain that file with the image.
+- Image types include color and multispectral images, plus selected high-resolution
+  folio files. Preserve the exact source filename and image checksum.
+- Scholarly transcription reference: Kim Phillips, "Codex Climaci Rescriptus i:
+  Text, Codicology, and Paratextual Features", *Aramaic Studies* 22 (2024), pp. 12–73,
+  DOI 10.1163/17455227-bja10049. The article identifies its publication license as
+  CC BY 4.0 and describes a fresh transcription of CCR i.
+- Important: do not assume the article's transcription is line-aligned to every
+  downloadable image. A qualified reviewer must map folio, side, undertext, line
+  boundaries, and transcription before a revision can be used as HTR ground truth.
+- CCR is one physical codex/shelfmark for split purposes. Its multiple reused
+  under-manuscripts must not be treated as independent train/validation/test
+  manuscripts without scholarly identification and a defensible provenance map.
+
+## 2. Sinai Syr. 8 / Library of Congress Syriac Manuscripts 8
+
+- Syri.ac catalogue record: https://www.syri.ac/sinai-syr-8
+- Library of Congress record: https://www.loc.gov/item/00279386243-ms/
+- Syri.ac identifies the manuscript as a mixed Christian Palestinian Aramaic and
+  Syriac Old Testament lectionary and notes that the final two pages contain CPA.
+- The LOC record exposes 153 digitized sequence images and identifies the collection
+  as public domain. Its public-domain statement applies to the LOC collection images;
+  it does not validate the language identification or folio mapping by itself.
+- Before import, confirm the exact two CPA image canvases against Syri.ac/scholarly
+  folio references. Do not label the other Syriac pages as CPA.
+- Cite the LOC credit line: "Library of Congress Collection of Manuscripts in
+  St. Catherine's Monastery, Mt. Sinai".
+
+## 3. Vat. sir. 19
+
+- Syri.ac catalogue record: https://www.syri.ac/vat-sir-19
+- Digital Vatican Library collection: https://digi.vatlib.it/mss/Vat.sir
+- Syri.ac identifies the manuscript as CPA, approximately 1030 CE, Gospel Lectionary.
+- The Digital Vatican Library site states that its content is protected and that
+  images/text may not be reproduced without Vatican Library authorization.
+- Do not ingest or process its images under an assumed public-domain license.
+  Attach the relevant written permission or a verified license record first.
+
+## 4. Vat. sir. 628
+
+- Syri.ac catalogue record: https://www.syri.ac/vat-sir-628
+- Syri.ac identifies it as a CPA fragment of the Life of Abraham Qidunaya,
+  approximately 600 CE.
+- A digitized-manuscript link is not supplied in the Syri.ac record. Do not invent
+  an image URL or treat catalogue metadata as image access.
+
+## 5. Sinai Syr. 243
+
+- Syri.ac catalogue record: https://www.syri.ac/sinai-syr-243
+- Syri.ac identifies it as a mixed CPA/Syriac Pentecostarion, approximately 1300 CE.
+- The precise Library of Congress item mapping and the CPA folio range must be
+  confirmed before any images are imported. Do not infer that every page is CPA.
+
+## Rights and training policy
+
+1. A catalogue entry is not an image license.
+2. A public-domain or CC license on an image does not automatically license a
+   separately published transcription, edition, annotation, or modern scholarly text.
+3. Store separate rights records for manuscript images and transcription text.
+4. Processing, display, redistribution/download, and model training remain separate
+   permissions in Tirs. Do not infer one from another.
+5. Keep source-specific attribution, license URI, version, rights holder, evidence
+   URL, and any written permission record with every imported object.
+6. A model-training item is eligible only after image and transcription training
+   permissions are independently verified, the transcription revision and geometry
+   are reviewed, and an independent authenticated expert approval is recorded.
+7. Never mix Syriac-only pages into a CPA dataset. Uncertain dialect/page identity
+   remains excluded pending expert confirmation.
+8. Keep original files immutable; record SHA-256 hashes and create working derivatives
+   privately. Do not commit manuscript images or private artifacts to GitHub.
+
+## M5 operational readiness
+
+The public CCR image set is a practical, rights-described source for testing private
+image ingestion and image-processing workflows, subject to preserving CC BY-SA 4.0
+attribution/share-alike obligations. Sinai Syr. 8 is a candidate source for validating
+mixed-dialect page exclusion and page-level language scoping. Neither source should
+be described as a complete train/validation/test corpus until exact image-to-text
+alignment, all rights, expert review, and manuscript-level split sufficiency are
+verified.
