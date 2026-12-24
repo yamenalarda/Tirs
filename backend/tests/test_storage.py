@@ -41,3 +41,16 @@ def test_storage_provider_uses_configured_private_local_root(monkeypatch, tmp_pa
     storage = get_storage_backend()
     assert isinstance(storage, LocalFilesystemStorage)
     assert storage.root == (tmp_path / "private-media").resolve()
+
+
+def test_local_storage_objects_are_private_on_posix(tmp_path):
+    import os
+    import stat
+
+    if os.name != "posix":
+        pytest.skip("POSIX permission modes are not available")
+    storage = LocalFilesystemStorage(tmp_path / "private-root")
+    stored = storage.put("private/page.bin", b"private bytes", "application/octet-stream")
+    mode = stat.S_IMODE((storage.root / stored.object_key).stat().st_mode)
+    assert mode == 0o600
+    assert stat.S_IMODE(storage.root.stat().st_mode) == 0o700
