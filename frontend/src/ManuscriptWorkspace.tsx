@@ -191,21 +191,50 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
   }
 
   useEffect(() => {
-    if (!editorManuscriptId) { setEditorDetails(null); setNotes([]); return; }
+    let cancelled = false;
+    setEditorDetails(null);
+    setNotes([]);
+    setLineRows([]);
+    setSelectedLineId("");
+    setRevisionRows([]);
+    setSelectedRevisionId("");
+    setAnnotations([]);
+    setDrawingStart(null);
+    setDrawingPreview(null);
+    if (!editorManuscriptId) {
+      setSelectedPageId("");
+      return () => { cancelled = true; };
+    }
     Promise.all([
       request<Manuscript>("/api/v1/research/manuscripts/" + editorManuscriptId),
       request<ResearchNote[]>("/api/v1/research/manuscripts/" + editorManuscriptId + "/notes"),
     ]).then(([details, noteRows]) => {
-      setEditorDetails(details); setNotes(noteRows);
+      if (cancelled) return;
+      setEditorDetails(details);
+      setNotes(noteRows);
       setSelectedPageId(details.pages?.[0]?.id ? String(details.pages[0].id) : "");
-    }).catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
+    }).catch((error: unknown) => {
+      if (!cancelled) setMessage(error instanceof Error ? error.message : t.error);
+    });
+    return () => { cancelled = true; };
   }, [editorManuscriptId, request, t.error]);
 
   useEffect(() => {
-    if (!selectedPageId) { setLineRows([]); return; }
+    let cancelled = false;
+    setLineRows([]);
+    setSelectedLineId("");
+    setRevisionRows([]);
+    setSelectedRevisionId("");
+    setAnnotations([]);
+    setDrawingStart(null);
+    setDrawingPreview(null);
+    if (!selectedPageId) return () => { cancelled = true; };
     request<LineRow[]>("/api/v1/research/pages/" + selectedPageId + "/lines")
-      .then(setLineRows)
-      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
+      .then((rows) => { if (!cancelled) setLineRows(rows); })
+      .catch((error: unknown) => {
+        if (!cancelled) setMessage(error instanceof Error ? error.message : t.error);
+      });
+    return () => { cancelled = true; };
   }, [selectedPageId, request, t.error]);
 
   useEffect(() => {
