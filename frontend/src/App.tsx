@@ -10,6 +10,8 @@ type Transcription = { line_id: number; line_number: number; revision_id: number
 type Entry = { id: number; lemma: string; normalized_lemma: string; language_code: string; gloss: string; grammatical_note?: string | null; source_title: string; bibliographic_citation: string; source_uri?: string | null };
 type BibliographyItem = { id: number; title: string; creators: string; publisher: string; publication_date?: string | null; doi?: string | null; source_uri: string; license_name: string; license_uri: string; attribution_required: boolean; notes?: string | null };
 type AuthUser = { id: number; email: string; role: "researcher" | "expert" | "admin" };
+type AdminUser = { id: number; email: string; role: string; account_status: string; created_at: string };
+type AuditEvent = { id: number; event_type: string; actor_user_id?: number | null; target_user_id?: number | null; details: Record<string, unknown>; created_at: string };
 
 const copy = {
   en: {
@@ -30,7 +32,7 @@ const copy = {
     dimensions: "Dimensions", license: "License record", researchNote: "Research integrity",
     integrity: "Unreviewed readings, restricted images, and unverified dictionary material are not presented as scholarly evidence.",
     footer: "Tirs · Research platform · Metadata and text only; no manuscript images are hosted in this interface.",
-    account: "Research account", signIn: "Sign in", register: "Request researcher access", email: "Email address", password: "Password (12 characters minimum)", signOut: "Sign out", signedInAs: "Signed in as", pending: "Your account request was received. An administrator must approve it before you can sign in.", authError: "Authentication request failed.",
+    account: "Research account", signIn: "Sign in", register: "Request researcher access", email: "Email address", password: "Password (12 characters minimum)", signOut: "Sign out", signedInAs: "Signed in as", pending: "Your account request was received. An administrator must approve it before you can sign in.", authError: "Authentication request failed.", adminTools: "Administration", accounts: "Accounts", audit: "Audit history", invite: "Invite expert or administrator", inviteEmail: "Invitee email", inviteExpert: "Expert", inviteAdmin: "Administrator", sendInvite: "Create invitation", invitationToken: "Single-use invitation token", activate: "Activate", suspend: "Suspend", noAccounts: "No accounts found.",
   },
   ar: {
     eyebrow: "بحث رقمي · الآرامية الفلسطينية المسيحية",
@@ -50,7 +52,7 @@ const copy = {
     dimensions: "الأبعاد", license: "سجل الترخيص", researchNote: "النزاهة البحثية",
     integrity: "لا نعرض القراءات غير المراجعة أو الصور المقيدة أو المواد المعجمية غير الموثقة بوصفها أدلة علمية.",
     footer: "طِرْس · منصة بحثية · بيانات وصفية ونصوص فقط؛ لا تستضيف هذه الواجهة صور المخطوطات.",
-    account: "حساب الباحث", signIn: "تسجيل الدخول", register: "طلب حساب باحث", email: "البريد الإلكتروني", password: "كلمة المرور (12 حرفاً على الأقل)", signOut: "تسجيل الخروج", signedInAs: "تم تسجيل الدخول باسم", pending: "وصل طلب الحساب. يجب أن يوافق عليه المسؤول قبل أن تتمكن من تسجيل الدخول.", authError: "تعذر إتمام طلب المصادقة.",
+    account: "حساب الباحث", signIn: "تسجيل الدخول", register: "طلب حساب باحث", email: "البريد الإلكتروني", password: "كلمة المرور (12 حرفاً على الأقل)", signOut: "تسجيل الخروج", signedInAs: "تم تسجيل الدخول باسم", pending: "وصل طلب الحساب. يجب أن يوافق عليه المسؤول قبل أن تتمكن من تسجيل الدخول.", authError: "تعذر إتمام طلب المصادقة.", adminTools: "الإدارة", accounts: "الحسابات", audit: "سجل التدقيق", invite: "دعوة خبير أو مدير", inviteEmail: "بريد المدعو", inviteExpert: "خبير", inviteAdmin: "مدير", sendInvite: "إنشاء دعوة", invitationToken: "رمز دعوة لمرة واحدة", activate: "تفعيل", suspend: "تعليق", noAccounts: "لا توجد حسابات.",
   },
 };
 
@@ -87,6 +89,11 @@ export default function App() {
   const [authPassword, setAuthPassword] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [authError, setAuthError] = useState("");
+  const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteRole, setInviteRole] = useState<"expert" | "admin">("expert");
+  const [invitationToken, setInvitationToken] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
 
@@ -131,6 +138,41 @@ export default function App() {
   }, [selectedPage, t.error]);
 
   const sourceById = useMemo(() => new Map(sources.map((source) => [source.id, source])), [sources]);
+
+  async function refreshAdminData() {
+    const [users, events] = await Promise.all([
+      api<AdminUser[]>("/api/v1/admin/users"),
+      api<AuditEvent[]>("/api/v1/admin/audit-events"),
+    ]);
+    setAdminUsers(users); setAuditEvents(events);
+  }
+
+  useEffect(() => {
+    if (authUser?.role !== "admin") return;
+    refreshAdminData().catch(() => setAuthError(t.authError));
+  }, [authUser, t.authError]);
+
+  async function changeAccountStatus(userId: number, accountStatus: "active" | "suspended") {
+    setAuthError("");
+    try {
+      await api<AdminUser>(`/api/v1/admin/users/${userId}/status`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account_status: accountStatus }),
+      });
+      await refreshAdminData();
+    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function submitInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setAuthError(""); setInvitationToken("");
+    try {
+      const result = await api<{ invitation_token: string }>("/api/v1/admin/invitations", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: inviteEmail, role: inviteRole, expires_in_hours: 72 }),
+      });
+      setInvitationToken(result.invitation_token); setInviteEmail(""); await refreshAdminData();
+    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
+  }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -205,6 +247,28 @@ export default function App() {
           {authMessage && <p className="account-message" role="status">{authMessage}</p>}
           {authError && <p className="account-error" role="alert">{authError}</p>}
         </section>
+
+        {authUser?.role === "admin" && <section className="admin-panel" aria-label={t.adminTools}>
+          <div className="section-heading"><div><p className="section-kicker">TIRS · ACCESS CONTROL</p><h2>{t.adminTools}</h2></div></div>
+          <div className="admin-invite">
+            <h3>{t.invite}</h3>
+            <form className="account-form" onSubmit={submitInvitation}>
+              <input type="email" required value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder={t.inviteEmail} aria-label={t.inviteEmail} />
+              <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value as "expert" | "admin")} aria-label={t.invite}>
+                <option value="expert">{t.inviteExpert}</option><option value="admin">{t.inviteAdmin}</option>
+              </select>
+              <button type="submit">{t.sendInvite}</button>
+            </form>
+            {invitationToken && <div className="invitation-token"><strong>{t.invitationToken}</strong><code>{invitationToken}</code><button type="button" onClick={() => navigator.clipboard.writeText(invitationToken)}>Copy</button></div>}
+          </div>
+          <div className="admin-columns">
+            <section><h3>{t.accounts}</h3>{adminUsers.length ? <div className="admin-list">{adminUsers.map((user) => <article className="admin-row" key={user.id}>
+              <div><strong>{user.email}</strong><span>{user.role} · {user.account_status}</span></div>
+              {user.account_status === "pending" ? <button onClick={() => changeAccountStatus(user.id, "active")}>{t.activate}</button> : user.account_status === "active" && user.role !== "admin" ? <button className="secondary-action" onClick={() => changeAccountStatus(user.id, "suspended")}>{t.suspend}</button> : null}
+            </article>)}</div> : <p className="muted">{t.noAccounts}</p>}</section>
+            <section><h3>{t.audit}</h3><div className="admin-list">{auditEvents.map((event) => <article className="audit-row" key={event.id}><strong>{event.event_type}</strong><span>{new Date(event.created_at).toLocaleString()} · actor #{event.actor_user_id ?? "system"}</span></article>)}</div></section>
+          </div>
+        </section>}
 
         <section className="workspace">
           <nav className="tabs" aria-label="Research sections">
