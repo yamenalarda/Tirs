@@ -116,7 +116,7 @@ export default function DictionaryImportWorkspace({ token, language, sources, li
       <p className="record-id">{preview.filename} · SHA-256 {preview.sha256}</p>
       <h4>{t.sample}</h4>
       {preview.sample.map((entry, index) => <article className="dictionary-import-sample" key={index}>
-        <strong lang="syc" dir="rtl">{entry.lemma}</strong>
+        <strong lang="arc" dir="rtl">{entry.lemma}</strong>
         <span>{entry.senses.map(sense => `${sense.sense_number}. ${sense.gloss}`).join(" · ")}</span>
       </article>)}
     </div>}

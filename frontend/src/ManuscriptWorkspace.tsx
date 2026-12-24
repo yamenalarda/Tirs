@@ -410,14 +410,14 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
             {selectedLineId && <section className="transcription-editor">
               <h4>{t.transcriptionText}</h4>
               <form className="workflow-form" onSubmit={saveTranscription}>
-                <textarea required lang="syc" dir="rtl" value={transcriptionText} onChange={e=>setTranscriptionText(e.target.value)} placeholder={t.transcriptionText}/>
+                <textarea required lang="arc" dir="rtl" value={transcriptionText} onChange={e=>setTranscriptionText(e.target.value)} placeholder={t.transcriptionText}/>
                 <input dir="rtl" value={translitAr} onChange={e=>setTranslitAr(e.target.value)} placeholder={t.translitAr}/>
                 <input value={translitLatn} onChange={e=>setTranslitLatn(e.target.value)} placeholder={t.translitLatn}/>
                 <button disabled={busy || !transcriptionText.trim()}>{t.saveTranscription}</button>
               </form>
               <div className="admin-list">{revisionRows.length ? revisionRows.map(revision=><article className="audit-row" key={revision.id}>
                 <button type="button" className="secondary-action" onClick={()=>setSelectedRevisionId(String(revision.id))}>{t.revision} {revision.revision_number} · {revision.review_status}</button>
-                <p className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</p>
+                <p className="syriac-text" lang="arc" dir="rtl">{revision.text_syriac}</p>
                 {revision.origin === "htr" && <>
                 <p className="htr-confidence-meta">
                   {t.htrModel} #{revision.htr_model_id ?? "—"} · {revision.htr_confidence == null ? t.confidenceUnavailable : `${t.rawConfidence}: ${Number(revision.htr_confidence).toFixed(3)}`}
@@ -436,7 +436,7 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
                   <input value={annotationNote} onChange={e=>setAnnotationNote(e.target.value)} placeholder={t.annotationNote}/>
                   <button disabled={busy}>{t.saveAnnotation}</button>
                 </form>
-                <div className="admin-list">{annotations.map(a=><article className="audit-row" key={a.id}><strong>{a.reading_status} · [{a.start_offset},{a.end_offset})</strong><span lang="syc" dir="rtl">{a.segment_text} {a.note}</span></article>)}</div>
+                <div className="admin-list">{annotations.map(a=><article className="audit-row" key={a.id}><strong>{a.reading_status} · [{a.start_offset},{a.end_offset})</strong><span lang="arc" dir="rtl">{a.segment_text} {a.note}</span></article>)}</div>
               </>}
             </section>}
           </> : null}

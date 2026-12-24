@@ -31,7 +31,7 @@ const copy = {
     dictionaryIntro: "Search licensed lexicon entries. Results are shown only when both the entry and its source permit display.",
     bibliographyIntro: "Open-access research on Christian Palestinian Aramaic, with license and attribution details.",
     loading: "Loading records…", empty: "No records are available yet.", error: "The research API could not be reached.",
-    search: "Search Syriac lemma", searchButton: "Search", searchExact: "Exact", searchPrefix: "Starts with", searchContains: "Contains", institution: "Institution", collection: "Collection",
+    search: "Search Aramaic lemma", searchButton: "Search", searchExact: "Exact", searchPrefix: "Starts with", searchContains: "Contains", institution: "Institution", collection: "Collection",
     shelfmark: "Shelfmark", catalog: "Catalogue", open: "View page details", back: "Back to pages",
     lines: "Lines", reviewedText: "Reviewed transcription", noText: "No expert-reviewed transcription is available for this page.",
     noLines: "No line geometry is available for this page.", noEntries: "No licensed entries match this search.",
@@ -51,7 +51,7 @@ const copy = {
     dictionaryIntro: "ابحث في مداخل القاموس المرخصة. لا تظهر النتائج إلا إذا سمح ترخيص المدخل ومصدره بالعرض.",
     bibliographyIntro: "مراجع وأبحاث مفتوحة الوصول حول الآرامية الفلسطينية المسيحية، مع تفاصيل الترخيص والإسناد العلمي.",
     loading: "جارٍ تحميل السجلات…", empty: "لا توجد سجلات متاحة حالياً.", error: "تعذر الاتصال بواجهة البحث.",
-    search: "ابحث عن مدخل سرياني", searchButton: "بحث", searchExact: "مطابقة تامة", searchPrefix: "يبدأ بـ", searchContains: "يحتوي على", institution: "المؤسسة", collection: "المجموعة",
+    search: "ابحث عن مدخل آرامي", searchButton: "بحث", searchExact: "مطابقة تامة", searchPrefix: "يبدأ بـ", searchContains: "يحتوي على", institution: "المؤسسة", collection: "المجموعة",
     shelfmark: "رقم الحفظ", catalog: "الفهرس", open: "عرض تفاصيل الصفحة", back: "العودة للصفحات",
     lines: "الأسطر", reviewedText: "النص المحقق", noText: "لا توجد قراءة راجعها خبير لهذه الصفحة بعد.",
     noLines: "لا تتوفر هندسة للأسطر في هذه الصفحة.", noEntries: "لا توجد مداخل مرخصة تطابق البحث.",
@@ -79,7 +79,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem("tirs-language");
-    return saved === "en" ? "en" : "ar";
+    return saved === "ar" ? "ar" : "en";
   });
   const [tab, setTab] = useState<Tab>("sources");
   const [sources, setSources] = useState<Source[]>([]);
@@ -110,7 +110,7 @@ export default function App() {
   const [pendingEntries, setPendingEntries] = useState<Entry[]>([]);
   const [licenseForm, setLicenseForm] = useState({ license_code: "", name: "", rights_holder: "", license_uri: "", terms_note: "" });
   const [sourceForm, setSourceForm] = useState({ title: "", bibliographic_citation: "", source_uri: "", license_id: "", language_scope: "unknown", source_type: "bibliographic" });
-  const [entryForm, setEntryForm] = useState({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: "en", definition: "", evidence_note: "" });
+  const [entryForm, setEntryForm] = useState({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "arc", grammatical_note: "", gloss: "", gloss_language: "en", definition: "", evidence_note: "" });
   const [workflowMessage, setWorkflowMessage] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
@@ -239,7 +239,7 @@ export default function App() {
         grammatical_note: entryForm.grammatical_note || null,
         senses: [{ sense_number: 1, gloss: entryForm.gloss, gloss_language: entryForm.gloss_language, definition: entryForm.definition || null, evidence_note: entryForm.evidence_note || null, license_id: Number(entryForm.sense_license_id) }],
       }) });
-      setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
+      setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "arc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
       setWorkflowMessage(t.pendingReview); await refreshDictionaryWorkflow();
     } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
   }
@@ -347,7 +347,7 @@ export default function App() {
           <div className="sample-grid">
             <article className="sample-card"><figure><img src="https://upload.wikimedia.org/wikipedia/commons/f/fd/4q246-manuscript.jpg" alt={landing.sampleTitles[0]} loading="lazy"/></figure><div className="sample-caption"><p>{landing.sampleMeta[0]}</p><h3>{landing.sampleTitles[0]}</h3><div className="sample-text" lang="arc" dir="rtl">{landing.placeholder}</div><div className="sample-translation">{landing.placeholder2}</div></div></article>
             <article className="sample-card"><figure><img src="https://upload.wikimedia.org/wikipedia/commons/2/27/Papyrus_Berlin_13488_%28plate_A%29_%28recto%29.jpg" alt={landing.sampleTitles[1]} loading="lazy"/></figure><div className="sample-caption"><p>{landing.sampleMeta[1]}</p><h3>{landing.sampleTitles[1]}</h3><div className="sample-text" lang="arc" dir="rtl">{landing.placeholder}</div><div className="sample-translation">{landing.placeholder2}</div></div></article>
-            <article className="sample-card"><figure><img src="https://upload.wikimedia.org/wikipedia/commons/b/b4/Rabbula_Gospels_Folio_13v_Ascension.jpg" alt={landing.sampleTitles[2]} loading="lazy"/></figure><div className="sample-caption"><p>{landing.sampleMeta[2]}</p><h3>{landing.sampleTitles[2]}</h3><div className="sample-text" lang="syc" dir="rtl">{landing.placeholder}</div><div className="sample-translation">{landing.placeholder2}</div></div></article>
+            <article className="sample-card"><figure><img src="https://upload.wikimedia.org/wikipedia/commons/b/b4/Rabbula_Gospels_Folio_13v_Ascension.jpg" alt={landing.sampleTitles[2]} loading="lazy"/></figure><div className="sample-caption"><p>{landing.sampleMeta[2]}</p><h3>{landing.sampleTitles[2]}</h3><div className="sample-text" lang="arc" dir="rtl">{landing.placeholder}</div><div className="sample-translation">{landing.placeholder2}</div></div></article>
           </div>
         </section>
 
@@ -456,7 +456,7 @@ export default function App() {
             </section>
             <section className="source-registration"><h3>{t.pendingReview}</h3>
               <div className="admin-list">{pendingEntries.length ? pendingEntries.map(entry=><article className="review-entry" key={entry.id}>
-                <div className="dictionary-head"><h3 lang="syc" dir="rtl">{entry.lemma}</h3><span>CPA · #{entry.id}</span></div>
+                <div className="dictionary-head"><h3 lang="arc" dir="rtl">{entry.lemma}</h3><span>CPA · #{entry.id}</span></div>
                 <p>{entry.senses?.map(s=>s.gloss).join(" · ")}</p><p className="record-meta">{t.source}: {entry.source_title} · {entry.bibliographic_citation}</p>
                 <p className="record-meta">{t.entryRights}: {entry.entry_license_status} / {String(entry.entry_allows_display)} · {t.sourceRights}: {entry.source_license_status} / {String(entry.source_allows_display)} · {t.senseRights}: {entry.senses?.map(s=>s.license_status).join(", ")}</p>
                 {entry.submitted_by===authUser.id ? <p className="muted">{t.ownEntry}</p> : <div className="workflow-actions"><button onClick={()=>decideEntry(entry.id,"approve")}>{t.approve}</button><button className="secondary-action" onClick={()=>decideEntry(entry.id,"reject")}>{t.reject}</button></div>}
@@ -489,7 +489,7 @@ export default function App() {
                     <span className="line-number">{line.line_number.toString().padStart(2, "0")}</span>
                     <div className="line-body">
                       {text.length ? text.map((revision) => <div className="transcription" key={revision.revision_id}>
-                        <p className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</p>
+                        <p className="syriac-text" lang="arc" dir="rtl">{revision.text_syriac}</p>
                         {revision.transliteration_ar && <p className="transliteration" dir="rtl">{revision.transliteration_ar}</p>}
                         {revision.transliteration_latn && <p className="transliteration" dir="ltr">{revision.transliteration_latn}</p>}
                       </div>) : <p className="muted">{t.noText}</p>}
@@ -531,7 +531,7 @@ export default function App() {
               </article>)}</div> : <p className="empty-state">{t.empty}</p>)}
 
               {!loading && !error && tab === "dictionary" && (entries.length ? <div className="dictionary-list">{entries.map((entry) => <article className="dictionary-card" key={entry.id}>
-                <div className="dictionary-head"><h3 lang="syc" dir="rtl">{entry.lemma}</h3><span>{entry.language_code}</span></div>
+                <div className="dictionary-head"><h3 lang="arc" dir="rtl">{entry.lemma}</h3><span>{entry.language_code}</span></div>
                 {entry.senses?.map(s=><div className="dictionary-sense" key={s.id ?? s.sense_number}><p className="dictionary-gloss">{s.gloss}</p>{s.definition && <p className="record-meta">{s.definition}</p>}</div>)}
                 {entry.grammatical_note && <p className="record-meta">{entry.grammatical_note}</p>}
                 <p className="record-meta">{t.source}: {entry.source_title}</p><p className="citation">{entry.bibliographic_citation}</p>
