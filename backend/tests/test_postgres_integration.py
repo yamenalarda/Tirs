@@ -11,7 +11,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from fastapi.testclient import TestClient
+from fastapi.example.orgclient import TestClient
 from psycopg.conninfo import make_conninfo
 
 from app import main
@@ -385,7 +385,7 @@ import pytest
 from pwdlib import PasswordHash
 
 
-def _create_admin(url: str, email: str = "admin@tirs.test") -> tuple[int, str]:
+def _create_admin(url: str, email: str = "admin@tirs.example.org") -> tuple[int, str]:
     password = "Admin-Password-2026!"
     with psycopg.connect(url) as connection:
         row = connection.execute(
@@ -406,28 +406,28 @@ def test_researcher_approval_expert_invitation_and_session_revocation(postgres_c
     url = os.environ["DATABASE_URL"]
     registration = postgres_client.post(
         "/api/v1/auth/register",
-        json={"email": "Researcher@Tirs.test", "password": "Researcher-Pass-2026!"},
+        json={"email": "Researcher@Tirs.example.org", "password": "Researcher-Pass-2026!"},
     )
     assert registration.status_code == 201
     assert registration.json()["status"] == "pending_approval"
 
     blocked_login = postgres_client.post(
         "/api/v1/auth/login",
-        json={"email": "researcher@tirs.test", "password": "Researcher-Pass-2026!"},
+        json={"email": "researcher@tirs.example.org", "password": "Researcher-Pass-2026!"},
     )
     assert blocked_login.status_code == 401
 
     admin_id, admin_password = _create_admin(url)
     admin_login = postgres_client.post(
         "/api/v1/auth/login",
-        json={"email": "admin@tirs.test", "password": admin_password},
+        json={"email": "admin@tirs.example.org", "password": admin_password},
     )
     assert admin_login.status_code == 200
     admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
 
     researcher = postgres_client.get("/api/v1/admin/users", headers=admin_headers)
     researcher_id = next(row["id"] for row in researcher.json()
-                         if row["email"] == "researcher@tirs.test")
+                         if row["email"] == "researcher@tirs.example.org")
     activated = postgres_client.patch(
         f"/api/v1/admin/users/{researcher_id}/status",
         headers=admin_headers, json={"account_status": "active"},
@@ -435,19 +435,19 @@ def test_researcher_approval_expert_invitation_and_session_revocation(postgres_c
     assert activated.status_code == 200
     researcher_login = postgres_client.post(
         "/api/v1/auth/login",
-        json={"email": "researcher@tirs.test", "password": "Researcher-Pass-2026!"},
+        json={"email": "researcher@tirs.example.org", "password": "Researcher-Pass-2026!"},
     )
     assert researcher_login.status_code == 200
     researcher_headers = {"Authorization": f"Bearer {researcher_login.json()['access_token']}"}
     forbidden = postgres_client.post(
         "/api/v1/admin/invitations", headers=researcher_headers,
-        json={"email": "new-expert@tirs.test", "role": "expert"},
+        json={"email": "new-expert@tirs.example.org", "role": "expert"},
     )
     assert forbidden.status_code == 403
 
     invitation = postgres_client.post(
         "/api/v1/admin/invitations", headers=admin_headers,
-        json={"email": "expert@tirs.test", "role": "expert", "expires_in_hours": 24},
+        json={"email": "expert@tirs.example.org", "role": "expert", "expires_in_hours": 24},
     )
     assert invitation.status_code == 201
     invite_token = invitation.json()["invitation_token"]
@@ -457,11 +457,11 @@ def test_researcher_approval_expert_invitation_and_session_revocation(postgres_c
     )
     assert accepted.status_code == 201
     assert accepted.json()["user"]["role"] == "expert"
-    assert accepted.json()["user"]["email"] == "expert@tirs.test"
+    assert accepted.json()["user"]["email"] == "expert@tirs.example.org"
 
     expert_login = postgres_client.post(
         "/api/v1/auth/login",
-        json={"email": "expert@tirs.test", "password": "Expert-Password-2026!"},
+        json={"email": "expert@tirs.example.org", "password": "Expert-Password-2026!"},
     )
     assert expert_login.status_code == 200
     expert_headers = {"Authorization": f"Bearer {expert_login.json()['access_token']}"}
@@ -493,7 +493,7 @@ def test_sessions_are_revoked_when_user_is_suspended(postgres_client):
     _create_admin(url)
     login = postgres_client.post(
         "/api/v1/auth/login",
-        json={"email": "admin@tirs.test", "password": "Admin-Password-2026!"},
+        json={"email": "admin@tirs.example.org", "password": "Admin-Password-2026!"},
     )
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     assert postgres_client.get("/api/v1/auth/me", headers=headers).status_code == 200
@@ -527,13 +527,27 @@ def test_invitation_is_one_time_and_expired_tokens_are_rejected(postgres_client)
     _, password = _create_admin(url)
     admin_login = postgres_client.post(
         "/api/v1/auth/login",
-        json={"email": "admin@tirs.test", "password": password},
+        json={"email": "admin@tirs.example.org", "password": password},
     )
     headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
     invite = postgres_client.post(
         "/api/v1/admin/invitations", headers=headers,
-        json={"email": "once@tirs.test", "role": "expert"},
+        json={"email": "once@tirs.example.org", "role": "expert"},
     ).json()
     payload = {"token": invite["invitation_token"], "password": "One-Time-Password-2026!"}
     assert postgres_client.post("/api/v1/auth/accept-invitation", json=payload).status_code == 201
     assert postgres_client.post("/api/v1/auth/accept-invitation", json=payload).status_code == 400
+
+    expired = postgres_client.post(
+        "/api/v1/admin/invitations", headers=headers,
+        json={"email": "expired@example.org", "role": "expert"},
+    ).json()
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE user_invitations SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = %s",
+            (expired["id"],),
+        )
+    assert postgres_client.post(
+        "/api/v1/auth/accept-invitation",
+        json={"token": expired["invitation_token"], "password": "Expired-Password-2026!"},
+    ).status_code == 400
