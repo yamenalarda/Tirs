@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, HttpUrl
 
 from app.auth import _audit, _connect, require_roles
 from app.storage import get_storage_backend
+from app.storage_quota import check_upload_capacity, record_storage_snapshot, reserve_egress
 
 router = APIRouter(prefix="/api/v1", tags=["manuscript research"])
 RESEARCH_ROLES = ("researcher", "expert", "admin")
@@ -266,12 +267,8 @@ async def upload_manuscript_page(
         raise HTTPException(status_code=415, detail="Unsupported or invalid image format")
     _, media_type, suffix = signature
     original_filename = Path(file.filename or "manuscript-image").name[:255]
-    try:
-        storage = get_storage_backend()
-        object_key = storage.put(content, suffix)
-    except (OSError, ValueError, RuntimeError) as exc:
-        raise HTTPException(status_code=503, detail="Image storage is unavailable") from exc
-
+    storage = get_storage_backend()
+    object_key = None
     try:
         with _connect() as connection:
             with connection.cursor() as cursor:
@@ -297,6 +294,11 @@ async def upload_manuscript_page(
                 ).fetchone()
                 if license_row is None:
                     raise HTTPException(status_code=422, detail="License record does not exist")
+                check_upload_capacity(cursor, len(content))
+                try:
+                    object_key = storage.put(content, suffix)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    raise HTTPException(status_code=503, detail="Image storage is unavailable") from exc
                 source = cursor.execute(
                     """INSERT INTO archival_sources
                        (institution, collection_name, shelfmark, title, notes)
@@ -320,6 +322,7 @@ async def upload_manuscript_page(
                      hashlib.sha256(content).hexdigest(), media_type, len(content),
                      original_filename, user["id"], storage.backend_name, license_id),
                 ).fetchone()
+                record_storage_snapshot(cursor)
                 cursor.execute(
                     "UPDATE manuscripts SET updated_by = %s, updated_at = NOW() WHERE id = %s",
                     (user["id"], manuscript_id),
@@ -330,10 +333,11 @@ async def upload_manuscript_page(
                         "sha256": hashlib.sha256(content).hexdigest()})
         return _dict(page)
     except Exception:
-        try:
-            storage.delete(object_key)
-        except (OSError, ValueError, RuntimeError):
-            pass
+        if object_key is not None:
+            try:
+                storage.delete(object_key)
+            except (OSError, ValueError, RuntimeError):
+                pass
         raise
 
 
