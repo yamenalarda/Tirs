@@ -16,6 +16,7 @@ class TranscriptionInput(BaseModel):
     text_syriac: str = Field(min_length=1, max_length=20000)
     transliteration_ar: str | None = Field(default=None, max_length=20000)
     transliteration_latn: str | None = Field(default=None, max_length=20000)
+    transcription_license_id: int | None = Field(default=None, gt=0)
 
 
 class AnnotationInput(BaseModel):
@@ -59,16 +60,25 @@ def create_transcription(
                 "SELECT COALESCE(MAX(revision_number), 0) + 1 AS next FROM transcription_revisions WHERE page_line_id = %s",
                 (line_id,),
             ).fetchone()["next"]
+            if payload.transcription_license_id is not None:
+                license_row = cursor.execute(
+                    "SELECT id FROM licenses WHERE id = %s",
+                    (payload.transcription_license_id,),
+                ).fetchone()
+                if license_row is None:
+                    raise HTTPException(status_code=422, detail="Transcription license not found")
             revision = cursor.execute(
                 """INSERT INTO transcription_revisions
                    (page_line_id, revision_number, text_syriac, transliteration_ar,
-                    transliteration_latn, origin, review_status, created_by)
-                   VALUES (%s, %s, %s, %s, %s, 'human', 'draft', %s)
+                    transliteration_latn, transcription_license_id,
+                    origin, review_status, created_by)
+                   VALUES (%s, %s, %s, %s, %s, %s, 'human', 'draft', %s)
                    RETURNING id, page_line_id, revision_number, text_syriac,
-                             transliteration_ar, transliteration_latn, origin,
-                             review_status, created_at""",
+                             transliteration_ar, transliteration_latn,
+                             transcription_license_id, origin, review_status, created_at""",
                 (line_id, revision_number, payload.text_syriac.strip(),
-                 payload.transliteration_ar, payload.transliteration_latn, str(user["id"])),
+                 payload.transliteration_ar, payload.transliteration_latn,
+                 payload.transcription_license_id, str(user["id"])),
             ).fetchone()
             _audit(cursor, user["id"], "manuscript.transcription_submitted", None,
                    {"line_id": line_id, "revision_id": revision["id"],
