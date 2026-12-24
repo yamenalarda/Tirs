@@ -36,7 +36,7 @@ The project is being developed as a careful digital foundation first. Public dep
 | API | Python, FastAPI | Authentication, research workflows, and application services |
 | Database | PostgreSQL | Structured records, users, and application state |
 | Frontend hosting | Cloudflare Pages | Public web interface and same-origin API proxy |
-| Object storage | Cloudflare R2 (planned integration) | Durable storage for manuscript images and private research files |
+| Object storage | Cloudflare R2 (S3-compatible adapter) | Private, durable manuscript image storage |
 
 The frontend communicates with the API through relative `/api/` routes. The Pages Function forwards those requests to the separately hosted API origin.
 
@@ -81,7 +81,7 @@ The interface is designed with English as the default language, with Arabic supp
 - M0–M11 implementation milestones have been merged into `main`.
 - Production-shaped Docker build and smoke-test workflows are in place.
 - Cloudflare Pages frontend integration is prepared.
-- Cloudflare R2 object-storage adapter and the live hosted deployment are still to be completed and verified.
+- Cloudflare R2 adapter is implemented; live bucket configuration and end-to-end hosted verification remain.
 - No public production URL is being claimed at this stage.
 - Model training and inference workers are not part of the web deployment.
 
