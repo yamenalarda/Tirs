@@ -1,0 +1,3 @@
+-r requirements.txt
+# Isolated historical-document HTR environment; keep out of the API runtime.
+kraken==7.3.0
