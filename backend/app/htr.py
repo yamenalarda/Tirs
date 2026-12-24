@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import _audit, _connect, require_roles
 from app.htr_storage import purge_export
+from app.htr_provenance import approval_snapshot_sha256
 
 router = APIRouter(prefix="/api/v1", tags=["handwritten text recognition"])
 EXPERT_ROLES = ("expert", "admin")
@@ -24,31 +24,6 @@ class DatasetExportInput(BaseModel):
     dataset_version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
-
-
-def _approval_snapshot_sha256(revision: dict[str, Any]) -> str:
-    """Bind an approval to exact reviewed text, geometry, image, and license records."""
-    def canonical_geometry(value: Any) -> Any:
-        if isinstance(value, str):
-            try:
-                return json.loads(value)
-            except json.JSONDecodeError:
-                return value
-        return value
-
-    snapshot = {
-        "revision_id": revision["id"],
-        "revision_number": revision["revision_number"],
-        "text_syriac": revision["text_syriac"],
-        "page_id": revision["page_id"],
-        "page_image_sha256": revision["image_sha256"],
-        "page_license_id": revision["license_id"],
-        "transcription_license_id": revision["transcription_license_id"],
-        "baseline": canonical_geometry(revision["baseline"]),
-        "polygon": canonical_geometry(revision["polygon"]),
-    }
-    payload = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _purge_revoked_export(cursor, export_id: int, export_key: str | None) -> bool:
@@ -152,7 +127,7 @@ def approve_revision_for_training(
                 raise HTTPException(status_code=403, detail="Verified training permission is required separately for the page image and transcription")
             if str(revision["created_by"]) == str(user["id"]) or revision["reviewed_by"] == user["id"]:
                 raise HTTPException(status_code=403, detail="Training approval must be independent of the author and transcription reviewer")
-            approval_snapshot_sha256 = _approval_snapshot_sha256(dict(revision))
+            approval_snapshot_sha256 = approval_snapshot_sha256(dict(revision))
             existing = cursor.execute(
                 """SELECT approval_status, approval_snapshot_sha256
                    FROM expert_training_approvals WHERE revision_id = %s FOR UPDATE""",
@@ -228,9 +203,11 @@ def create_htr_dataset_snapshot(
         with connection.cursor() as cursor:
             eligible = cursor.execute(
                 """SELECT DISTINCT ON (tr.page_line_id)
-                          tr.id AS revision_id, eligible.approval_id, eligible.approval_event_id,
-                          eligible.approval_snapshot_sha256, tr.page_line_id, p.id AS page_id,
-                          m.id AS manuscript_id, p.license_id, tr.transcription_license_id, p.image_sha256
+                          tr.id AS revision_id, tr.revision_number, tr.text_syriac,
+                          eligible.approval_id, eligible.approval_event_id,
+                          eligible.approval_snapshot_sha256, tr.page_line_id,
+                          pl.baseline, pl.polygon, p.id AS page_id, p.image_sha256,
+                          m.id AS manuscript_id, p.license_id, tr.transcription_license_id
                    FROM training_eligible_revisions eligible
                    JOIN transcription_revisions tr ON tr.id = eligible.revision_id
                    JOIN page_lines pl ON pl.id = tr.page_line_id
@@ -250,6 +227,20 @@ def create_htr_dataset_snapshot(
             ).fetchall()
             if not eligible:
                 raise HTTPException(status_code=409, detail="No fully reviewed, explicitly training-authorized lines are currently eligible")
+            for item in eligible:
+                current_digest = approval_snapshot_sha256({
+                    "id": item["revision_id"],
+                    "revision_number": item["revision_number"],
+                    "text_syriac": item["text_syriac"],
+                    "page_id": item["page_id"],
+                    "image_sha256": item["image_sha256"],
+                    "license_id": item["license_id"],
+                    "transcription_license_id": item["transcription_license_id"],
+                    "baseline": item["baseline"],
+                    "polygon": item["polygon"],
+                })
+                if current_digest != item["approval_snapshot_sha256"]:
+                    raise HTTPException(status_code=409, detail="Reviewed source changed after expert approval; a new approval is required")
             try:
                 manuscript_splits = _assign_manuscript_splits(
                     [item["manuscript_id"] for item in eligible]

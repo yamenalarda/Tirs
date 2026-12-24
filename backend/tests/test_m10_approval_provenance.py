@@ -1,4 +1,4 @@
-from app.htr import _approval_snapshot_sha256
+from app.htr_provenance import approval_snapshot_sha256
 
 
 def _revision():
@@ -17,7 +17,7 @@ def _revision():
 
 def test_approval_snapshot_digest_is_deterministic():
     revision = _revision()
-    assert _approval_snapshot_sha256(revision) == _approval_snapshot_sha256(dict(revision))
+    assert approval_snapshot_sha256(revision) == _approval_snapshot_sha256(dict(revision))
 
 
 def test_approval_snapshot_digest_binds_exact_syrian_text():

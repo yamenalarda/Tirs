@@ -22,6 +22,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from app.htr_storage import model_root, resolve_export_key, training_root
+from app.htr_provenance import approval_snapshot_sha256
 
 
 def _connect():
@@ -95,8 +96,10 @@ def _load_job(job_id: int) -> dict[str, Any]:
                GROUP BY split""",
             (job["dataset_export_id"],),
         ).fetchall()
-        eligible = connection.execute(
-            """SELECT COUNT(*) AS item_count
+        eligible_rows = connection.execute(
+            """SELECT i.approval_snapshot_sha256, tr.id, tr.revision_number, tr.text_syriac,
+                      p.id AS page_id, p.image_sha256, p.license_id,
+                      tr.transcription_license_id, pl.baseline, pl.polygon
                FROM htr_dataset_export_items i
                JOIN training_eligible_revisions v
                  ON v.revision_id = i.revision_id
@@ -104,12 +107,19 @@ def _load_job(job_id: int) -> dict[str, Any]:
                 AND v.approval_event_id = i.training_approval_event_id
                 AND v.approval_snapshot_sha256 = i.approval_snapshot_sha256
                 AND v.transcription_license_id = i.transcription_license_id
+               JOIN transcription_revisions tr ON tr.id = i.revision_id
+               JOIN page_lines pl ON pl.id = tr.page_line_id
+               JOIN manuscript_pages p ON p.id = i.page_id AND p.id = pl.page_id
                WHERE i.export_id = %s""",
             (job["dataset_export_id"],),
-        ).fetchone()["item_count"]
+        ).fetchall()
     split_counts = {row["split"]: row["item_count"] for row in counts}
-    if eligible != job["item_count"]:
+    if len(eligible_rows) != job["item_count"]:
         raise PermissionError("training_rights_changed")
+    for row in eligible_rows:
+        digest = approval_snapshot_sha256(dict(row))
+        if digest != row["approval_snapshot_sha256"]:
+            raise PermissionError("approved_source_snapshot_changed")
     if any(split_counts.get(split, 0) < 1 for split in ("train", "validation", "test")):
         raise ValueError("all_three_manuscript_splits_are_required")
     return {**dict(job), "split_counts": split_counts}

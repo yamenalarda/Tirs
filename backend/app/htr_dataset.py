@@ -30,6 +30,7 @@ from psycopg.rows import dict_row
 
 from app.storage import get_storage_backend
 from app.htr_storage import export_root, purge_export, resolve_export_key
+from app.htr_provenance import approval_snapshot_sha256
 
 PAGE_NS = "http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15"
 ET.register_namespace("", PAGE_NS)
@@ -149,6 +150,20 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
         ).fetchall()
         if len(rows) != export["item_count"] or not rows:
             raise PermissionError("Dataset eligibility changed after snapshot creation; export is blocked")
+        for row in rows:
+            digest = approval_snapshot_sha256({
+                "id": row["revision_id"],
+                "revision_number": row["revision_number"],
+                "text_syriac": row["text_syriac"],
+                "page_id": row["page_id"],
+                "image_sha256": row["image_sha256"],
+                "license_id": row["license_id"],
+                "transcription_license_id": row["transcription_license_id"],
+                "baseline": row["baseline"],
+                "polygon": row["polygon"],
+            })
+            if digest != row["approval_snapshot_sha256"]:
+                raise PermissionError("Approved source changed after snapshot creation; export is blocked")
 
         grouped: dict[tuple[str, int], dict[str, Any]] = {}
         for row in rows:
