@@ -919,3 +919,154 @@ def test_m4_private_notes_and_independently_reviewed_line_geometry(postgres_clie
     assert public_lines.status_code == 200
     assert len(public_lines.json()) == 1
     assert public_lines.json()[0]["id"] == line_id
+
+
+def test_m4_transcription_versions_reading_annotations_and_download_rights(
+    postgres_client, monkeypatch, tmp_path
+):
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path))
+    url = os.environ["DATABASE_URL"]
+    admin_id, admin_password = _create_admin(url, "m4-transcription-admin@tirs.example.org")
+    admin_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m4-transcription-admin@tirs.example.org", "password": admin_password},
+    )
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=admin_headers,
+        json={"name": "M4 Transcription Archive"},
+    ).json()
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=admin_headers,
+        json={"institution_id": institution["id"], "name": "Transcription Repository"},
+    ).json()
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=admin_headers,
+        json={"repository_id": repository["id"], "name": "Transcription Collection"},
+    ).json()
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=admin_headers,
+        json={"collection_id": collection["id"], "shelfmark": "M4-TRANS-01",
+              "title": "Synthetic transcription workflow fixture"},
+    ).json()
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_download,
+                review_status, reviewed_by, reviewed_at)
+               VALUES ('M4-TRANS-DISPLAY', 'Display only initially', TRUE, FALSE,
+                       'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M4 transcription fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
+        headers=admin_headers,
+        data={"page_label": "1r", "license_id": str(license_id)},
+        files={"file": ("1r.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201
+    page_id = uploaded.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript['id']}/publish",
+        headers=admin_headers,
+    ).status_code == 200
+
+    # Display permission does not silently grant download permission.
+    assert postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/image").status_code == 200
+    assert postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/download").status_code == 404
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE licenses SET allows_download = TRUE WHERE id = %s", (license_id,)
+        )
+    downloaded = postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/download")
+    assert downloaded.status_code == 200
+    assert downloaded.content == image
+    assert "attachment" in downloaded.headers.get("content-disposition", "")
+
+    geometry = postgres_client.post(
+        f"/api/v1/research/pages/{page_id}/lines",
+        headers=admin_headers,
+        json={"line_number": 1, "baseline": [[10, 50], [200, 50]],
+              "polygon": [[8, 30], [202, 30], [202, 65], [8, 65]]},
+    )
+    assert geometry.status_code == 201
+    line_id = geometry.json()["id"]
+    expert_headers = _create_expert(
+        postgres_client, url, admin_headers, "m4-transcription-expert@tirs.example.org"
+    )
+    assert postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=expert_headers, json={"decision": "approve"},
+    ).status_code == 200
+
+    draft = postgres_client.post(
+        f"/api/v1/research/lines/{line_id}/transcriptions",
+        headers=admin_headers,
+        json={"text_syriac": "ܫܠܡܐ", "transliteration_ar": "شلاما",
+              "transliteration_latn": "shlama"},
+    )
+    assert draft.status_code == 201
+    revision_id = draft.json()["id"]
+    assert draft.json()["revision_number"] == 1
+    assert draft.json()["review_status"] == "draft"
+
+    annotation = postgres_client.post(
+        f"/api/v1/research/transcriptions/{revision_id}/annotations",
+        headers=admin_headers,
+        json={"start_offset": 0, "end_offset": 2, "segment_text": "ܫܠ",
+              "reading_status": "uncertain", "note": "Synthetic test annotation"},
+    )
+    assert annotation.status_code == 201
+    assert annotation.json()["reading_status"] == "uncertain"
+
+    bad_offset = postgres_client.post(
+        f"/api/v1/research/transcriptions/{revision_id}/annotations",
+        headers=admin_headers,
+        json={"start_offset": 0, "end_offset": 2, "segment_text": "ܠܫ",
+              "reading_status": "clear"},
+    )
+    assert bad_offset.status_code == 422
+
+    self_review = postgres_client.post(
+        f"/api/v1/expert/transcriptions/{revision_id}/review",
+        headers=admin_headers, json={"decision": "approve"},
+    )
+    assert self_review.status_code == 404
+
+    reviewed = postgres_client.post(
+        f"/api/v1/expert/transcriptions/{revision_id}/review",
+        headers=expert_headers, json={"decision": "approve", "note": "Reviewed fixture"},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "reviewed"
+    assert reviewed.json()["reviewed_by"] is not None
+
+    public_text = postgres_client.get(
+        f"/api/v1/manuscript-pages/{page_id}/transcriptions"
+    )
+    assert public_text.status_code == 200
+    assert [item["revision_id"] for item in public_text.json()] == [revision_id]
+    public_annotations = postgres_client.get(
+        f"/api/v1/transcription-revisions/{revision_id}/annotations"
+    )
+    assert public_annotations.status_code == 200
+    assert public_annotations.json()[0]["reading_status"] == "uncertain"
+
+    immutable = postgres_client.post(
+        f"/api/v1/research/transcriptions/{revision_id}/annotations",
+        headers=admin_headers,
+        json={"start_offset": 2, "end_offset": 4, "segment_text": "ܡܐ",
+              "reading_status": "restored"},
+    )
+    assert immutable.status_code == 409
+
+    with psycopg.connect(url) as connection:
+        eligible = connection.execute(
+            "SELECT revision_id FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchall()
+    assert eligible == []
