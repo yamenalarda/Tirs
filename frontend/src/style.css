@@ -152,3 +152,18 @@ main{max-width:1120px;margin:0 auto}.hero{padding:74px 0 35px}.eyebrow{margin:0 
 .htr-result{display:grid;gap:5px;padding:10px;margin-top:8px;border-inline-start:2px solid #c9b995;background:#f7f6f1}
 .htr-result .syriac-text{font-size:22px}
 .htr-result code,.htr-confidence-meta{font-size:10px;color:#827b6d;overflow-wrap:anywhere}
+
+
+/* M7 dictionary CSV intake */
+.search-form select{border:1px solid #dedbd1;border-radius:4px;background:#fffefa;color:#55564b;padding:0 10px;font-size:12px}
+.dictionary-import{padding:22px 0}
+.dictionary-import .workflow-form label{display:grid;gap:7px;color:#777568;font-size:12px}
+.dictionary-import .workflow-form input[type=file]{padding:8px}
+.dictionary-import-preview{margin-top:16px;padding:16px;border:1px solid #e5e1d7;border-radius:6px;background:#fffefa}
+.dictionary-import-stats{display:flex;flex-wrap:wrap;gap:18px;color:#777568;font-size:12px}
+.dictionary-import-stats strong{color:#34372e}
+.dictionary-import-sample{display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:10px 0;border-top:1px solid #eeeae1;font-size:12px}
+.dictionary-import-sample strong{font-family:"Noto Sans Syriac",serif;font-size:22px}
+.dictionary-import-sample span{color:#777568}
+.dictionary-import-preview h4{margin:16px 0 8px;font-size:12px;color:#777568}
+@media(max-width:560px){.search-form select{min-height:42px}.dictionary-import-stats{gap:10px}}
