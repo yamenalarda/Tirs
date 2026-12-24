@@ -326,6 +326,6 @@ queued/running inference jobs through the database trigger.
 
 ## CPA source register
 
-See [M5 CPA Data Sources and Rights Register](M5_CPA_DATA_SOURCES.md) for verified
+See [CPA manuscript source catalogue](cpa-manuscript-source-register.md) for verified
 catalogue references, image-source licenses, transcription references, and the
 separate rights checks required before a page can enter a training snapshot.
