@@ -1,0 +1,55 @@
+name: M13 PostgreSQL migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type APPLY to run the ordered database migrations
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tirs-postgresql-migrations
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirmation == 'APPLY' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install PostgreSQL driver
+        run: python -m pip install "psycopg[binary]>=3.2,<4.0"
+
+      - name: Verify direct database connection is configured
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.TIRS_DIRECT_DATABASE_URL }}
+        run: |
+          test -n "$DIRECT_DATABASE_URL"
+          python - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          host = urlparse(os.environ["DIRECT_DATABASE_URL"]).hostname or ""
+          if host.startswith("pooled."):
+              raise SystemExit("Use the direct database connection for migrations.")
+          print("Direct PostgreSQL connection configured.")
+          PY
+
+      - name: Apply ordered SQL migrations
+        working-directory: backend
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.TIRS_DIRECT_DATABASE_URL }}
+        run: python -m app.migrations
