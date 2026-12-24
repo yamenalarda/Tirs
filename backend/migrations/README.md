@@ -39,3 +39,17 @@ that already applied migration 001 should run the migration runner again:
 ```bash
 python -m app.migrations
 ```
+
+
+## Migration 003 — verified catalogue metadata and bibliography
+
+`003_seed_verified_catalogue_and_bibliography.sql` adds four catalogue
+metadata records for Christian Palestinian Aramaic manuscript witnesses listed
+by syri.ac, plus a bibliographic record for the 2026 open-access volume
+*Christian Palestinian Aramaic. New Perspectives on Language and Texts*.
+
+The four manuscript records are catalogue references only. They do not contain
+images, transcriptions, or permission to reproduce the underlying manuscripts.
+The CC BY 4.0 license record is scoped only to the named 2026 publication and
+does not apply to manuscript images or third-party material. Training permission
+is deliberately not enabled.
