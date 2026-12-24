@@ -199,3 +199,112 @@ def test_line_geometry_is_visible_only_for_displayable_pages(postgres_client):
     assert allowed_response.json()[0]["baseline"] == [[0, 10], [100, 10]]
     assert denied_response.status_code == 200
     assert denied_response.json() == []
+
+
+def test_public_transcriptions_require_review_and_display_permission(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    display_license = _insert_license(
+        url, "TEXT-DISPLAY-YES", display=True, training=False
+    )
+    hidden_license = _insert_license(
+        url, "TEXT-DISPLAY-NO", display=False, training=False
+    )
+    display_page = _insert_page(url, display_license, "text-public")
+    hidden_page = _insert_page(url, hidden_license, "text-hidden")
+
+    with psycopg.connect(url) as connection:
+        line_ids = {}
+        for page_id in (display_page, hidden_page):
+            line_ids[page_id] = connection.execute(
+                """
+                INSERT INTO page_lines (page_id, line_number, baseline, polygon)
+                VALUES (%s, 1, '[[0, 10], [100, 10]]',
+                        '[[0, 0], [100, 0], [100, 20], [0, 20]]')
+                RETURNING id
+                """,
+                (page_id,),
+            ).fetchone()[0]
+
+        reviewed_id = connection.execute(
+            """
+            INSERT INTO transcription_revisions
+                (page_line_id, revision_number, text_syriac, origin,
+                 review_status, created_by)
+            VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed', 'expert')
+            RETURNING id
+            """,
+            (line_ids[display_page],),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO transcription_revisions
+                (page_line_id, revision_number, text_syriac, origin,
+                 review_status, created_by)
+            VALUES (%s, 1, 'ܒܝܬܐ', 'htr', 'unreviewed', 'system')
+            """,
+            (line_ids[display_page],),
+        )
+        connection.execute(
+            """
+            INSERT INTO transcription_revisions
+                (page_line_id, revision_number, text_syriac, origin,
+                 review_status, created_by)
+            VALUES (%s, 1, 'ܡܠܟܐ', 'human', 'reviewed', 'expert')
+            """,
+            (line_ids[hidden_page],),
+        )
+
+    public_response = postgres_client.get(
+        f"/api/v1/manuscript-pages/{display_page}/transcriptions"
+    )
+    hidden_response = postgres_client.get(
+        f"/api/v1/manuscript-pages/{hidden_page}/transcriptions"
+    )
+    assert public_response.status_code == 200
+    assert [row["revision_id"] for row in public_response.json()] == [reviewed_id]
+    assert hidden_response.status_code == 200
+    assert hidden_response.json() == []
+
+
+def test_dictionary_search_hides_unverified_or_non_displayable_licenses(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    visible_license = _insert_license(
+        url, "DICT-VISIBLE", display=True, training=False
+    )
+    hidden_license = _insert_license(
+        url, "DICT-HIDDEN", display=False, training=False
+    )
+    with psycopg.connect(url) as connection:
+        source_visible = connection.execute(
+            """
+            INSERT INTO dictionary_sources
+                (title, bibliographic_citation, license_id)
+            VALUES ('Visible test lexicon', 'Synthetic integration fixture', %s)
+            RETURNING id
+            """,
+            (visible_license,),
+        ).fetchone()[0]
+        source_hidden = connection.execute(
+            """
+            INSERT INTO dictionary_sources
+                (title, bibliographic_citation, license_id)
+            VALUES ('Hidden test lexicon', 'Synthetic integration fixture', %s)
+            RETURNING id
+            """,
+            (hidden_license,),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO dictionary_entries
+                (source_id, license_id, lemma, normalized_lemma,
+                 language_code, gloss)
+            VALUES (%s, %s, 'ܫܠܡܐ', 'ܫܠܡܐ', 'syc', 'synthetic test gloss'),
+                   (%s, %s, 'ܫܠܡܐ', 'ܫܠܡܐ', 'syc', 'hidden synthetic gloss')
+            """,
+            (source_visible, visible_license, source_hidden, hidden_license),
+        )
+
+    response = postgres_client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["gloss"] == "synthetic test gloss"
