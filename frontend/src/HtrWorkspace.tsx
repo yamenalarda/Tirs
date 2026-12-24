@@ -6,6 +6,7 @@ type Role = "researcher" | "expert" | "admin";
 type Dataset = { id: number; dataset_name: string; dataset_version: string; status: string; item_count: number; manifest_sha256?: string | null; created_at: string; exported_at?: string | null };
 type Model = { id: number; model_name: string; model_version: string; engine_name: string; engine_version: string; artifact_sha256: string; artifact_license: string; training_export_id: number; status: string; artifact_uploaded: boolean; evaluation_count: number; validated_by?: number | null; validated_at?: string | null };
 type Page = { id: number; page_label: string; folio_label?: string | null; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number; manuscript_id: number; shelfmark: string; title: string };
+type ProcessingLicense = { id: number; license_code: string; name: string; rights_holder: string; review_status: string; allows_processing: boolean; license_uri?: string | null };
 type EvaluationJob = { id: number; model_id: number; model_name: string; model_version: string; evaluation_export_id: number; status: string; evaluation_id?: number | null; report_sha256?: string | null; error_code?: string | null; cer?: number | null; wer?: number | null; metrics?: { line_count?: number; test_manuscript_count?: number } | null; created_at: string };
 type TrainingJob = { id: number; dataset_export_id: number; model_name: string; model_version: string; architecture: string; epochs: number; batch_size: number; status: string; model_id?: number | null; error_code?: string | null; created_at: string };
 type Job = { id: number; page_id: number; model_id: number; status: string; result_revision_ids: number[]; result_revisions?: { id: number; page_line_id: number; text_syriac: string; review_status: string; htr_confidence?: number | null; htr_raw_confidences?: number[]; htr_cuts?: unknown[]; htr_confidence_method?: string | null }[]; error_code?: string | null; created_at: string; completed_at?: string | null };
@@ -15,7 +16,7 @@ const text = {
     kicker: "M5 · HANDWRITTEN TEXT RECOGNITION",
     title: "HTR workspace",
     intro: "Manage licensed Kraken models, evaluate them on held-out manuscripts, and queue recognition only where processing rights are verified.",
-    datasets: "Dataset snapshots", createDataset: "Create snapshot from eligible reviewed lines", datasetName: "Dataset name", datasetVersion: "Version", snapshot: "Create snapshot", exportCommand: "Private export command", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
+    processingRights: "Processing permissions", grantProcessing: "Grant processing", revokeProcessing: "Revoke processing", processingPermissionNote: "Reason for rights decision", noProcessingLicenses: "No license records available.", datasets: "Dataset snapshots", createDataset: "Create snapshot from eligible reviewed lines", datasetName: "Dataset name", datasetVersion: "Version", snapshot: "Create snapshot", exportCommand: "Private export command", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
     modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", uploadArtifact: "Retry artifact upload", registering: "Registering…",
     models: "Model registry", training: "Recognition training", createTraining: "Queue training job", architecture: "Architecture", epochs: "Epochs", batchSize: "Batch size", seed: "Random seed", trainingJobs: "Training jobs", noTrainingJobs: "No training jobs yet.", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
     evaluation: "Verified held-out evaluation", evaluationJobs: "Evaluation jobs", downloadReport: "Download report", queueEvaluation: "Queue server evaluation", noEvaluationJobs: "No evaluation jobs yet.", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
@@ -28,7 +29,7 @@ const text = {
     kicker: "M5 · التعرّف على الكتابة اليدوية",
     title: "مساحة عمل HTR",
     intro: "إدارة نماذج Kraken المرخّصة وتقييمها على مخطوطات مستقلة، وتشغيل التعرّف فقط عندما يكون إذن المعالجة موثّقاً.",
-    datasets: "لقطات مجموعات البيانات", createDataset: "إنشاء لقطة من الأسطر المراجعة والمؤهلة", datasetName: "اسم مجموعة البيانات", datasetVersion: "الإصدار", snapshot: "إنشاء لقطة", exportCommand: "أمر التصدير الخاص", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
+    processingRights: "أذونات المعالجة", grantProcessing: "منح إذن المعالجة", revokeProcessing: "سحب إذن المعالجة", processingPermissionNote: "مبرر قرار الحقوق", noProcessingLicenses: "لا توجد سجلات تراخيص.", datasets: "لقطات مجموعات البيانات", createDataset: "إنشاء لقطة من الأسطر المراجعة والمؤهلة", datasetName: "اسم مجموعة البيانات", datasetVersion: "الإصدار", snapshot: "إنشاء لقطة", exportCommand: "أمر التصدير الخاص", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
     modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", uploadArtifact: "إعادة رفع ملف النموذج", registering: "جارٍ التسجيل…",
     models: "سجل النماذج", training: "تدريب التعرّف", createTraining: "إضافة مهمة تدريب", architecture: "البنية", epochs: "عدد العصور التدريبية", batchSize: "حجم الدفعة", seed: "البذرة العشوائية", trainingJobs: "مهام التدريب", noTrainingJobs: "لا توجد مهام تدريب بعد.", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
     evaluation: "تقييم مستقل موثّق", evaluationJobs: "مهام التقييم", downloadReport: "تنزيل التقرير", queueEvaluation: "إضافة مهمة تقييم آلية", noEvaluationJobs: "لا توجد مهام تقييم بعد.", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
@@ -69,6 +70,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [trainingJobs, setTrainingJobs] = useState<TrainingJob[]>([]);
   const [evaluationJobs, setEvaluationJobs] = useState<EvaluationJob[]>([]);
+  const [processingLicenses, setProcessingLicenses] = useState<ProcessingLicense[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -85,21 +87,22 @@ export default function HtrWorkspace({ token, language, userRole }: {
     setLoading(true);
     setError("");
     try {
-      const [datasetRows, modelRows, pageRows, jobRows, trainingRows, evaluationRows] = await Promise.all([
+      const [datasetRows, modelRows, pageRows, jobRows, trainingRows, evaluationRows, processingRows] = await Promise.all([
         request<Dataset[]>(token, "/api/v1/expert/htr/datasets"),
         request<Model[]>(token, "/api/v1/expert/htr/models"),
         request<Page[]>(token, "/api/v1/expert/htr/processable-pages"),
         request<Job[]>(token, "/api/v1/expert/htr/inference-jobs"),
         request<TrainingJob[]>(token, "/api/v1/expert/htr/training-jobs"),
         request<EvaluationJob[]>(token, "/api/v1/expert/htr/evaluation-jobs"),
+        userRole === "admin" ? request<ProcessingLicense[]>(token, "/api/v1/admin/htr/processing-licenses") : Promise.resolve([]),
       ]);
-      setDatasets(datasetRows); setModels(modelRows); setPages(pageRows); setJobs(jobRows); setTrainingJobs(trainingRows); setEvaluationJobs(evaluationRows);
+      setDatasets(datasetRows); setModels(modelRows); setPages(pageRows); setJobs(jobRows); setTrainingJobs(trainingRows); setEvaluationJobs(evaluationRows); setProcessingLicenses(processingRows);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.loadError);
     } finally {
       setLoading(false);
     }
-  }, [token, t.loadError]);
+  }, [token, t.loadError, userRole]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -235,6 +238,21 @@ export default function HtrWorkspace({ token, language, userRole }: {
     finally { setBusy(false); }
   }
 
+  async function setProcessingPermission(license: ProcessingLicense, allows_processing: boolean) {
+    if (!token || userRole !== "admin") return;
+    const review_note = window.prompt(t.processingPermissionNote);
+    if (!review_note || review_note.trim().length < 20) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, `/api/v1/admin/htr/licenses/${license.id}/processing-permission`, {
+        method: "PUT",
+        body: JSON.stringify({ allows_processing, review_note: review_note.trim() }),
+      });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
   async function revokeModel(modelId: number) {
     if (!token || userRole !== "admin") return;
     if (!window.confirm(language === "ar" ? "سيُسحب النموذج وتُبطل مهام التعرّف المرتبطة به. هل تريد المتابعة؟" : "Revoke this model and invalidate its pending inference/evaluation jobs?")) return;
@@ -268,6 +286,15 @@ export default function HtrWorkspace({ token, language, userRole }: {
       {error && <div className="error-state" role="alert">{error}</div>}
       {message && <p className="account-message" role="status">{message}</p>}
       {loading && <p className="muted">{language === "ar" ? "جارٍ التحميل…" : "Loading…"}</p>}
+
+      <section className="htr-block">
+        <h3>{t.processingRights}</h3>
+        {userRole === "admin" ? (processingLicenses.length ? <div className="htr-list">{processingLicenses.map((license) => <article className="htr-row" key={license.id}>
+          <div><strong>{license.name} · {license.license_code}</strong><span>#{license.id} · {license.rights_holder} · {license.review_status}</span><span>{license.allows_processing ? t.grantProcessing : t.revokeProcessing}: {license.allows_processing ? "ON" : "OFF"}</span></div>
+          <button type="button" className="secondary-action" disabled={busy || (license.review_status !== "verified" && !license.allows_processing)} onClick={() => void setProcessingPermission(license, !license.allows_processing)}>{license.allows_processing ? t.revokeProcessing : t.grantProcessing}</button>
+        </article>)}</div> : <p className="muted">{t.noProcessingLicenses}</p>) : null}
+        <p className="muted htr-help">{t.rightsNote}</p>
+      </section>
 
       <section className="htr-block">
         <h3>{t.datasets}</h3>
