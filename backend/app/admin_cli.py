@@ -30,6 +30,7 @@ def main() -> int:
     try:
         with psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://", 1)) as connection:
             with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_advisory_xact_lock(424242, 2)")
                 count = cursor.execute(
                     "SELECT count(*) AS total FROM users WHERE role = 'admin'"
                 ).fetchone()[0]
