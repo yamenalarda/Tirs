@@ -184,8 +184,12 @@ def search_dictionary_entries(
                ds.bibliographic_citation, ds.source_uri
         FROM dictionary_entries AS de
         JOIN dictionary_sources AS ds ON ds.id = de.source_id
-        JOIN licenses AS l ON l.id = de.license_id
-        WHERE l.review_status = 'verified' AND l.allows_display = TRUE
+        JOIN licenses AS entry_license ON entry_license.id = de.license_id
+        JOIN licenses AS source_license ON source_license.id = ds.license_id
+        WHERE entry_license.review_status = 'verified'
+          AND entry_license.allows_display = TRUE
+          AND source_license.review_status = 'verified'
+          AND source_license.allows_display = TRUE
           AND de.normalized_lemma ILIKE %s
         ORDER BY de.normalized_lemma, de.id
         LIMIT %s OFFSET %s
