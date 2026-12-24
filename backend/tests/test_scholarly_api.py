@@ -163,3 +163,21 @@ def test_annotations_are_scoped_to_reviewed_displayable_text(monkeypatch) -> Non
     assert calls[0][1] == (4, 100, 0)
     assert "JOIN displayable_manuscript_pages" in calls[0][0]
     assert "tr.review_status = 'reviewed'" in calls[0][0]
+
+
+def test_bibliography_endpoint_returns_only_verified_display_licensed_items(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(
+        main, "_fetch_all",
+        lambda query, params=(): calls.append((query, params)) or [],
+    )
+    response = client.get("/api/v1/bibliography?limit=10&offset=5")
+    assert response.status_code == 200
+    assert calls[0][1] == (10, 5)
+    assert "research_bibliography" in calls[0][0]
+    assert "l.review_status = 'verified'" in calls[0][0]
+    assert "l.allows_display = TRUE" in calls[0][0]
+
+
+def test_bibliography_pagination_is_bounded() -> None:
+    assert client.get("/api/v1/bibliography?limit=101").status_code == 422
