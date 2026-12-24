@@ -141,8 +141,10 @@ def test_dictionary_search_requires_verified_display_license(monkeypatch) -> Non
     response = client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
     assert response.status_code == 200
     assert calls[0][1] == ("%ܫܠܡܐ%", 25, 0)
-    assert "l.review_status = 'verified'" in calls[0][0]
-    assert "l.allows_display = TRUE" in calls[0][0]
+    assert "entry_license.review_status = 'verified'" in calls[0][0]
+    assert "entry_license.allows_display = TRUE" in calls[0][0]
+    assert "source_license.review_status = 'verified'" in calls[0][0]
+    assert "source_license.allows_display = TRUE" in calls[0][0]
 
 
 def test_dictionary_search_validates_query_length() -> None:
