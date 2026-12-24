@@ -43,7 +43,7 @@ const labels = {
     notes: "Private research notes", noteType: "Note type", noteBody: "Research note", saveNote: "Save private note",
     lineEditor: "Page line segmentation", choosePage: "Choose published page", lineNumber: "Line number",
     baseline: "Baseline JSON coordinates", polygon: "Polygon JSON coordinates", saveLine: "Submit geometry for review",
-    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", editGeometry: "Edit geometry", download: "Download image", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
+    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", editGeometry: "Edit geometry", download: "Download image", zoom: "Zoom image", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
   },
   ar: {
     title: "M4 · مساحة أبحاث المخطوطات",
@@ -65,7 +65,7 @@ const labels = {
     notes: "ملاحظات بحثية خاصة", noteType: "نوع الملاحظة", noteBody: "الملاحظة البحثية", saveNote: "حفظ الملاحظة الخاصة",
     lineEditor: "تقسيم أسطر الصفحة", choosePage: "اختر صفحة منشورة", lineNumber: "رقم السطر",
     baseline: "إحداثيات خط الأساس بصيغة JSON", polygon: "إحداثيات المضلع بصيغة JSON", saveLine: "إرسال الهندسة للمراجعة",
-    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", editGeometry: "تعديل الهندسة", download: "تنزيل الصورة", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
+    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", editGeometry: "تعديل الهندسة", download: "تنزيل الصورة", zoom: "تكبير الصورة", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
   },
 };
 
@@ -115,6 +115,7 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
   const [annotationStatus, setAnnotationStatus] = useState<"clear" | "uncertain" | "restored">("uncertain");
   const [annotationNote, setAnnotationNote] = useState("");
   const [imageDimensions, setImageDimensions] = useState({ width: 1000, height: 1000 });
+  const [zoomLevel, setZoomLevel] = useState(1);
   const [drawingStart, setDrawingStart] = useState<[number, number] | null>(null);
   const [drawingPreview, setDrawingPreview] = useState<[number, number] | null>(null);
   const [lineNumber, setLineNumber] = useState("1");
@@ -383,12 +384,15 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
               {editorDetails.pages.map((page) => <option key={page.id} value={page.id}>{page.page_label}</option>)}
             </select>
             <p className="muted">{t.drawHelp}</p>
+            <button type="button" className="secondary-action" onClick={() => setZoomLevel((level) => level === 1 ? 2 : level === 2 ? 4 : 1)}>{t.zoom} · {zoomLevel}×</button>
             <div className="line-image-stage">
-              <img src={"/api/v1/manuscript-pages/" + selectedPageId + "/image"} alt="Manuscript page" onLoad={(event) => setImageDimensions({ width: event.currentTarget.naturalWidth || 1000, height: event.currentTarget.naturalHeight || 1000 })} />
-              <svg viewBox={"0 0 " + imageDimensions.width + " " + imageDimensions.height} preserveAspectRatio="none" aria-label={t.lineEditor} onPointerDown={beginLineDraw} onPointerMove={moveLineDraw} onPointerUp={finishLineDraw}>
-                {lineRows.map(line=><polygon key={line.id} points={line.polygon.map(p=>p.join(",")).join(" ")} className={"line-region "+line.review_status}/>)}
-                {drawingStart && drawingPreview && <rect className="line-region-preview" x={Math.min(drawingStart[0],drawingPreview[0])} y={Math.min(drawingStart[1],drawingPreview[1])} width={Math.abs(drawingPreview[0]-drawingStart[0])} height={Math.abs(drawingPreview[1]-drawingStart[1])}/>}
-              </svg>
+              <div className="line-image-canvas" style={{ width: (zoomLevel * 100) + "%" }}>
+                <img src={"/api/v1/manuscript-pages/" + selectedPageId + "/image"} alt="Manuscript page" onLoad={(event) => setImageDimensions({ width: event.currentTarget.naturalWidth || 1000, height: event.currentTarget.naturalHeight || 1000 })} />
+                <svg viewBox={"0 0 " + imageDimensions.width + " " + imageDimensions.height} preserveAspectRatio="none" aria-label={t.lineEditor} onPointerDown={beginLineDraw} onPointerMove={moveLineDraw} onPointerUp={finishLineDraw}>
+                  {lineRows.map(line=><polygon key={line.id} points={line.polygon.map(p=>p.join(",")).join(" ")} className={"line-region "+line.review_status}/>)}
+                  {drawingStart && drawingPreview && <rect className="line-region-preview" x={Math.min(drawingStart[0],drawingPreview[0])} y={Math.min(drawingStart[1],drawingPreview[1])} width={Math.abs(drawingPreview[0]-drawingStart[0])} height={Math.abs(drawingPreview[1]-drawingStart[1])}/>}
+                </svg>
+              </div>
             </div>
             {editorDetails.pages?.find((page) => page.id === Number(selectedPageId))?.license_review_status === "verified" && editorDetails.pages?.find((page) => page.id === Number(selectedPageId))?.allows_download && <a className="text-link" href={"/api/v1/manuscript-pages/" + selectedPageId + "/download"}>{t.download}</a>}
 
