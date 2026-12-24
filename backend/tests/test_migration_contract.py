@@ -1,0 +1,47 @@
+from pathlib import Path
+
+MIGRATION = (
+    Path(__file__).resolve().parents[1]
+    / "migrations"
+    / "001_initial_scholarly_schema.sql"
+)
+
+
+def test_manuscript_pages_require_a_license():
+    sql = MIGRATION.read_text(encoding="utf-8")
+    assert "license_id BIGINT NOT NULL REFERENCES licenses(id)" in sql
+    assert "CREATE VIEW displayable_manuscript_pages" in sql
+    assert "l.review_status = 'verified'" in sql
+    assert "l.allows_display = TRUE" in sql
+
+
+def test_line_geometry_preserves_baseline_and_polygon():
+    sql = MIGRATION.read_text(encoding="utf-8")
+    assert "baseline JSONB NOT NULL" in sql
+    assert "polygon JSONB NOT NULL" in sql
+
+
+def test_transcription_annotations_preserve_reading_certainty():
+    sql = MIGRATION.read_text(encoding="utf-8")
+    assert "reading_status IN ('clear', 'uncertain', 'restored')" in sql
+
+
+def test_dictionary_candidates_allow_alternatives_but_one_selection():
+    sql = MIGRATION.read_text(encoding="utf-8")
+    assert "CREATE TABLE word_dictionary_candidates" in sql
+    assert "one_selected_dictionary_candidate_per_token" in sql
+    assert "WHERE selected = TRUE" in sql
+
+
+def test_training_requires_expert_approval_and_explicit_license_permission():
+    sql = MIGRATION.read_text(encoding="utf-8")
+    assert "CREATE TABLE expert_training_approvals" in sql
+    assert "CREATE VIEW training_eligible_revisions" in sql
+    assert "l.review_status = 'verified'" in sql
+    assert "l.allows_training = TRUE" in sql
+
+
+def test_machine_translation_suggestions_keep_provenance():
+    sql = MIGRATION.read_text(encoding="utf-8")
+    assert "DEFAULT 'unreviewed_suggestion'" in sql
+    assert "CREATE TABLE translation_suggestion_sources" in sql
