@@ -298,10 +298,13 @@ export default function App() {
     <div className="app-shell" dir={direction}>
       <header className="topbar">
         <a className="brand" href="#" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
-          <img className="brand-mark" src="/tirs-manuscript.png" alt="" /><span>Tirs</span>
+          <img className="brand-mark" src="/tirs-logo.svg" alt="Tirs — Christian Palestinian Aramaic Manuscript Heritage" />
         </a>
         <div className="topbar-right">
           <span className="topbar-note">SCHOLARLY ARCHIVE</span>
+          <button className="topbar-login" type="button" onClick={() => document.getElementById("account-panel")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
+            <span className="login-dot" aria-hidden="true" />{authUser ? t.account : t.signIn}
+          </button>
           <label className="language-switch">
             <span className="sr-only">Interface language</span>
             <select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Interface language">
@@ -321,7 +324,7 @@ export default function App() {
           <div className="hero-rule"><span /></div>
         </section>
 
-        <section className="account-panel" aria-label={t.account}>
+        <section className="account-panel" id="account-panel" aria-label={t.account}>
           <div className="account-heading"><strong>{t.account}</strong>{authUser && <span>{t.signedInAs}: {authUser.email} · {authUser.role}</span>}</div>
           {authUser ? <button className="account-action" onClick={signOut}>{t.signOut}</button> : <form className="account-form" onSubmit={submitAuth}>
             <input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder={t.email} aria-label={t.email} />
