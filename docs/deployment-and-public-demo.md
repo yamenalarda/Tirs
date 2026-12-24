@@ -58,6 +58,14 @@ A guarded administrator-only endpoint is temporarily enabled for the one-time st
 
 It creates a synthetic 1×1 PNG, uploads it, reads it back, verifies anonymous access is denied, and deletes it. It does not create manuscript records or use manuscript images.
 
+After the first administrator is active, run the repository PowerShell helper from the project root:
+
+```powershell
+.\scripts\test-b2-storage.ps1
+```
+
+The helper prompts for the administrator email and password without echoing the password, keeps the access token in memory, calls the diagnostic endpoint, and prints only the diagnostic result. It does not save credentials.
+
 M14 remains open until all four response checks are true:
 
 - `upload`
