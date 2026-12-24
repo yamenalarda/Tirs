@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import _audit, _connect, require_roles
 from app.htr_storage import purge_export
-from app.htr_provenance import approval_snapshot_sha256
+from app.htr_provenance import approval_snapshot_sha256 as build_approval_snapshot_sha256
 
 router = APIRouter(prefix="/api/v1", tags=["handwritten text recognition"])
 EXPERT_ROLES = ("expert", "admin")
@@ -107,9 +107,9 @@ def approve_revision_for_training(
                    JOIN page_lines pl ON pl.id = tr.page_line_id
                    JOIN manuscript_pages p ON p.id = pl.page_id
                    JOIN licenses l ON l.id = p.license_id
-                   LEFT JOIN licenses tl ON tl.id = tr.transcription_license_id
+                   JOIN licenses tl ON tl.id = tr.transcription_license_id
                    WHERE tr.id = %s
-                   FOR UPDATE OF tr""",
+                   FOR UPDATE OF tr, pl, p, l, tl""",
                 (revision_id,),
             ).fetchone()
             if revision is None:
@@ -127,7 +127,7 @@ def approve_revision_for_training(
                 raise HTTPException(status_code=403, detail="Verified training permission is required separately for the page image and transcription")
             if str(revision["created_by"]) == str(user["id"]) or revision["reviewed_by"] == user["id"]:
                 raise HTTPException(status_code=403, detail="Training approval must be independent of the author and transcription reviewer")
-            approval_snapshot_sha256 = approval_snapshot_sha256(dict(revision))
+            approval_snapshot_sha256 = build_approval_snapshot_sha256(dict(revision))
             existing = cursor.execute(
                 """SELECT approval_status, approval_snapshot_sha256
                    FROM expert_training_approvals WHERE revision_id = %s FOR UPDATE""",
@@ -162,6 +162,26 @@ def approve_revision_for_training(
                     "license_id": revision["license_id"],
                     "approval_snapshot_sha256": approval_snapshot_sha256})
     return dict(approval)
+
+
+@router.get("/expert/transcriptions/{revision_id}/training-approval-events")
+def list_training_approval_events(
+    revision_id: int,
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT event.id, event.approval_id, event.revision_id, event.event_type,
+                      event.approval_status, event.approval_snapshot_sha256,
+                      event.approved_by_user_id, event.expert_identifier,
+                      event.approval_note, event.approved_at, event.revoked_at,
+                      event.occurred_at
+               FROM htr_training_approval_events event
+               WHERE event.revision_id = %s
+               ORDER BY event.id""",
+            (revision_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 @router.post("/expert/transcriptions/{revision_id}/training-revocation")
