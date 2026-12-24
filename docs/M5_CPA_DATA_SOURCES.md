@@ -41,6 +41,22 @@ metadata, manuscript-image rights, transcription rights, and AI/HTR permissions.
 - Cite the LOC credit line: "Library of Congress Collection of Manuscripts in
   St. Catherine's Monastery, Mt. Sinai".
 
+## 3. Sinai Manuscripts Digital Library / Sinai Palimpsests Project images
+
+- Digital library: https://sinaimanuscripts.library.ucla.edu/
+- Sinai Palimpsests Project: https://www.emelibrary.org/sinai-palimpsests-project/
+- Sinai Library Digitization Project: https://www.emelibrary.org/sinai-library-digitization-project/
+- The project describes a collaboration among St. Catherine's Monastery, EMEL, and
+  UCLA Library. Its published project material states that manuscript images are
+  courtesy of the Monastery, copyright © 2017 St. Catherine's Monastery and EMEL,
+  and may not be reproduced or used without express written permission.
+- Therefore, portal access or free registration is not a reuse license. Any user-
+  reported permission from the Monastery/EMEL must be documented with the actual
+  correspondence or permission record and its scope before image ingestion.
+- Record separate permission for private processing, public display, download/
+  redistribution, and AI/HTR training. Do not mark any of these as granted solely
+  because an account can view the images.
+
 ## 3. Sinai New Finds CPA manuscript objects (UCLA / St. Catherine's data portal)
 
 The Sinai Manuscripts Data Portal provides structured, scholarly descriptions of
