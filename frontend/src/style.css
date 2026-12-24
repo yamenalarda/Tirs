@@ -336,3 +336,51 @@ main { max-width: 1160px; }
 @media (max-width: 560px) {
   .brand-mark { width: 148px; height: 52px; flex-basis: 148px; }
 }
+
+
+/* Subtle interaction polish on the original Tirs design */
+:root { scroll-behavior: smooth; }
+.topbar, .brand, .brand-mark, .topbar-note, .topbar-login,
+.language-switch select, .tabs, .tab, .tab::after,
+.text-link, .text-link-button, .search-form button,
+.account-form button, .account-action, .account-mode,
+.record-card, .dictionary-card, .verified-tag, .reviewed-label {
+  transition-timing-function: cubic-bezier(.22,.61,.36,1);
+}
+.brand { transition: opacity .32s ease, transform .42s cubic-bezier(.22,.61,.36,1); }
+.brand:hover { opacity: .88; transform: translateY(-1px); }
+.brand-mark { transition: opacity .35s ease, filter .35s ease; }
+.topbar-login { transition-duration: .32s; }
+.language-switch select {
+  transition: color .25s ease, background-color .25s ease, border-color .25s ease,
+    box-shadow .25s ease, transform .25s ease;
+}
+.language-switch select:hover { border-color: #b8a27c; box-shadow: 0 3px 12px rgba(63,54,38,.07); }
+.language-switch select:focus-visible { outline: 2px solid #a88b5d; outline-offset: 3px; }
+.tabs { scroll-behavior: smooth; }
+.tab { transition: color .28s ease, opacity .28s ease; }
+.tab::after {
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform .32s cubic-bezier(.22,.61,.36,1), background-color .28s ease;
+}
+.tab.active::after { transform: scaleX(1); }
+[dir="rtl"] .tab::after { transform-origin: right center; }
+.tab:hover:not(.active) { color: #5d5b50; }
+.text-link, .text-link-button { transition: color .25s ease, opacity .25s ease, transform .25s ease; }
+.text-link:hover, .text-link-button:hover { transform: translateY(-1px); }
+.search-form button, .account-form button, .account-action {
+  transition: color .25s ease, background-color .28s ease, border-color .25s ease,
+    box-shadow .28s ease, transform .28s cubic-bezier(.22,.61,.36,1);
+}
+.record-card, .dictionary-card {
+  transition: transform .38s cubic-bezier(.22,.61,.36,1), box-shadow .38s ease,
+    border-color .3s ease, background-color .3s ease;
+}
+.content-panel { animation: tirs-rise .62s cubic-bezier(.22,.61,.36,1) both; }
+.record-grid > *, .dictionary-list > * {
+  animation: tirs-rise .68s cubic-bezier(.22,.61,.36,1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto; }
+  .tab::after { transform: none !important; }
+}
