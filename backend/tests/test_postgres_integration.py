@@ -1431,9 +1431,9 @@ def test_first_admin_bootstrap_promotes_existing_pending_researcher(postgres_cli
     assert registered.json()["status"] == "pending_approval"
 
     admin_password = "FirstAdminBootstrapPassword123!"
-    passwords = iter([admin_password, admin_password])
-    monkeypatch.setattr(admin_cli.getpass, "getpass", lambda _prompt: next(passwords))
-    monkeypatch.setattr(sys, "argv", ["admin_cli", "create-first-admin", email])
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("TIRS_FIRST_ADMIN_PASSWORD", admin_password)
+    monkeypatch.setattr(sys, "argv", ["admin_cli", "create-first-admin", email, "--password-from-env"])
     assert admin_cli.main() == 0
 
     with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
