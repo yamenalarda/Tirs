@@ -56,7 +56,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile.htr
-    command: ["python", "-m", "app.htr_inference", "worker", "--poll-seconds", "5"]
+    entrypoint: ["python", "-m", "app.htr_inference"]
+    command: ["worker", "--poll-seconds", "5"]
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tirs}:${POSTGRES_PASSWORD:-tirs-local-only}@db:5432/${POSTGRES_DB:-tirs}
       TIRS_STORAGE_BACKEND: local
