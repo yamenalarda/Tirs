@@ -18,9 +18,9 @@ def main() -> int:
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
         print("A valid email address is required.", file=sys.stderr)
         return 2
-    url = os.environ.get("DATABASE_URL")
+    url = os.environ.get("DIRECT_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not url:
-        print("DATABASE_URL is not set.", file=sys.stderr)
+        print("DIRECT_DATABASE_URL or DATABASE_URL is not set.", file=sys.stderr)
         return 1
     password = getpass.getpass("Admin password (12+ characters): ")
     confirmation = getpass.getpass("Confirm password: ")
@@ -28,7 +28,11 @@ def main() -> int:
         print("Passwords must match and contain 12–256 characters.", file=sys.stderr)
         return 2
     try:
-        with psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://", 1)) as connection:
+        with psycopg.connect(
+            url.replace("postgresql+psycopg://", "postgresql://", 1),
+            connect_timeout=10,
+            prepare_threshold=None,
+        ) as connection:
             with connection.cursor() as cursor:
                 cursor.execute("SELECT pg_advisory_xact_lock(424242, 2)")
                 count = cursor.execute(
