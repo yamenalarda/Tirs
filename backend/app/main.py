@@ -145,3 +145,76 @@ def list_displayable_page_lines(
         """,
         (page_id, limit, offset),
     )
+
+
+@app.get("/api/v1/manuscript-pages/{page_id}/transcriptions", tags=["scholarly text"])
+def list_reviewed_page_transcriptions(
+    page_id: int,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict[str, Any]]:
+    """Return reviewed transcription revisions for displayable manuscript pages only."""
+    return _fetch_all(
+        """
+        SELECT pl.id AS line_id, pl.line_number, tr.id AS revision_id,
+               tr.revision_number, tr.text_syriac, tr.transliteration_ar,
+               tr.transliteration_latn, tr.origin, tr.created_at
+        FROM page_lines AS pl
+        JOIN displayable_manuscript_pages AS dp ON dp.id = pl.page_id
+        JOIN transcription_revisions AS tr ON tr.page_line_id = pl.id
+        WHERE pl.page_id = %s AND tr.review_status = 'reviewed'
+        ORDER BY pl.line_number, tr.revision_number DESC, tr.id
+        LIMIT %s OFFSET %s
+        """,
+        (page_id, limit, offset),
+    )
+
+
+@app.get("/api/v1/dictionary/entries", tags=["scholarly text"])
+def search_dictionary_entries(
+    q: str = Query(min_length=1, max_length=100),
+    limit: int = Query(default=25, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict[str, Any]]:
+    """Search only dictionary entries whose display rights have been verified."""
+    return _fetch_all(
+        """
+        SELECT de.id, de.lemma, de.normalized_lemma, de.language_code,
+               de.gloss, de.grammatical_note, ds.title AS source_title,
+               ds.bibliographic_citation, ds.source_uri
+        FROM dictionary_entries AS de
+        JOIN dictionary_sources AS ds ON ds.id = de.source_id
+        JOIN licenses AS l ON l.id = de.license_id
+        WHERE l.review_status = 'verified' AND l.allows_display = TRUE
+          AND de.normalized_lemma ILIKE %s
+        ORDER BY de.normalized_lemma, de.id
+        LIMIT %s OFFSET %s
+        """,
+        (f"%{q}%", limit, offset),
+    )
+
+
+@app.get(
+    "/api/v1/transcription-revisions/{revision_id}/annotations",
+    tags=["scholarly text"],
+)
+def list_reviewed_transcription_annotations(
+    revision_id: int,
+    limit: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict[str, Any]]:
+    """Return annotations only for reviewed text on displayable pages."""
+    return _fetch_all(
+        """
+        SELECT ta.id, ta.revision_id, ta.start_offset, ta.end_offset,
+               ta.segment_text, ta.reading_status, ta.note, ta.created_at
+        FROM transcription_annotations AS ta
+        JOIN transcription_revisions AS tr ON tr.id = ta.revision_id
+        JOIN page_lines AS pl ON pl.id = tr.page_line_id
+        JOIN displayable_manuscript_pages AS dp ON dp.id = pl.page_id
+        WHERE ta.revision_id = %s AND tr.review_status = 'reviewed'
+        ORDER BY ta.start_offset, ta.id
+        LIMIT %s OFFSET %s
+        """,
+        (revision_id, limit, offset),
+    )
