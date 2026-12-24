@@ -1,3 +1,5 @@
+type PagesFunction<E> = (context: { request: Request; env: E }) => Promise<Response>;
+
 interface Env {
   TIRS_API_ORIGIN?: string;
 }
