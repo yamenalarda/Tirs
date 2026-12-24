@@ -8,7 +8,7 @@ from __future__ import annotations
 import hashlib
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.auth import _audit, _connect, require_roles
@@ -188,3 +188,16 @@ def review_translation_suggestion(
                 "evidence_count": suggestion["evidence_count"],
             })
     return _row(updated)
+
+
+@router.get("/request/{revision_id}")
+def build_translation_request(
+    revision_id: int,
+    target_language: str = Query(min_length=2, max_length=64),
+    user: dict[str, Any] = Depends(expert_user),
+) -> dict[str, Any]:
+    """Build a versioned, evidence-constrained request payload; never calls a model."""
+    from app.translation_contract import build_grounded_translation_request
+
+    context = get_translation_context(revision_id, user)
+    return build_grounded_translation_request(context, target_language)
