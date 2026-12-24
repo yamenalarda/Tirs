@@ -1,0 +1,29 @@
+name: M11 production deployment checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "docker-compose.production.yml"
+      - "frontend/Dockerfile.production"
+      - "frontend/nginx.production.conf"
+      - "frontend/**"
+      - "docs/M11_DEPLOYMENT_AND_DEMO.md"
+      - ".github/workflows/m11-production.yml"
+  push:
+    branches: ["m11/deployment-and-public-demo-readiness"]
+
+permissions:
+  contents: read
+
+jobs:
+  production-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate production Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+        run: docker compose -f docker-compose.production.yml config --quiet
+      - name: Build production frontend image
+        run: docker build -f frontend/Dockerfile.production -t tirs-frontend:m11 frontend
