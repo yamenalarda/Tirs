@@ -500,8 +500,9 @@ def review_page_line(
                 """UPDATE page_lines
                    SET review_status = %s, reviewed_by = %s, reviewed_at = NOW()
                    WHERE id = %s AND page_id = %s AND review_status = 'draft'
+                     AND submitted_by IS DISTINCT FROM %s
                    RETURNING id, page_id, line_number, review_status, reviewed_by, reviewed_at""",
-                (status, user["id"], line_id, page_id),
+                (status, user["id"], line_id, page_id, user["id"]),
             ).fetchone()
             if row is None:
                 raise HTTPException(status_code=404, detail="Pending line geometry not found")
