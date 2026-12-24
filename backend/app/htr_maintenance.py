@@ -39,7 +39,7 @@ def purge_revoked_derivatives() -> dict[str, int]:
         ).fetchall()
         reports = connection.execute(
             """SELECT id, report_object_key FROM htr_model_evaluation_jobs
-               WHERE status = 'revoked' AND report_object_key IS NOT NULL"""
+               WHERE status IN ('revoked', 'failed')"""
         ).fetchall()
 
     for row in exports:
@@ -70,14 +70,16 @@ def purge_revoked_derivatives() -> dict[str, int]:
             counts["training_runs"] += 1
 
     for row in reports:
-        target = resolve_evaluation_key(row["report_object_key"])
+        report_key = row["report_object_key"] or f"evaluation-{row['id']}.json"
+        target = resolve_evaluation_key(report_key)
         target.unlink(missing_ok=True)
-        with _connect() as connection:
-            connection.execute(
-                """UPDATE htr_model_evaluation_jobs SET report_object_key = NULL
-                   WHERE id = %s AND status = 'revoked' AND report_object_key = %s""",
-                (row["id"], row["report_object_key"]),
-            )
+        if row["report_object_key"]:
+            with _connect() as connection:
+                connection.execute(
+                    """UPDATE htr_model_evaluation_jobs SET report_object_key = NULL
+                       WHERE id = %s AND status IN ('revoked', 'failed') AND report_object_key = %s""",
+                    (row["id"], row["report_object_key"]),
+                )
         counts["evaluation_reports"] += 1
     return counts
 
