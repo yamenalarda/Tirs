@@ -171,3 +171,36 @@ snapshot continues to revoke dependent model records through the migration
 
 The API does not yet perform inference, train models, host model artifacts, or
 publish predictions. These remain later M5 work.
+
+
+## M5 phase 3 — private inference jobs
+
+Processing permission is a separate license field (`allows_processing`), denied
+by default for all existing licenses. It is not inferred from display, download,
+redistribution, or training rights. An expert/admin can queue inference only for
+a published page whose license is verified and explicitly permits processing,
+and only with a validated model whose private artifact has been uploaded and
+matched to its registered SHA-256 digest.
+
+The artifact endpoint accepts only `.safetensors` files up to 512 MiB, verifies
+the file's safetensors header and registered SHA-256, and stores it under the
+private HTR volume. The worker re-checks the page's processing permission and
+model validation state before and after inference, verifies both source-image
+and model checksums, and only uses expert-reviewed line geometry.
+
+Kraken inference uses the 7.3 Python API with existing reviewed baselines and
+polygons. It does not silently create segmentation geometry. Every prediction
+becomes a new `origin='htr'`, `review_status='unreviewed'` transcription
+revision linked to its model and optional confidence. It is never exposed by
+public reviewed-transcription endpoints. An independent expert must review it
+through the existing transcription review workflow.
+
+Run the worker with:
+
+```bash
+docker compose --profile htr run --rm htr-worker
+```
+
+No model or manuscript content is seeded. No real inference has been run in
+this phase because no CPA model and processing-authorized manuscript corpus
+have been supplied.
