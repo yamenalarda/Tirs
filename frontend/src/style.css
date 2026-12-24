@@ -8,3 +8,29 @@ main{max-width:1120px;margin:0 auto}.hero{padding:74px 0 35px}.eyebrow{margin:0 
 [dir="rtl"] .eyebrow,[dir="rtl"] .section-kicker,[dir="rtl"] .record-id{letter-spacing:0}[dir="rtl"] .hero-rule span{right:0;left:auto}
 @media(max-width:800px){.app-shell{padding:0 28px}.record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{padding-top:54px}.hero-seal{width:84px;height:84px}.hero h1{font-size:55px}}
 @media(max-width:560px){.app-shell{padding:0 18px}.topbar{height:68px}.topbar-note{display:none}.hero{padding-top:42px}.hero-row{align-items:flex-start}.hero-seal{width:64px;height:64px;flex-shrink:0}.hero-seal span{font-size:28px}.hero-seal small{font-size:9px}.hero h1{font-size:48px}.hero-subtitle{font-size:13px}.hero-rule{margin-top:32px}.tabs{gap:20px;overflow-x:auto}.tab{white-space:nowrap;font-size:12px}.record-grid,.dictionary-list{grid-template-columns:1fr}.section-heading h2{font-size:28px}.metadata-strip{grid-template-columns:1fr;gap:13px}.line-card{grid-template-columns:26px 1fr;gap:10px}.reviewed-label{grid-column:2;justify-self:start}.footer{padding:18px 0;flex-wrap:wrap;justify-content:center}.footer p{order:3;flex-basis:100%;margin:0}.integrity-note{margin-bottom:35px}}
+
+
+.account-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0 0 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--line, #dedbd3);
+  border-radius: 14px;
+  background: var(--panel, #fff);
+}
+.account-heading { display: flex; flex-direction: column; gap: 4px; color: var(--ink, #25251f); }
+.account-heading span, .account-message { color: var(--muted, #77766f); font-size: .88rem; }
+.account-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.account-form input { min-width: 190px; padding: 9px 11px; border: 1px solid var(--line, #dedbd3); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.account-form button, .account-action { padding: 9px 13px; border: 1px solid var(--ink, #25251f); border-radius: 8px; background: var(--ink, #25251f); color: white; font: inherit; cursor: pointer; }
+.account-form .account-mode { background: transparent; color: var(--ink, #25251f); }
+.account-message, .account-error { flex-basis: 100%; margin: 0; }
+.account-error { color: #a43c32; font-size: .88rem; }
+@media (max-width: 700px) {
+  .account-panel, .account-form { align-items: stretch; flex-direction: column; }
+  .account-form, .account-form input, .account-form button { width: 100%; }
+}
