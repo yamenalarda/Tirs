@@ -50,6 +50,10 @@ class LocalStorageBackend(StorageBackend):
             stream.write(content)
         return object_key
 
+    def resolve(self, object_key: str) -> Path:
+        """Resolve a local object key to its private filesystem path."""
+        return self._path(object_key)
+
     def read(self, object_key: str) -> bytes:
         target = self._path(object_key)
         if not target.is_file():
