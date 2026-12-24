@@ -203,14 +203,6 @@ default to no processing permission. Rights revocation invalidates queued/runnin
 jobs. The worker re-checks rights before committing any unreviewed HTR revisions.
 
 
-## Migration 011 — processing rights and private HTR inference
-
-`011_m5_htr_inference.sql` adds a separate `allows_processing` permission,
-private model artifact keys, and a durable inference job queue. Existing licenses
-default to no processing permission. Rights revocation invalidates queued/running
-jobs. The worker re-checks rights before committing any unreviewed HTR revisions.
-
-
 The M5 phase 3 inference worker also requires a separate verified page license
 with `allows_processing = TRUE`. This permission does not imply display,
 download, redistribution, or training rights. Public transcription text is
@@ -237,3 +229,15 @@ dataset snapshot. Revoking the source snapshot revokes queued/running jobs. The
 trainer checks current training eligibility before and after training, uses only
 train/validation splits for fitting, and registers any resulting model as a
 private candidate requiring independent evaluation and validation.
+
+
+## Migration 014 — server-verified held-out HTR evaluation
+
+`014_m5_htr_verified_evaluation.sql` adds a durable evaluation queue. The
+isolated evaluator verifies the model artifact and immutable dataset manifest,
+re-checks training eligibility, rejects manuscript overlap with the model's
+training/validation data, and evaluates only the held-out test split. It computes
+CER/WER from Kraken predictions against the exact reviewed PAGE XML Unicode
+without implicit normalization. The private JSON report is SHA-256 protected.
+Manual metric submission is disabled for model validation; only a server-run
+evaluation can satisfy the validation gate.
