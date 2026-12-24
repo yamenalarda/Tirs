@@ -93,7 +93,7 @@ def list_displayable_page_lines(page_id: int,
     return _fetch_all(
         """SELECT pl.id, pl.page_id, pl.line_number, pl.baseline, pl.polygon, pl.created_at
            FROM page_lines AS pl JOIN displayable_manuscript_pages AS dp ON dp.id = pl.page_id
-           WHERE pl.page_id = %s ORDER BY pl.line_number, pl.id LIMIT %s OFFSET %s""",
+           WHERE pl.page_id = %s AND pl.review_status IN ('legacy', 'reviewed') ORDER BY pl.line_number, pl.id LIMIT %s OFFSET %s""",
         (page_id, limit, offset))
 
 
