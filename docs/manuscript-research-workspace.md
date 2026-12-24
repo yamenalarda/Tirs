@@ -49,5 +49,5 @@ branch. It does not declare M5 HTR or model training complete.
 - Kraken/HTR model integration, training, and inference remain M5.
 - No manuscript images, transcriptions, or fabricated archival records are seeded.
 - Uploading or displaying an image does not grant redistribution or training rights.
-- Cloud/object-storage adapters are not installed; the abstraction currently ships with private local storage only.
+- At the original M4 completion point, the storage abstraction shipped with private local storage. The later M14 implementation adds the private Backblaze B2 adapter and quota safeguards; see [Private Backblaze B2 storage](deployment/b2-storage.md) for the current deployment architecture and operational limits.
 - High-resolution tiled image streaming is not implemented; the current viewer supports the stored image and interactive overlay.
