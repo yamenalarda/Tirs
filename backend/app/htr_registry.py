@@ -104,7 +104,9 @@ def list_htr_models(
             """SELECT m.id, m.model_name, m.model_version, m.engine_name,
                       m.engine_version, m.artifact_sha256, m.artifact_license,
                       m.training_export_id, m.status, m.created_at,
-                      m.validated_by, m.validated_at, COUNT(ev.id) AS evaluation_count
+                      m.validated_by, m.validated_at,
+                      (m.artifact_object_key IS NOT NULL) AS artifact_uploaded,
+                      COUNT(ev.id) AS evaluation_count
                FROM htr_models m
                LEFT JOIN htr_model_evaluations ev ON ev.model_id = m.id
                GROUP BY m.id
@@ -123,7 +125,7 @@ def get_htr_model(
             """SELECT id, model_name, model_version, engine_name, engine_version,
                       artifact_sha256, artifact_license, training_export_id,
                       status, created_by, created_at, validated_by, validated_at,
-                      validation_note
+                      validation_note, (artifact_object_key IS NOT NULL) AS artifact_uploaded
                FROM htr_models WHERE id = %s""",
             (model_id,),
         ).fetchone()
@@ -357,6 +359,26 @@ async def upload_htr_model_artifact(
         raise
     finally:
         await file.close()
+
+
+@router.get("/expert/htr/processable-pages")
+def list_htr_processable_pages(
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT p.id, p.page_label, p.folio_label, p.media_type,
+                      p.width_px, p.height_px, p.license_id,
+                      m.id AS manuscript_id, m.shelfmark, m.title
+               FROM manuscript_pages p
+               JOIN manuscripts m ON m.id = p.manuscript_id
+               JOIN licenses l ON l.id = p.license_id
+               WHERE p.record_status = 'published'
+                 AND l.review_status = 'verified'
+                 AND l.allows_processing = TRUE
+               ORDER BY m.shelfmark, p.sequence_number NULLS LAST, p.id"""
+        ).fetchall()
+    return [dict(row) for row in rows]
 
 
 @router.post("/expert/htr/inference-jobs", status_code=202)

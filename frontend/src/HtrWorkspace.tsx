@@ -1,0 +1,303 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+
+type Language = "en" | "ar";
+type Role = "researcher" | "expert" | "admin";
+type Dataset = { id: number; dataset_name: string; dataset_version: string; status: string; item_count: number; manifest_sha256?: string | null; created_at: string; exported_at?: string | null };
+type Model = { id: number; model_name: string; model_version: string; engine_name: string; engine_version: string; artifact_sha256: string; artifact_license: string; training_export_id: number; status: string; artifact_uploaded: boolean; evaluation_count: number; validated_by?: number | null; validated_at?: string | null };
+type Page = { id: number; page_label: string; folio_label?: string | null; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number; manuscript_id: number; shelfmark: string; title: string };
+type Job = { id: number; page_id: number; model_id: number; status: string; result_revision_ids: number[]; error_code?: string | null; created_at: string; completed_at?: string | null };
+
+const text = {
+  en: {
+    kicker: "M5 · HANDWRITTEN TEXT RECOGNITION",
+    title: "HTR workspace",
+    intro: "Manage licensed Kraken models, evaluate them on held-out manuscripts, and queue recognition only where processing rights are verified.",
+    datasets: "Dataset snapshots", createDataset: "Create snapshot from eligible reviewed lines", datasetName: "Dataset name", datasetVersion: "Version", snapshot: "Create snapshot", exportCommand: "Private export command", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
+    modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", uploadArtifact: "Retry artifact upload", registering: "Registering…",
+    models: "Model registry", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
+    evaluation: "Record held-out evaluation", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
+    validate: "Validate model", validationNote: "Validation rationale",
+    inference: "Queue inference", page: "Processing-authorized manuscript page", model: "Validated model", queue: "Queue recognition", jobs: "Inference jobs", noJobs: "No inference jobs yet.", refresh: "Refresh", status: "Status", resultRevisions: "Draft revisions", errorCode: "Error code",
+    noPages: "No published page currently has verified processing permission.", rightsNote: "Processing permission is independent of display, download, redistribution, and training permission. Predictions remain unreviewed drafts and are not public scholarly text.", noEligibleModel: "No validated model with a private artifact is available.", select: "Select…",
+    loadError: "Could not load HTR data.", saved: "Saved.", failed: "Request failed.", fileTooLarge: "The model file exceeds 512 MiB.", hashError: "Could not calculate the file checksum.", artifactMissing: "Select a .safetensors file first.", noExportedDataset: "The selected dataset must be exported and contain the required split.", reportHashHelp: "SHA-256 of the full evaluation report (stored for provenance; the API does not recompute CER/WER).",
+  },
+  ar: {
+    kicker: "M5 · التعرّف على الكتابة اليدوية",
+    title: "مساحة عمل HTR",
+    intro: "إدارة نماذج Kraken المرخّصة وتقييمها على مخطوطات مستقلة، وتشغيل التعرّف فقط عندما يكون إذن المعالجة موثّقاً.",
+    datasets: "لقطات مجموعات البيانات", createDataset: "إنشاء لقطة من الأسطر المراجعة والمؤهلة", datasetName: "اسم مجموعة البيانات", datasetVersion: "الإصدار", snapshot: "إنشاء لقطة", exportCommand: "أمر التصدير الخاص", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
+    modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", uploadArtifact: "إعادة رفع ملف النموذج", registering: "جارٍ التسجيل…",
+    models: "سجل النماذج", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
+    evaluation: "تسجيل تقييم مستقل", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
+    validate: "اعتماد النموذج", validationNote: "مبررات الاعتماد",
+    inference: "تشغيل التعرّف", page: "صفحة لديها إذن معالجة موثّق", model: "نموذج معتمد", queue: "إضافة مهمة تعرّف", jobs: "مهام التعرّف", noJobs: "لا توجد مهام بعد.", refresh: "تحديث", status: "الحالة", resultRevisions: "مسودات القراءة", errorCode: "رمز الخطأ",
+    noPages: "لا توجد حالياً صفحة منشورة تملك إذن معالجة موثّقاً.", noEligibleModel: "لا يوجد نموذج معتمد وملفه محفوظ بشكل خاص.", rightsNote: "إذن المعالجة مستقل عن العرض والتنزيل وإعادة التوزيع والتدريب. تبقى النتائج مسودات غير مراجعة ولا تُعرض كنص علمي عام.", select: "اختر…",
+    loadError: "تعذر تحميل بيانات HTR.", saved: "تم الحفظ.", failed: "فشل الطلب.", fileTooLarge: "حجم ملف النموذج يتجاوز 512 ميغابايت.", hashError: "تعذر حساب بصمة الملف.", artifactMissing: "اختر ملف .safetensors أولاً.", noExportedDataset: "يجب تصدير مجموعة البيانات المختارة وأن تحتوي على التقسيم المطلوب.", reportHashHelp: "بصمة SHA-256 لتقرير التقييم كاملاً؛ تُحفظ للتوثيق ولا يعيد الخادم حساب CER/WER.",
+  },
+};
+
+async function request<T>(token: string, path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const response = await fetch(path, { ...init, headers });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { detail?: string } | null;
+    throw new Error(body?.detail ?? `Request failed (${response.status})`);
+  }
+  if (response.status === 204) return undefined as T;
+  return response.json() as Promise<T>;
+}
+
+function sha256Hex(buffer: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export default function HtrWorkspace({ token, language, userRole }: {
+  token: string | null;
+  language: Language;
+  userRole: Role;
+}) {
+  const t = text[language];
+  const [datasets, setDatasets] = useState<Dataset[]>([]);
+  const [models, setModels] = useState<Model[]>([]);
+  const [pages, setPages] = useState<Page[]>([]);
+  const [jobs, setJobs] = useState<Job[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [datasetForm, setDatasetForm] = useState({ dataset_name: "cpa-htr", dataset_version: "0.1.0" });
+  const [modelForm, setModelForm] = useState({ model_name: "", model_version: "0.1.0", engine_version: "7.3.0", artifact_license: "", training_export_id: "", artifact_sha256: "" });
+  const [artifactFile, setArtifactFile] = useState<File | null>(null);
+  const [evaluationForm, setEvaluationForm] = useState({ model_id: "", evaluation_export_id: "", cer: "", wer: "", line_count: "", character_count: "", word_count: "", report_sha256: "", unicode_normalization: "none", whitespace_policy: "Unicode whitespace tokenization", evaluation_method: "Kraken ketos test" });
+  const [inferenceForm, setInferenceForm] = useState({ page_id: "", model_id: "" });
+
+  const refresh = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    setError("");
+    try {
+      const [datasetRows, modelRows, pageRows, jobRows] = await Promise.all([
+        request<Dataset[]>(token, "/api/v1/expert/htr/datasets"),
+        request<Model[]>(token, "/api/v1/expert/htr/models"),
+        request<Page[]>(token, "/api/v1/expert/htr/processable-pages"),
+        request<Job[]>(token, "/api/v1/expert/htr/inference-jobs"),
+      ]);
+      setDatasets(datasetRows); setModels(modelRows); setPages(pageRows); setJobs(jobRows);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.loadError);
+    } finally {
+      setLoading(false);
+    }
+  }, [token, t.loadError]);
+
+  useEffect(() => { void refresh(); }, [refresh]);
+
+  const validatedModels = useMemo(() => models.filter((model) => model.status === "validated" && model.artifact_uploaded), [models]);
+
+  async function createDataset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, "/api/v1/expert/htr/datasets", {
+        method: "POST", body: JSON.stringify(datasetForm),
+      });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
+  async function chooseArtifact(file: File | null) {
+    setArtifactFile(file);
+    if (!file) { setModelForm((current) => ({ ...current, artifact_sha256: "" })); return; }
+    if (file.size > 512 * 1024 * 1024) {
+      setArtifactFile(null); setModelForm((current) => ({ ...current, artifact_sha256: "" }));
+      setError(t.fileTooLarge); return;
+    }
+    setError("");
+    try {
+      const hash = sha256Hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+      setModelForm((current) => ({ ...current, artifact_sha256: hash }));
+    } catch {
+      setError(t.hashError);
+    }
+  }
+
+  async function registerModel(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token || !artifactFile) { setError(t.artifactMissing); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const model = await request<Model>(token, "/api/v1/expert/htr/models", {
+        method: "POST",
+        body: JSON.stringify({ ...modelForm, training_export_id: Number(modelForm.training_export_id) }),
+      });
+      const data = new FormData(); data.append("file", artifactFile);
+      await request(token, `/api/v1/expert/htr/models/${model.id}/artifact`, { method: "POST", body: data });
+      setModelForm({ model_name: "", model_version: "0.1.0", engine_version: "7.3.0", artifact_license: "", training_export_id: "", artifact_sha256: "" });
+      setArtifactFile(null); setMessage(t.saved); await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t.failed);
+      await refresh();
+    } finally { setBusy(false); }
+  }
+
+  async function retryArtifactUpload(model: Model, file: File) {
+    if (!token) return;
+    if (file.size > 512 * 1024 * 1024) { setError(t.fileTooLarge); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const hash = sha256Hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+      if (hash !== model.artifact_sha256) throw new Error("SHA-256 does not match the registered model checksum");
+      const data = new FormData(); data.append("file", file);
+      await request(token, `/api/v1/expert/htr/models/${model.id}/artifact`, { method: "POST", body: data });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
+  async function recordEvaluation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, `/api/v1/expert/htr/models/${evaluationForm.model_id}/evaluations`, {
+        method: "POST",
+        body: JSON.stringify({
+          evaluation_export_id: Number(evaluationForm.evaluation_export_id),
+          cer: Number(evaluationForm.cer), wer: Number(evaluationForm.wer),
+          line_count: Number(evaluationForm.line_count), character_count: Number(evaluationForm.character_count),
+          word_count: Number(evaluationForm.word_count), report_sha256: evaluationForm.report_sha256,
+          unicode_normalization: evaluationForm.unicode_normalization,
+          whitespace_policy: evaluationForm.whitespace_policy, evaluation_method: evaluationForm.evaluation_method,
+        }),
+      });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
+  async function validateModel(modelId: number) {
+    if (!token || userRole !== "admin") return;
+    const validation_note = window.prompt(t.validationNote);
+    if (!validation_note || validation_note.trim().length < 20) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, `/api/v1/admin/htr/models/${modelId}/validate`, {
+        method: "POST", body: JSON.stringify({ validation_note: validation_note.trim() }),
+      });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
+  async function queueInference(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, "/api/v1/expert/htr/inference-jobs", {
+        method: "POST",
+        body: JSON.stringify({ page_id: Number(inferenceForm.page_id), model_id: Number(inferenceForm.model_id) }),
+      });
+      setMessage(t.saved); setInferenceForm({ page_id: "", model_id: "" }); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
+  const input = "workflow-form";
+  return (
+    <section className="htr-workspace content-panel" aria-labelledby="htr-title">
+      <div className="section-heading"><div><p className="section-kicker">{t.kicker}</p><h2 id="htr-title">{t.title}</h2></div><button className="secondary-action htr-refresh" type="button" onClick={() => void refresh()} disabled={loading}>{t.refresh}</button></div>
+      <p className="section-description">{t.intro}</p>
+      {error && <div className="error-state" role="alert">{error}</div>}
+      {message && <p className="account-message" role="status">{message}</p>}
+      {loading && <p className="muted">{language === "ar" ? "جارٍ التحميل…" : "Loading…"}</p>}
+
+      <section className="htr-block">
+        <h3>{t.datasets}</h3>
+        <form className={input + " workflow-grid"} onSubmit={createDataset}>
+          <input required minLength={3} maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]*" value={datasetForm.dataset_name} placeholder={t.datasetName} onChange={(e) => setDatasetForm({ ...datasetForm, dataset_name: e.target.value })} />
+          <input required minLength={1} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9._-]*" value={datasetForm.dataset_version} placeholder={t.datasetVersion} onChange={(e) => setDatasetForm({ ...datasetForm, dataset_version: e.target.value })} />
+          <button type="submit" disabled={busy}>{t.snapshot}</button>
+        </form>
+        {datasets.length ? <div className="htr-list">{datasets.map((dataset) => <article className="htr-row" key={dataset.id}>
+          <div><strong>{dataset.dataset_name} · {dataset.dataset_version}</strong><span>#{dataset.id} · {dataset.status} · {dataset.item_count} lines</span>
+            {dataset.status === "prepared" && <code>{t.exportCommand}: docker compose --profile htr run --rm htr export {dataset.id}</code>}
+          </div>
+          {dataset.manifest_sha256 && <code>{dataset.manifest_sha256.slice(0, 16)}…</code>}
+        </article>)}</div> : <p className="muted">{t.noDatasets}</p>}
+      </section>
+
+      <section className="htr-block">
+        <h3>{t.modelRegistration}</h3>
+        <form className={input + " workflow-grid"} onSubmit={registerModel}>
+          <input required minLength={3} maxLength={120} value={modelForm.model_name} placeholder={t.modelName} onChange={(e) => setModelForm({ ...modelForm, model_name: e.target.value })} />
+          <input required value={modelForm.model_version} placeholder={t.modelVersion} onChange={(e) => setModelForm({ ...modelForm, model_version: e.target.value })} />
+          <input required value={modelForm.engine_version} placeholder={t.engineVersion} onChange={(e) => setModelForm({ ...modelForm, engine_version: e.target.value })} />
+          <input required minLength={3} maxLength={2000} value={modelForm.artifact_license} placeholder={t.artifactLicense} onChange={(e) => setModelForm({ ...modelForm, artifact_license: e.target.value })} />
+          <select required value={modelForm.training_export_id} onChange={(e) => setModelForm({ ...modelForm, training_export_id: e.target.value })}>
+            <option value="">{t.dataset}</option>{datasets.filter((d) => d.status === "exported").map((d) => <option key={d.id} value={d.id}>{d.dataset_name} · {d.dataset_version} · #{d.id}</option>)}
+          </select>
+          <label className="htr-file">{t.artifact}<input required type="file" accept=".safetensors" onChange={(e) => void chooseArtifact(e.target.files?.[0] ?? null)} /></label>
+          <label className="htr-hash">{t.checksum}<input readOnly value={modelForm.artifact_sha256} placeholder="SHA-256" /></label>
+          <button type="submit" disabled={busy || !artifactFile || !modelForm.artifact_sha256}>{busy ? t.registering : t.registerUpload}</button>
+        </form>
+      </section>
+
+      <section className="htr-block">
+        <h3>{t.models}</h3>
+        {models.length ? <div className="htr-list">{models.map((model) => <article className="htr-row htr-model" key={model.id}>
+          <div><strong>{model.model_name} · {model.model_version}</strong><span>#{model.id} · {model.engine_name} {model.engine_version} · {model.status} · {model.evaluation_count} {t.evaluations}</span><span>{model.artifact_uploaded ? t.uploaded : t.missingArtifact} · SHA-256 {model.artifact_sha256.slice(0, 16)}…</span></div>
+          {model.status === "candidate" && !model.artifact_uploaded && <label className="htr-file">{t.uploadArtifact}<input type="file" accept=".safetensors" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (file) void retryArtifactUpload(model, file); e.currentTarget.value = ""; }} /></label>}
+          {userRole === "admin" && model.status === "candidate" && model.artifact_uploaded && model.evaluation_count > 0 && <button type="button" className="secondary-action" disabled={busy} onClick={() => void validateModel(model.id)}>{t.validate}</button>}
+        </article>)}</div> : <p className="muted">{t.noModels}</p>}
+      </section>
+
+      <section className="htr-block">
+        <h3>{t.evaluation}</h3>
+        <form className={input + " workflow-grid"} onSubmit={recordEvaluation}>
+          <select required value={evaluationForm.model_id} onChange={(e) => setEvaluationForm({ ...evaluationForm, model_id: e.target.value })}><option value="">{t.model}</option>{models.filter((m) => m.status === "candidate" && m.artifact_uploaded).map((m) => <option key={m.id} value={m.id}>{m.model_name} · {m.model_version}</option>)}</select>
+          <select required value={evaluationForm.evaluation_export_id} onChange={(e) => setEvaluationForm({ ...evaluationForm, evaluation_export_id: e.target.value })}><option value="">{t.evaluationDataset}</option>{datasets.filter((d) => d.status === "exported").map((d) => <option key={d.id} value={d.id}>{d.dataset_name} · {d.dataset_version} · #{d.id}</option>)}</select>
+          <input required type="number" min="0" step="0.000001" value={evaluationForm.cer} placeholder={t.cer} onChange={(e) => setEvaluationForm({ ...evaluationForm, cer: e.target.value })} />
+          <input required type="number" min="0" step="0.000001" value={evaluationForm.wer} placeholder={t.wer} onChange={(e) => setEvaluationForm({ ...evaluationForm, wer: e.target.value })} />
+          <input required type="number" min="1" value={evaluationForm.line_count} placeholder={t.lineCount} onChange={(e) => setEvaluationForm({ ...evaluationForm, line_count: e.target.value })} />
+          <input required type="number" min="1" value={evaluationForm.character_count} placeholder={t.charCount} onChange={(e) => setEvaluationForm({ ...evaluationForm, character_count: e.target.value })} />
+          <input required type="number" min="1" value={evaluationForm.word_count} placeholder={t.wordCount} onChange={(e) => setEvaluationForm({ ...evaluationForm, word_count: e.target.value })} />
+          <input required pattern="[0-9a-f]{64}" value={evaluationForm.report_sha256} placeholder={t.reportHash} onChange={(e) => setEvaluationForm({ ...evaluationForm, report_sha256: e.target.value })} />
+          <select value={evaluationForm.unicode_normalization} onChange={(e) => setEvaluationForm({ ...evaluationForm, unicode_normalization: e.target.value })}><option value="none">None</option><option value="NFC">NFC</option><option value="NFD">NFD</option></select>
+          <input required value={evaluationForm.whitespace_policy} placeholder={t.whitespace} onChange={(e) => setEvaluationForm({ ...evaluationForm, whitespace_policy: e.target.value })} />
+          <input required value={evaluationForm.evaluation_method} placeholder={t.method} onChange={(e) => setEvaluationForm({ ...evaluationForm, evaluation_method: e.target.value })} />
+          <button type="submit" disabled={busy}>{t.recordEvaluation}</button>
+        </form>
+        <p className="muted htr-help">{t.reportHashHelp}</p>
+      </section>
+
+      <section className="htr-block">
+        <h3>{t.inference}</h3>
+        <form className={input + " workflow-grid"} onSubmit={queueInference}>
+          <select required value={inferenceForm.page_id} onChange={(e) => setInferenceForm({ ...inferenceForm, page_id: e.target.value })}><option value="">{t.page}</option>{pages.map((page) => <option key={page.id} value={page.id}>{page.shelfmark} · {page.page_label} · #{page.id}</option>)}</select>
+          <select required value={inferenceForm.model_id} onChange={(e) => setInferenceForm({ ...inferenceForm, model_id: e.target.value })}><option value="">{t.model}</option>{validatedModels.map((m) => <option key={m.id} value={m.id}>{m.model_name} · {m.model_version}</option>)}</select>
+          <button type="submit" disabled={busy || !pages.length || !validatedModels.length}>{t.queue}</button>
+        </form>
+        {!pages.length && <p className="muted">{t.noPages}</p>}
+        {!validatedModels.length && <p className="muted">{t.noEligibleModel}</p>}
+      </section>
+
+      <section className="htr-block">
+        <div className="section-heading"><h3>{t.jobs}</h3><button type="button" className="secondary-action htr-refresh" onClick={() => void refresh()} disabled={loading}>{t.refresh}</button></div>
+        {jobs.length ? <div className="htr-list">{jobs.map((job) => <article className="htr-row" key={job.id}>
+          <div><strong>Job #{job.id} · {t.status}: {job.status}</strong><span>Page #{job.page_id} · Model #{job.model_id} · {new Date(job.created_at).toLocaleString()}</span>
+            {job.result_revision_ids?.length > 0 && <span>{t.resultRevisions}: {job.result_revision_ids.map((id) => `#${id}`).join(", ")}</span>}
+            {job.error_code && <span>{t.errorCode}: {job.error_code}</span>}
+          </div>
+        </article>)}</div> : <p className="muted">{t.noJobs}</p>}
+      </section>
+      <aside className="htr-rights-note"><strong>{t.rightsNote}</strong></aside>
+    </section>
+  );
+}

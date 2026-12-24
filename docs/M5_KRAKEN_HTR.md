@@ -211,3 +211,15 @@ A verified page-image display license does not automatically authorize public
 display of recognized text. Public transcription and annotation reads require a
 separate verified text license with `allows_display = true`; legacy text rows
 without a text license remain hidden from public reads.
+
+
+## M5 phase 4 — bilingual HTR workspace
+
+The authenticated expert/admin HTR workspace lists dataset snapshots, registers
+model metadata, computes a selected safetensors file's SHA-256 in the browser,
+uploads it privately, records held-out evaluations, and allows an independent
+administrator to validate a candidate. It lists only pages whose processing
+permission is currently verified and queues inference against validated models.
+Job status and generated draft revision IDs are visible for follow-up review.
+The interface is available in English and Arabic. It does not expose model
+artifacts or unreviewed predictions publicly.

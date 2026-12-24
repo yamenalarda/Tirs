@@ -215,3 +215,8 @@ The M5 phase 3 inference worker also requires a separate verified page license
 with `allows_processing = TRUE`. This permission does not imply display,
 download, redistribution, or training rights. Public transcription text is
 independently gated by its own verified license with `allows_display = TRUE`.
+
+
+The expert HTR workspace uses authenticated read-only listings for dataset
+snapshots and pages whose processing permission is verified. It does not grant
+or change rights; rights remain managed through the reviewed license workflow.
