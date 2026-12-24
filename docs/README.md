@@ -21,3 +21,4 @@ This index is organized by research capability and project responsibility. The o
 
 ## Hosting and operations
 - [Deployment and public demo readiness](deployment-and-public-demo.md)
+- [Private Cloudflare R2 storage](deployment/r2-storage.md)
