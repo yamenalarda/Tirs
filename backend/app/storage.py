@@ -1,7 +1,6 @@
 """Private manuscript image storage with local and Cloudflare R2 adapters."""
 from __future__ import annotations
 
-import io
 import os
 import uuid
 from abc import ABC, abstractmethod
