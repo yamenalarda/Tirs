@@ -7,7 +7,7 @@ Experts and administrators can submit a candidate payload for deterministic vali
 `POST /api/v1/expert/translations/validate/{revision_id}?target_language=English`
 
 The request body follows the versioned contract in
-[M8_TRANSLATION_REQUEST_CONTRACT.md](M8_TRANSLATION_REQUEST_CONTRACT.md), with
+[translation-request-contract.md](translation-request-contract.md), with
 the structured response fields plus `prompt_version`, `target_language`,
 and `source_text_sha256`.
 
