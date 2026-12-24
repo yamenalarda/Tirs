@@ -16,6 +16,15 @@ metadata, manuscript-image rights, transcription rights, and AI/HTR permissions.
   its own attribution/credit text file; retain that file with the image.
 - Image types include color and multispectral images, plus selected high-resolution
   folio files. Preserve the exact source filename and image checksum.
+- The currently linked individual downloads on the Museum image page are labelled
+  CCR_047r through CCR_064v. These are not CPA training pages: the scholarly study
+  of the nine astronomical leaves identifies folios 47–54 and 64 as Greek
+  astronomical undertext (folio 55 appears blank). Do not import those individual
+  downloads into the CPA corpus.
+- The CPA Gospel manuscript CCR I is documented by Phillips (2024) on folios
+  112, 80, 73, 105, 78, 75, 107, 110, 77, 76, 79, 74, 108, 111, 106, and 109
+  (recto and verso sides). The matching image files must be obtained and mapped
+  to these folio identifiers before they can be used as CPA image data.
 - Scholarly transcription reference: Kim Phillips, "Codex Climaci Rescriptus i:
   Text, Codicology, and Paratextual Features", *Aramaic Studies* 22 (2024), pp. 12–73,
   DOI 10.1163/17455227-bja10049. The article identifies its publication license as
@@ -143,10 +152,10 @@ training separately.
 
 ## M5 operational readiness
 
-The public CCR image set is a practical, rights-described source for testing private
-image ingestion and image-processing workflows, subject to preserving CC BY-SA 4.0
-attribution/share-alike obligations. Sinai Syr. 8 is a candidate source for validating
-mixed-dialect page exclusion and page-level language scoping. Neither source should
-be described as a complete train/validation/test corpus until exact image-to-text
-alignment, all rights, expert review, and manuscript-level split sufficiency are
-verified.
+The currently linked CCR individual downloads are Greek astronomical leaves and are
+not CPA training examples. CCR remains a high-value CPA source, but its separately
+identified CPA folios must be matched to their corresponding image files before
+intake. Sinai Syr. 8 is a candidate source for validating mixed-dialect page exclusion
+and page-level language scoping. Neither source should be described as a complete
+train/validation/test corpus until exact image-to-text alignment, expert review, and
+manuscript-level split sufficiency are verified.
