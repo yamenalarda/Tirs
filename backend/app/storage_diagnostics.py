@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api/v1/admin/storage", tags=["storage diagnostics"])
 # A deterministic 1x1 PNG; synthetic test content only, never a manuscript image.
 _SYNTHETIC_PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
-    "0000000b49444154789c636000020000050001a5f645400000000049454e44ae426082"
+    "0000000b49444154789c6360000200000500017a5eab3f0000000049454e44ae426082"
 )
 
 
