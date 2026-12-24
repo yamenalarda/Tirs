@@ -9,7 +9,6 @@ import time
 from typing import Any
 
 import psycopg
-from PIL import Image
 from psycopg.rows import dict_row
 
 from app.htr_storage import resolve_model_key
@@ -82,6 +81,7 @@ def _load_job_inputs(job_id: int) -> dict[str, Any]:
 
 
 def _predict(image_path, model_path, lines):
+    from PIL import Image
     from kraken.containers import BaselineLine, Segmentation
     from kraken.configs import RecognitionInferenceConfig
     from kraken.tasks import RecognitionTaskModel
