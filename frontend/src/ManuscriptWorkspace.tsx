@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, PointerEvent as ReactPointerEvent } from "react";
 
 type Language = "en" | "ar";
 type Institution = { id: number; name: string; country_code?: string | null };
@@ -7,6 +7,8 @@ type Repository = { id: number; institution_id: number; name: string; institutio
 type Collection = { id: number; repository_id: number; name: string; repository_name: string; institution_name: string };
 type ResearchNote = { id: number; note_type: string; body: string; created_at: string };
 type LineRow = { id: number; line_number: number; baseline: number[][]; polygon: number[][]; review_status: string };
+type TranscriptionRevision = { id: number; page_line_id: number; revision_number: number; text_syriac: string; transliteration_ar?: string | null; transliteration_latn?: string | null; origin: string; review_status: string };
+type ReadingAnnotation = { id: number; revision_id: number; start_offset: number; end_offset: number; segment_text: string; reading_status: "clear" | "uncertain" | "restored"; note?: string | null };
 type Manuscript = {
   id: number; collection_id: number; shelfmark: string; title: string;
   date_display?: string | null; record_status: string; page_count?: number;
@@ -41,7 +43,7 @@ const labels = {
     notes: "Private research notes", noteType: "Note type", noteBody: "Research note", saveNote: "Save private note",
     lineEditor: "Page line segmentation", choosePage: "Choose published page", lineNumber: "Line number",
     baseline: "Baseline JSON coordinates", polygon: "Polygon JSON coordinates", saveLine: "Submit geometry for review",
-    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.",
+    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
   },
   ar: {
     title: "M4 · مساحة أبحاث المخطوطات",
@@ -63,7 +65,7 @@ const labels = {
     notes: "ملاحظات بحثية خاصة", noteType: "نوع الملاحظة", noteBody: "الملاحظة البحثية", saveNote: "حفظ الملاحظة الخاصة",
     lineEditor: "تقسيم أسطر الصفحة", choosePage: "اختر صفحة منشورة", lineNumber: "رقم السطر",
     baseline: "إحداثيات خط الأساس بصيغة JSON", polygon: "إحداثيات المضلع بصيغة JSON", saveLine: "إرسال الهندسة للمراجعة",
-    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.",
+    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
   },
 };
 
@@ -99,6 +101,20 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
   const [noteType, setNoteType] = useState("research");
   const [selectedPageId, setSelectedPageId] = useState("");
   const [lineRows, setLineRows] = useState<LineRow[]>([]);
+  const [userRole, setUserRole] = useState("");
+  const [selectedLineId, setSelectedLineId] = useState("");
+  const [revisionRows, setRevisionRows] = useState<TranscriptionRevision[]>([]);
+  const [selectedRevisionId, setSelectedRevisionId] = useState("");
+  const [transcriptionText, setTranscriptionText] = useState("");
+  const [translitAr, setTranslitAr] = useState("");
+  const [translitLatn, setTranslitLatn] = useState("");
+  const [annotations, setAnnotations] = useState<ReadingAnnotation[]>([]);
+  const [annotationStart, setAnnotationStart] = useState("0");
+  const [annotationEnd, setAnnotationEnd] = useState("1");
+  const [annotationStatus, setAnnotationStatus] = useState<"clear" | "uncertain" | "restored">("uncertain");
+  const [annotationNote, setAnnotationNote] = useState("");
+  const [drawingStart, setDrawingStart] = useState<[number, number] | null>(null);
+  const [drawingPreview, setDrawingPreview] = useState<[number, number] | null>(null);
   const [lineNumber, setLineNumber] = useState("1");
   const [baselineJson, setBaselineJson] = useState("[[0, 10], [100, 10]]");
   const [polygonJson, setPolygonJson] = useState("[[0, 0], [100, 0], [100, 20], [0, 20]]");
@@ -133,6 +149,11 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
   useEffect(() => {
     refresh().catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
   }, [refresh, t.error]);
+
+  useEffect(() => {
+    if (!token) { setUserRole(""); return; }
+    request<{ role: string }>("/api/v1/auth/me").then((user) => setUserRole(user.role)).catch(() => setUserRole(""));
+  }, [request, token]);
 
   async function submitJson(path: string, body: unknown, onSuccess: () => void) {
     setBusy(true); setMessage("");
@@ -183,6 +204,68 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
       .then(setLineRows)
       .catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
   }, [selectedPageId, request, t.error]);
+
+  useEffect(() => {
+    if (!selectedLineId) { setRevisionRows([]); setSelectedRevisionId(""); return; }
+    request<TranscriptionRevision[]>("/api/v1/research/lines/" + selectedLineId + "/transcriptions")
+      .then((rows) => { setRevisionRows(rows); setSelectedRevisionId(""); })
+      .catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
+  }, [selectedLineId, request, t.error]);
+
+  useEffect(() => {
+    if (!selectedRevisionId) { setAnnotations([]); return; }
+    request<ReadingAnnotation[]>("/api/v1/research/transcriptions/" + selectedRevisionId + "/annotations")
+      .then(setAnnotations).catch((error: unknown) => setMessage(error instanceof Error ? error.message : t.error));
+  }, [selectedRevisionId, request, t.error]);
+
+  function imagePoint(event: ReactPointerEvent<SVGSVGElement>): [number, number] {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return [Math.max(0, Math.min(1000, Math.round((event.clientX-rect.left)/rect.width*1000))),
+      Math.max(0, Math.min(1000, Math.round((event.clientY-rect.top)/rect.height*1000)))];
+  }
+  function beginLineDraw(event: ReactPointerEvent<SVGSVGElement>) {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const point=imagePoint(event); setDrawingStart(point); setDrawingPreview(point);
+  }
+  function moveLineDraw(event: ReactPointerEvent<SVGSVGElement>) { if(drawingStart) setDrawingPreview(imagePoint(event)); }
+  function finishLineDraw(event: ReactPointerEvent<SVGSVGElement>) {
+    if(!drawingStart) return;
+    const end=imagePoint(event), x1=Math.min(drawingStart[0],end[0]), x2=Math.max(drawingStart[0],end[0]);
+    const y1=Math.min(drawingStart[1],end[1]), y2=Math.max(drawingStart[1],end[1]);
+    if(x2-x1>=3 && y2-y1>=3) {
+      setBaselineJson(JSON.stringify([[x1,Math.round((y1+y2)/2)],[x2,Math.round((y1+y2)/2)]]));
+      setPolygonJson(JSON.stringify([[x1,y1],[x2,y1],[x2,y2],[x1,y2]]));
+    }
+    setDrawingStart(null); setDrawingPreview(null);
+  }
+  async function saveTranscription(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if(!selectedLineId || !transcriptionText.trim()) return;
+    setBusy(true);
+    try {
+      await request("/api/v1/research/lines/"+selectedLineId+"/transcriptions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({text_syriac:transcriptionText,transliteration_ar:translitAr||null,transliteration_latn:translitLatn||null})});
+      setTranscriptionText(""); setTranslitAr(""); setTranslitLatn("");
+      setRevisionRows(await request<TranscriptionRevision[]>("/api/v1/research/lines/"+selectedLineId+"/transcriptions")); setMessage(t.created);
+    } catch(error) { setMessage(error instanceof Error?error.message:t.error); } finally { setBusy(false); }
+  }
+  async function saveAnnotation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); if(!selectedRevisionId) return;
+    const revision=revisionRows.find(row=>row.id===Number(selectedRevisionId)); if(!revision) return;
+    const start=Number(annotationStart), end=Number(annotationEnd), segment=revision.text_syriac.slice(start,end);
+    if(!segment || end<=start) { setMessage(t.error); return; }
+    setBusy(true);
+    try {
+      await request("/api/v1/research/transcriptions/"+selectedRevisionId+"/annotations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({start_offset:start,end_offset:end,segment_text:segment,reading_status:annotationStatus,note:annotationNote||null})});
+      setAnnotations(await request<ReadingAnnotation[]>("/api/v1/research/transcriptions/"+selectedRevisionId+"/annotations")); setAnnotationNote(""); setMessage(t.created);
+    } catch(error) { setMessage(error instanceof Error?error.message:t.error); } finally { setBusy(false); }
+  }
+  async function decideTranscription(revisionId:number,decision:"approve"|"reject") {
+    setBusy(true);
+    try {
+      await request("/api/v1/expert/transcriptions/"+revisionId+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision})});
+      if(selectedLineId) setRevisionRows(await request<TranscriptionRevision[]>("/api/v1/research/lines/"+selectedLineId+"/transcriptions"));
+      setMessage(t.created);
+    } catch(error) { setMessage(error instanceof Error?error.message:t.error); } finally { setBusy(false); }
+  }
 
   async function saveResearchNote(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!editorManuscriptId || !noteBody.trim()) return;
@@ -297,16 +380,51 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
               <option value="">{t.choosePage}</option>
               {editorDetails.pages.map((page) => <option key={page.id} value={page.id}>{page.page_label}</option>)}
             </select>
+            <p className="muted">{t.drawHelp}</p>
+            <div className="line-image-stage">
+              <img src={"/api/v1/manuscript-pages/" + selectedPageId + "/image"} alt="Manuscript page" />
+              <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label={t.lineEditor} onPointerDown={beginLineDraw} onPointerMove={moveLineDraw} onPointerUp={finishLineDraw}>
+                {lineRows.map(line=><polygon key={line.id} points={line.polygon.map(p=>p.join(",")).join(" ")} className={"line-region "+line.review_status}/>)}
+                {drawingStart && drawingPreview && <rect className="line-region-preview" x={Math.min(drawingStart[0],drawingPreview[0])} y={Math.min(drawingStart[1],drawingPreview[1])} width={Math.abs(drawingPreview[0]-drawingStart[0])} height={Math.abs(drawingPreview[1]-drawingStart[1])}/>}
+              </svg>
+            </div>
             <form className="workflow-form workflow-grid" onSubmit={saveLineGeometry}>
               <input type="number" min="1" required value={lineNumber} onChange={(e) => setLineNumber(e.target.value)} placeholder={t.lineNumber}/>
               <textarea required value={baselineJson} onChange={(e) => setBaselineJson(e.target.value)} placeholder={t.baseline}/>
               <textarea required value={polygonJson} onChange={(e) => setPolygonJson(e.target.value)} placeholder={t.polygon}/>
               <button disabled={busy || !selectedPageId}>{t.saveLine}</button>
             </form>
-            <div className="admin-list">{lineRows.length ? lineRows.map((line) => <article className="audit-row" key={line.id}>
-              <strong>Line {line.line_number} · {line.review_status}</strong>
+            <div className="admin-list">{lineRows.length ? lineRows.map(line=><article className="audit-row" key={line.id}>
+              <button type="button" className="secondary-action" onClick={()=>setSelectedLineId(String(line.id))}>Line {line.line_number} · {line.review_status} · Select</button>
               <span>Baseline: {JSON.stringify(line.baseline)} · Polygon: {JSON.stringify(line.polygon)}</span>
+              {(userRole==="expert" || userRole==="admin") && line.review_status==="draft" && <div className="workflow-actions"><button type="button" onClick={()=>request("/api/v1/expert/pages/"+selectedPageId+"/lines/"+line.id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision:"approve"})}).then(()=>request<LineRow[]>("/api/v1/research/pages/"+selectedPageId+"/lines").then(setLineRows)).catch(e=>setMessage(String(e)))}>{t.review}</button><button type="button" className="secondary-action" onClick={()=>request("/api/v1/expert/pages/"+selectedPageId+"/lines/"+line.id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision:"reject"})}).then(()=>request<LineRow[]>("/api/v1/research/pages/"+selectedPageId+"/lines").then(setLineRows)).catch(e=>setMessage(String(e)))}>{t.reject}</button></div>}
             </article>) : <p className="muted">{t.noLines}</p>}</div>
+            {selectedLineId && <section className="transcription-editor">
+              <h4>{t.transcriptionText}</h4>
+              <form className="workflow-form" onSubmit={saveTranscription}>
+                <textarea required lang="syc" dir="rtl" value={transcriptionText} onChange={e=>setTranscriptionText(e.target.value)} placeholder={t.transcriptionText}/>
+                <input dir="rtl" value={translitAr} onChange={e=>setTranslitAr(e.target.value)} placeholder={t.translitAr}/>
+                <input value={translitLatn} onChange={e=>setTranslitLatn(e.target.value)} placeholder={t.translitLatn}/>
+                <button disabled={busy || !transcriptionText.trim()}>{t.saveTranscription}</button>
+              </form>
+              <div className="admin-list">{revisionRows.length ? revisionRows.map(revision=><article className="audit-row" key={revision.id}>
+                <button type="button" className="secondary-action" onClick={()=>setSelectedRevisionId(String(revision.id))}>{t.revision} {revision.revision_number} · {revision.review_status}</button>
+                <p className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</p>
+                {revision.transliteration_ar && <p dir="rtl">{revision.transliteration_ar}</p>}
+                {revision.transliteration_latn && <p>{revision.transliteration_latn}</p>}
+                {(userRole==="expert" || userRole==="admin") && ["draft","unreviewed"].includes(revision.review_status) && <div className="workflow-actions"><button type="button" onClick={()=>decideTranscription(revision.id,"approve")}>{t.review}</button><button type="button" className="secondary-action" onClick={()=>decideTranscription(revision.id,"reject")}>{t.reject}</button></div>}
+              </article>) : <p className="muted">{t.noTranscriptions}</p>}</div>
+              {selectedRevisionId && <>
+                <form className="workflow-form workflow-grid" onSubmit={saveAnnotation}>
+                  <input type="number" min="0" value={annotationStart} onChange={e=>setAnnotationStart(e.target.value)} placeholder={t.startOffset}/>
+                  <input type="number" min="1" value={annotationEnd} onChange={e=>setAnnotationEnd(e.target.value)} placeholder={t.endOffset}/>
+                  <select value={annotationStatus} onChange={e=>setAnnotationStatus(e.target.value as "clear"|"uncertain"|"restored")}><option value="clear">{t.clear}</option><option value="uncertain">{t.uncertain}</option><option value="restored">{t.restored}</option></select>
+                  <input value={annotationNote} onChange={e=>setAnnotationNote(e.target.value)} placeholder={t.annotationNote}/>
+                  <button disabled={busy}>{t.saveAnnotation}</button>
+                </form>
+                <div className="admin-list">{annotations.map(a=><article className="audit-row" key={a.id}><strong>{a.reading_status} · [{a.start_offset},{a.end_offset})</strong><span lang="syc" dir="rtl">{a.segment_text} {a.note}</span></article>)}</div>
+              </>}
+            </section>}
           </> : null}
         </>}
       </section>
