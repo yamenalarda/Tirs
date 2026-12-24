@@ -74,3 +74,21 @@ def test_verified_catalogue_and_bibliography_seed_migration():
     assert "CC-BY-4.0-ECF-CPA-2026" in sql
     assert "research_bibliography" in sql
     assert "allows_training" in sql
+
+
+def test_authentication_migration_enforces_roles_sessions_and_append_only_audit():
+    migration = (
+        Path(__file__).resolve().parents[1]
+        / "migrations"
+        / "004_auth_roles_and_audit.sql"
+    )
+    sql = migration.read_text(encoding="utf-8")
+    assert "CREATE TABLE users" in sql
+    assert "role IN ('researcher', 'expert', 'admin')" in sql
+    assert "account_status IN ('pending', 'active', 'suspended')" in sql
+    assert "CREATE TABLE auth_sessions" in sql
+    assert "token_hash CHAR(64)" in sql
+    assert "CREATE TABLE user_invitations" in sql
+    assert "CREATE TABLE audit_events" in sql
+    assert "BEFORE UPDATE OR DELETE" in sql
+    assert "BEFORE TRUNCATE" in sql
