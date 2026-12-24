@@ -137,19 +137,18 @@ def review_entry(
                 SELECT de.id, de.submitted_by,
                        el.review_status AS entry_license_status, el.allows_display AS entry_display,
                        sl.review_status AS source_license_status, sl.allows_display AS source_display,
-                       COUNT(s.id) AS sense_count,
-                       COUNT(s.id) FILTER (
-                         WHERE s.sense_status = 'pending'
-                           AND l.review_status = 'verified' AND l.allows_display = TRUE
-                       ) AS eligible_senses
+                       (SELECT COUNT(*) FROM dictionary_entry_senses s
+                        WHERE s.dictionary_entry_id = de.id) AS sense_count,
+                       (SELECT COUNT(*) FROM dictionary_entry_senses s
+                        JOIN licenses l ON l.id = s.license_id
+                        WHERE s.dictionary_entry_id = de.id
+                          AND s.sense_status = 'pending'
+                          AND l.review_status = 'verified' AND l.allows_display = TRUE) AS eligible_senses
                 FROM dictionary_entries de
                 JOIN licenses el ON el.id = de.license_id
                 JOIN dictionary_sources ds ON ds.id = de.source_id
                 JOIN licenses sl ON sl.id = ds.license_id
-                LEFT JOIN dictionary_entry_senses s ON s.dictionary_entry_id = de.id
-                LEFT JOIN licenses l ON l.id = s.license_id
                 WHERE de.id = %s
-                GROUP BY de.id, el.id, sl.id
                 FOR UPDATE OF de
                 """,
                 (entry_id,),
