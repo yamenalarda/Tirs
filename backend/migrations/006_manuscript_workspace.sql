@@ -92,3 +92,14 @@ FROM manuscripts AS m
 JOIN manuscript_collections AS c ON c.id = m.collection_id
 JOIN institutions AS i ON i.id = c.institution_id
 WHERE m.record_status = 'published';
+
+
+-- PostgreSQL expands SELECT p.* when a view is created. Recreate the legacy
+-- page view after adding M4 columns so the page catalog can expose folio fields.
+CREATE OR REPLACE VIEW displayable_manuscript_pages AS
+SELECT p.*
+FROM manuscript_pages AS p
+JOIN licenses AS l ON l.id = p.license_id
+WHERE p.record_status = 'published'
+  AND l.review_status = 'verified'
+  AND l.allows_display = TRUE;
