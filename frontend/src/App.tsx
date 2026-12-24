@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 
 type Language = "en" | "ar";
 type Tab = "sources" | "pages" | "dictionary";
@@ -84,7 +85,12 @@ export default function App() {
     const request = tab === "sources"
       ? api<Source[]>("/api/v1/sources").then((data) => active && setSources(data))
       : tab === "pages"
-        ? api<Page[]>("/api/v1/manuscript-pages").then((data) => active && setPages(data))
+        ? Promise.all([
+            api<Page[]>("/api/v1/manuscript-pages"),
+            api<Source[]>("/api/v1/sources"),
+          ]).then(([pageData, sourceData]) => {
+            if (active) { setPages(pageData); setSources(sourceData); }
+          })
         : Promise.resolve();
     request.catch(() => active && setError(t.error)).finally(() => active && setLoading(false));
     return () => { active = false; };
@@ -106,7 +112,7 @@ export default function App() {
 
   const sourceById = useMemo(() => new Map(sources.map((source) => [source.id, source])), [sources]);
 
-  async function searchDictionary(event: React.FormEvent<HTMLFormElement>) {
+  async function searchDictionary(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!query.trim()) return;
     setLoading(true);
