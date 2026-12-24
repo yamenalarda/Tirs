@@ -45,6 +45,11 @@ class ModelEvaluationInput(BaseModel):
     evaluation_method: str = Field(min_length=3, max_length=500)
 
 
+class ProcessingPermissionInput(BaseModel):
+    allows_processing: bool
+    review_note: str = Field(min_length=20, max_length=4000)
+
+
 class EvaluationJobInput(BaseModel):
     evaluation_export_id: int = Field(gt=0)
 
@@ -290,6 +295,48 @@ def validate_htr_model(
             _audit(cursor, user["id"], "htr.model_validated", None,
                    {"model_id": model_id, "evaluation_id": evaluation["id"],
                     "evaluation_export_id": evaluation["evaluation_export_id"]})
+    return dict(updated)
+
+
+@router.get("/admin/htr/processing-licenses")
+def list_htr_processing_licenses(
+    user: dict[str, Any] = Depends(require_roles("admin")),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT id, license_code, name, rights_holder, review_status,
+                      allows_processing, license_uri
+               FROM licenses ORDER BY name, id"""
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.put("/admin/htr/licenses/{license_id}/processing-permission")
+def update_htr_processing_permission(
+    license_id: int,
+    payload: ProcessingPermissionInput,
+    user: dict[str, Any] = Depends(require_roles("admin")),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            license_row = cursor.execute(
+                """SELECT id, name, review_status, allows_processing
+                   FROM licenses WHERE id = %s FOR UPDATE""",
+                (license_id,),
+            ).fetchone()
+            if license_row is None:
+                raise HTTPException(status_code=404, detail="License not found")
+            if payload.allows_processing and license_row["review_status"] != "verified":
+                raise HTTPException(status_code=409, detail="Processing permission can only be enabled for a verified license")
+            updated = cursor.execute(
+                """UPDATE licenses SET allows_processing = %s
+                   WHERE id = %s
+                   RETURNING id, name, review_status, allows_processing""",
+                (payload.allows_processing, license_id),
+            ).fetchone()
+            _audit(cursor, user["id"], "htr.processing_permission_changed", None,
+                   {"license_id": license_id, "allows_processing": payload.allows_processing,
+                    "review_note": payload.review_note})
     return dict(updated)
 
 
