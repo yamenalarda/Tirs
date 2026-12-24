@@ -209,3 +209,9 @@ jobs. The worker re-checks rights before committing any unreviewed HTR revisions
 private model artifact keys, and a durable inference job queue. Existing licenses
 default to no processing permission. Rights revocation invalidates queued/running
 jobs. The worker re-checks rights before committing any unreviewed HTR revisions.
+
+
+The M5 phase 3 inference worker also requires a separate verified page license
+with `allows_processing = TRUE`. This permission does not imply display,
+download, redistribution, or training rights. Public transcription text is
+independently gated by its own verified license with `allows_display = TRUE`.
