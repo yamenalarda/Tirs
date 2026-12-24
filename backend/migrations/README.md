@@ -157,7 +157,7 @@ redistribution permission. HTR and model-training pipelines remain outside M4.
 ## Migration 009 — rights-gated HTR datasets and model provenance
 
 `009_m5_htr_foundation.sql` adds authenticated expert training-approval provenance,
-revocation, immutable dataset snapshots and item-level license/image hashes, HTR model
+revocation, immutable dataset snapshots and item-level image and transcription license references, image hashes, and training-approval provenance, HTR model
 registry metadata, evaluation metrics, and model/confidence references on generated
 transcription revisions.
 
