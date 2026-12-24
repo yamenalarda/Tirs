@@ -1,0 +1,63 @@
+"""Focused unit tests for HTR registry input and split invariants."""
+import pytest
+from pydantic import ValidationError
+
+from app.htr_registry import ModelEvaluationInput, ModelRegistrationInput
+
+
+def test_model_registration_requires_sha256_and_artifact_license():
+    with pytest.raises(ValidationError):
+        ModelRegistrationInput(
+            model_name="CPA recognizer",
+            model_version="0.1.0",
+            engine_version="7.3.0",
+            artifact_sha256="not-a-checksum",
+            artifact_license="Apache-2.0",
+            training_export_id=1,
+        )
+
+
+def test_model_registration_accepts_complete_provenance():
+    model = ModelRegistrationInput(
+        model_name="CPA recognizer",
+        model_version="0.1.0",
+        engine_version="7.3.0",
+        artifact_sha256="a" * 64,
+        artifact_license="Apache-2.0",
+        training_export_id=1,
+    )
+    assert model.engine_name == "kraken"
+    assert model.training_export_id == 1
+
+
+def test_evaluation_requires_explicit_normalization_and_report_hash():
+    with pytest.raises(ValidationError):
+        ModelEvaluationInput(
+            evaluation_export_id=2,
+            cer=0.12,
+            wer=0.2,
+            line_count=10,
+            character_count=500,
+            word_count=80,
+            report_sha256="bad",
+            unicode_normalization="auto",
+            whitespace_policy="default",
+            evaluation_method="Kraken ketos test",
+        )
+
+
+def test_evaluation_records_explicit_unicode_policy():
+    result = ModelEvaluationInput(
+        evaluation_export_id=2,
+        cer=0.12,
+        wer=0.2,
+        line_count=10,
+        character_count=500,
+        word_count=80,
+        report_sha256="b" * 64,
+        unicode_normalization="NFC",
+        whitespace_policy="Unicode whitespace tokenization",
+        evaluation_method="Kraken 7.3 ketos test",
+    )
+    assert result.unicode_normalization == "NFC"
+    assert result.report_sha256 == "b" * 64
