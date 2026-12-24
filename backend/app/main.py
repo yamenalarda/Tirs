@@ -44,6 +44,20 @@ def root() -> dict[str, str]:
 def health() -> dict[str, str]:
     return {"status": "ok"}
 
+@app.get("/health/ready", tags=["status"])
+def readiness() -> dict[str, str]:
+    """Report readiness only when the configured PostgreSQL database is reachable."""
+    database_url = os.environ.get("DATABASE_URL")
+    if not database_url:
+        raise HTTPException(status_code=503, detail="Database is not configured")
+    database_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
+    try:
+        with psycopg.connect(database_url, connect_timeout=3) as connection:
+            connection.execute("SELECT 1")
+    except psycopg.Error as exc:
+        raise HTTPException(status_code=503, detail="Database is not ready") from exc
+    return {"status": "ready", "database": "ok"}
+
 
 @app.get("/api/v1/licenses", tags=["scholarly metadata"])
 def list_licenses(limit: int = Query(default=50, ge=1, le=100),
