@@ -50,6 +50,8 @@ def test_training_manifest_rejects_paths_outside_private_export(tmp_path):
 
 
 def test_training_manifest_requires_all_three_splits(tmp_path):
+    (tmp_path / "train.xml").write_text("<PcGts/>", encoding="utf-8")
+    (tmp_path / "val.xml").write_text("<PcGts/>", encoding="utf-8")
     manifest = {"splits": {"train": ["train.xml"], "validation": ["val.xml"], "test": []}}
     with pytest.raises(ValueError, match="empty_test_split"):
         _safe_manifest_paths(tmp_path.resolve(), manifest)
