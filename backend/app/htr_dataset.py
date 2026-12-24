@@ -112,8 +112,8 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
         if export["status"] != "prepared":
             raise ValueError("Only prepared dataset snapshots can be exported")
         rows = connection.execute(
-            """SELECT i.id AS item_id, i.split, i.image_sha256 AS snapshot_sha256,
-                      tr.id AS revision_id, tr.text_syriac, tr.revision_number,
+            """SELECT i.id AS item_id, i.split, i.training_approval_id,
+                      i.image_sha256 AS snapshot_sha256, tr.id AS revision_id, tr.text_syriac, tr.revision_number,
                       pl.id AS line_id, pl.line_number, pl.baseline, pl.polygon,
                       p.id AS page_id, p.page_label, p.image_object_key,
                       p.image_sha256, p.media_type, m.id AS manuscript_id,
@@ -121,6 +121,7 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                FROM htr_dataset_export_items i
                JOIN training_eligible_revisions eligible
                  ON eligible.revision_id = i.revision_id
+                AND eligible.approval_id = i.training_approval_id
                JOIN transcription_revisions tr ON tr.id = i.revision_id
                JOIN page_lines pl ON pl.id = tr.page_line_id
                JOIN manuscript_pages p ON p.id = i.page_id AND p.id = pl.page_id
@@ -189,6 +190,9 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
             "page_id": page_id, "manuscript_id": page["manuscript_id"],
             "shelfmark": page["shelfmark"], "page_label": page["page_label"],
             "split": split, "line_count": len(page["lines"]),
+            "revision_ids": [line["revision_id"] for line in page["lines"]],
+            "training_approval_ids": [line["training_approval_id"] for line in page["lines"]],
+            "license_ids": [line["license_id"] for line in page["lines"]],
             "image_sha256": page["image_sha256"], "page_xml": rel_xml,
             "page_xml_sha256": hashlib.sha256(xml_bytes).hexdigest(),
         })
