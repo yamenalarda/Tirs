@@ -6,12 +6,12 @@
   <p>
     <a href="https://github.com/yamenalarda/Tirs/actions"><img src="https://img.shields.io/github/actions/workflow/status/yamenalarda/Tirs/backend-tests.yml?branch=main&label=CI&logo=github" alt="CI status" /></a>
     <a href="https://github.com/yamenalarda/Tirs/commits/main"><img src="https://img.shields.io/github/last-commit/yamenalarda/Tirs?label=last%20updated" alt="Last commit" /></a>
-    <a href="https://github.com/yamenalarda/Tirs/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="Apache License 2.0" /></a>
+    <a href="https://img.shields.io/badge/license-Apache--2.0-blue.svg"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="Apache License 2.0" /></a>
   </p>
   <p>
-    <a href="#about">About</a> ·
-    <a href="#what-you-can-do">Research tools</a> ·
-    <a href="#technology">Technology</a> ·
+    <a href="https://tirs-arc.pages.dev/">Open Tirs</a> ·
+    <a href="#research-workspaces">Research workspaces</a> ·
+    <a href="#technology-and-hosting">Technology</a> ·
     <a href="#run-locally">Run locally</a> ·
     <a href="#project-status">Status</a>
   </p>
@@ -23,36 +23,36 @@
 
 **Tirs (طِرْس)** is a digital research platform for preserving, reading, organizing, and studying Christian Palestinian Aramaic (CPA) manuscript heritage.
 
-It is designed around the manuscript as the primary research object. Researchers can organize manuscript sources and folios, work with transcriptions and revisions, manage lexical material, connect translation work to recorded evidence, and prepare structured scholarly exports.
+It is designed around the manuscript as the primary research object. Researchers can organize manuscript sources and folios, work with page images, line-level material, transcription revisions, lexical material, translation research, and structured scholarly exports.
 
-The name and visual identity are inspired by the manuscript tradition that the project aims to help preserve.
-
-## What you can do
-
-The repository currently includes the following research areas:
+## Research workspaces
 
 - **Manuscript catalogue** — organize manuscript records, collections, folios, catalogue metadata, and bibliography.
-- **Manuscript workspace** — work with page images, line-level material, transcription records, revisions, and review.
-- **Transcription research tools** — prepare and inspect handwriting-recognition datasets and evaluation records. Automated workers are separate from the web application and are not started by deployment.
+- **Manuscript workspace** — work with page images, line regions, transcription records, revisions, and review.
+- **Transcription research tools** — prepare and inspect handwriting-recognition datasets, model records, and evaluation results.
 - **Dictionary management** — import, validate, organize, and look up structured lexical records.
 - **Source-grounded translation** — keep translation requests and candidate review connected to source evidence.
 - **Scholarly export** — prepare structured research data for formats such as TEI P5.
 - **Accounts and research governance** — support authentication, role-based access, and auditable research actions.
 
-The project is under active development. The presence of a workflow or interface in the repository does not mean that every research process is complete or that a trained recognition model is available.
+The presence of a workflow or interface does not mean a trained CPA recognition model is already available. Training and inference run separately from the public web application.
 
-## Technology
+## Technology and hosting
 
-| Component | Technology | Purpose |
+| Component | Technology | Current deployment |
 |---|---|---|
-| Web application | React, TypeScript, Vite | Research interface |
-| API | Python, FastAPI | Authentication and application services |
-| Database | PostgreSQL | Structured records and application state |
-| Frontend hosting target | Cloudflare Pages | Public web interface and API proxy |
-| Manuscript object storage target | Cloudflare R2 | Private manuscript image storage |
-| Local development | Docker Compose | Reproducible development environment |
+| Web application | React, TypeScript, Vite | Cloudflare Pages |
+| API | Python, FastAPI | Render free web service |
+| Database | PostgreSQL | Prisma Postgres free tier |
+| Manuscript object storage | Backblaze B2, S3-compatible API | Private bucket |
+| HTR runtime | Kraken 7.3.0 | Isolated worker environment |
+| Local development | Docker Compose | Developer-managed |
 
-The browser sends requests through same-origin `/api/` routes. The Pages Function forwards those requests to the separately hosted API. PostgreSQL and manuscript storage are intended to remain private backend services.
+The public frontend is available at **https://tirs-arc.pages.dev/**. Same-origin `/api/` requests are forwarded to the FastAPI service. PostgreSQL and manuscript storage remain backend-only; B2 credentials are not exposed to the browser.
+
+The deployed API health endpoints are:
+- `/api/health` — process health.
+- `/api/health/ready` — database readiness.
 
 ## Run locally
 
@@ -72,7 +72,7 @@ docker compose up --build
 
 Open the frontend address reported by Docker Compose. The development API is also available through the local Compose setup.
 
-For production-shaped deployment configuration and the operational checklist, see the [deployment and public demo guide](docs/deployment-and-public-demo.md).
+For production hosting and operational configuration, see the [deployment guide](docs/deployment-and-public-demo.md).
 
 ## Language support
 
@@ -80,23 +80,26 @@ The interface defaults to **English** and supports **Arabic**, including right-t
 
 ## Project status
 
-**Current state: implementation and deployment preparation; not yet publicly deployed.**
+**Current state: deployed research-platform foundation; operational validation and corpus work remain in progress.**
 
-- The application foundation and core research workflows are present on `main`.
-- Automated CI covers backend tests, frontend build/type checks, and production-shaped deployment checks.
-- The Cloudflare Pages build integration and same-origin API proxy are in the repository.
-- A private Cloudflare R2 storage adapter is implemented and covered by automated tests.
-- A live Pages project, production API host, managed PostgreSQL database, R2 bucket, production secrets, DNS, and HTTPS have not yet been provisioned and verified.
-- No public demo URL is available yet.
-- Web deployment is separate from any future model training or inference work.
+- The frontend is deployed on Cloudflare Pages at https://tirs-arc.pages.dev/.
+- The FastAPI backend is deployed on Render at https://tirs-api-z3lj.onrender.com/.
+- PostgreSQL is connected; the live readiness endpoint has returned `{"status":"ready","database":"ok"}`.
+- The private Backblaze B2 bucket and backend configuration are in place. The live upload/read/private-access/delete diagnostic has not yet passed, so M14 is not marked complete.
+- HTR dataset preparation, rights/provenance checks, isolated Kraken training code, and model-evaluation workflows are present in the repository. A real, reviewed CPA training corpus has not yet been assembled and no CPA model is claimed as trained or validated.
+- The first administrator account and complete authenticated production workflow still require operational verification.
+- Free-tier services may sleep, impose quotas, or change their terms. No paid upgrade or payment card is part of the project plan.
 
-Check the [GitHub Actions runs](https://github.com/yamenalarda/Tirs/actions) for the latest automated results. Passing repository checks do not, by themselves, mean that a live deployment exists.
+Check [GitHub Actions](https://github.com/yamenalarda/Tirs/actions) for current automated checks. Passing CI does not replace live end-to-end verification.
 
 ## Documentation
 
 - [Project guide](docs/PROJECT_GUIDE.md) — project structure and delivery areas.
-- [Deployment and public demo readiness](docs/deployment-and-public-demo.md) — hosting architecture, configuration, and release checklist.
+- [Deployment guide](docs/deployment-and-public-demo.md) — current hosting architecture and operational checks.
 - [Documentation index](docs/README.md) — research, data, and operational documentation.
+- [Corpus preparation](docs/corpus-preparation-and-validation.md) — validated intake and dataset packaging.
+- [HTR workflow](docs/handwriting-recognition-workflow.md) — dataset, training, and evaluation workflow.
+- [CPA manuscript source register](docs/cpa-manuscript-source-register.md) — catalogue references and source notes.
 
 ## Project principles
 
