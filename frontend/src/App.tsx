@@ -2,22 +2,24 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 
 type Language = "en" | "ar";
-type Tab = "sources" | "pages" | "dictionary";
+type Tab = "sources" | "pages" | "dictionary" | "bibliography";
 type Source = { id: number; institution: string; collection_name?: string | null; shelfmark?: string | null; title: string; catalog_uri?: string | null; bibliographic_citation?: string | null };
 type Page = { id: number; source_id: number; page_label: string; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number };
 type Line = { id: number; page_id: number; line_number: number; baseline: number[][]; polygon: number[][] };
 type Transcription = { line_id: number; line_number: number; revision_id: number; revision_number: number; text_syriac: string; transliteration_ar?: string | null; transliteration_latn?: string | null; origin: string };
 type Entry = { id: number; lemma: string; normalized_lemma: string; language_code: string; gloss: string; grammatical_note?: string | null; source_title: string; bibliographic_citation: string; source_uri?: string | null };
+type BibliographyItem = { id: number; title: string; creators: string; publisher: string; publication_date?: string | null; doi?: string | null; source_uri: string; license_name: string; license_uri: string; attribution_required: boolean; notes?: string | null };
 
 const copy = {
   en: {
     eyebrow: "DIGITAL SCHOLARSHIP · CHRISTIAN PALESTINIAN ARAMAIC",
     title: "Tirs",
     subtitle: "A research workspace for preserving, reading, and studying Christian Palestinian Aramaic heritage.",
-    sources: "Archives & sources", pages: "Manuscript pages", dictionary: "Dictionary",
+    sources: "Archives & sources", pages: "Manuscript pages", dictionary: "Dictionary", bibliography: "Bibliography",
     sourcesIntro: "Archival catalogue metadata currently available in the research database.",
     pagesIntro: "Only manuscript pages with verified permission for public display appear here.",
     dictionaryIntro: "Search licensed lexicon entries. Results are shown only when both the entry and its source permit display.",
+    bibliographyIntro: "Open-access research on Christian Palestinian Aramaic, with license and attribution details.",
     loading: "Loading records…", empty: "No records are available yet.", error: "The research API could not be reached.",
     search: "Search Syriac lemma", searchButton: "Search", institution: "Institution", collection: "Collection",
     shelfmark: "Shelfmark", catalog: "Catalogue", open: "View page details", back: "Back to pages",
@@ -32,10 +34,11 @@ const copy = {
     eyebrow: "بحث رقمي · الآرامية الفلسطينية المسيحية",
     title: "طِرْس",
     subtitle: "مساحة بحثية لصون التراث الآرامي الفلسطيني المسيحي وقراءته ودراسته.",
-    sources: "الأرشيف والمصادر", pages: "صفحات المخطوطات", dictionary: "القاموس",
+    sources: "الأرشيف والمصادر", pages: "صفحات المخطوطات", dictionary: "القاموس", bibliography: "المراجع العلمية",
     sourcesIntro: "بيانات الفهارس الأرشيفية المتاحة حالياً في قاعدة البيانات البحثية.",
     pagesIntro: "تظهر هنا فقط صفحات المخطوطات التي تم التحقق من امتلاكها إذن العرض العام.",
     dictionaryIntro: "ابحث في مداخل القاموس المرخصة. لا تظهر النتائج إلا إذا سمح ترخيص المدخل ومصدره بالعرض.",
+    bibliographyIntro: "مراجع وأبحاث مفتوحة الوصول حول الآرامية الفلسطينية المسيحية، مع تفاصيل الترخيص والإسناد العلمي.",
     loading: "جارٍ تحميل السجلات…", empty: "لا توجد سجلات متاحة حالياً.", error: "تعذر الاتصال بواجهة البحث.",
     search: "ابحث عن مدخل سرياني", searchButton: "بحث", institution: "المؤسسة", collection: "المجموعة",
     shelfmark: "رقم الحفظ", catalog: "الفهرس", open: "عرض تفاصيل الصفحة", back: "العودة للصفحات",
@@ -63,6 +66,7 @@ export default function App() {
   const [sources, setSources] = useState<Source[]>([]);
   const [pages, setPages] = useState<Page[]>([]);
   const [entries, setEntries] = useState<Entry[]>([]);
+  const [bibliography, setBibliography] = useState<BibliographyItem[]>([]);
   const [selectedPage, setSelectedPage] = useState<Page | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [transcriptions, setTranscriptions] = useState<Transcription[]>([]);
@@ -84,6 +88,8 @@ export default function App() {
     setError("");
     const request = tab === "sources"
       ? api<Source[]>("/api/v1/sources").then((data) => active && setSources(data))
+      : tab === "bibliography"
+        ? api<BibliographyItem[]>("/api/v1/bibliography").then((data) => active && setBibliography(data))
       : tab === "pages"
         ? Promise.all([
             api<Page[]>("/api/v1/manuscript-pages"),
@@ -123,7 +129,7 @@ export default function App() {
   }
 
   const tabs: { id: Tab; label: string }[] = [
-    { id: "sources", label: t.sources }, { id: "pages", label: t.pages }, { id: "dictionary", label: t.dictionary },
+    { id: "sources", label: t.sources }, { id: "pages", label: t.pages }, { id: "dictionary", label: t.dictionary }, { id: "bibliography", label: t.bibliography },
   ];
 
   return (
@@ -188,7 +194,7 @@ export default function App() {
           ) : (
             <section className="content-panel">
               <div className="section-heading"><div><p className="section-kicker">RESEARCH CATALOGUE</p><h2>{tabs.find((item) => item.id === tab)?.label}</h2></div></div>
-              <p className="section-description">{tab === "sources" ? t.sourcesIntro : tab === "pages" ? t.pagesIntro : t.dictionaryIntro}</p>
+              <p className="section-description">{tab === "sources" ? t.sourcesIntro : tab === "pages" ? t.pagesIntro : tab === "dictionary" ? t.dictionaryIntro : t.bibliographyIntro}</p>
 
               {tab === "dictionary" && <form className="search-form" onSubmit={searchDictionary}>
                 <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} />
@@ -219,6 +225,16 @@ export default function App() {
                 {entry.grammatical_note && <p className="record-meta">{entry.grammatical_note}</p>}
                 <p className="record-meta">{t.source}: {entry.source_title}</p><p className="citation">{entry.bibliographic_citation}</p>
               </article>)}</div> : query.trim() ? <p className="empty-state">{t.noEntries}</p> : <p className="empty-state">{t.empty}</p>)}
+
+              {!loading && !error && tab === "bibliography" && (bibliography.length ? <div className="record-grid">{bibliography.map((item) => <article className="record-card" key={item.id}>
+                <span className="record-id">OPEN ACCESS · {item.publication_date?.slice(0, 4) ?? "—"}</span>
+                <h3>{item.title}</h3>
+                <p className="record-institution">{item.creators}</p>
+                <p className="record-meta">{item.publisher}</p>
+                {item.doi && <p className="record-meta">DOI: {item.doi}</p>}
+                <p className="record-meta">License: {item.license_name} · Attribution required</p>
+                <a className="text-link" href={item.source_uri} target="_blank" rel="noreferrer">Publisher record ↗</a>
+              </article>)}</div> : <p className="empty-state">{t.empty}</p>)}
             </section>
           )}
         </section>
