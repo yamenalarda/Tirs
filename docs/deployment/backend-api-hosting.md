@@ -25,6 +25,8 @@ The deployed service is:
 - Auto-deploy: After CI checks pass (`checksPass`)
 - Persistent disk: none
 
+The `checksPass` setting only works when Render is connected to the repository through a supported Git provider integration and can receive GitHub Checks events. A public repository URL configured as a direct Git source does not by itself establish that integration; Render documents that public Git URL services require manual deployment. If a push produces no Render deploy event despite successful GitHub checks, verify the Git provider connection in Render Account Settings before changing the deployment trigger or creating another service. Keep the CI gate enabled; do not silently bypass it with an unverified manual deployment path.
+
 The root `render.yaml` is the source configuration for the service. Keep its service name, runtime, root directory, Docker paths, health check, and deployment trigger aligned with the deployed service.
 
 ## Runtime configuration
