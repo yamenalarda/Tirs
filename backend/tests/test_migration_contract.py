@@ -46,3 +46,15 @@ def test_machine_translation_suggestions_keep_provenance():
     sql = MIGRATION.read_text(encoding="utf-8")
     assert "DEFAULT 'unreviewed_suggestion'" in sql
     assert "CREATE TABLE translation_suggestion_sources" in sql
+
+
+def test_read_api_indexes_are_added_in_a_follow_up_migration():
+    migration = (
+        Path(__file__).resolve().parents[1]
+        / "migrations"
+        / "002_read_api_indexes.sql"
+    )
+    sql = migration.read_text(encoding="utf-8")
+    assert "transcription_revisions_reviewed_line_idx" in sql
+    assert "transcription_annotations_revision_offset_idx" in sql
+    assert "word_dictionary_candidates_revision_token_idx" in sql
