@@ -231,10 +231,15 @@ def get_research_manuscript(
         if row is None:
             raise HTTPException(status_code=404, detail="Manuscript not found")
         pages = connection.execute(
-            """SELECT id, page_label, folio_label, folio_side, sequence_number,
-                      media_type, width_px, height_px, license_id, storage_backend, record_status
-               FROM manuscript_pages WHERE manuscript_id = %s
-               ORDER BY sequence_number NULLS LAST, id""",
+            """SELECT p.id, p.page_label, p.folio_label, p.folio_side, p.sequence_number,
+                      p.media_type, p.width_px, p.height_px, p.license_id,
+                      p.storage_backend, p.record_status,
+                      l.review_status AS license_review_status,
+                      l.allows_display, l.allows_download
+               FROM manuscript_pages p
+               JOIN licenses l ON l.id = p.license_id
+               WHERE p.manuscript_id = %s
+               ORDER BY p.sequence_number NULLS LAST, p.id""",
             (manuscript_id,),
         ).fetchall()
     result = _dict(row)
@@ -392,6 +397,33 @@ def get_manuscript_page_image(page_id: int):
     return FileResponse(path, media_type=page["media_type"], filename=None)
 
 
+@router.get("/manuscript-pages/{page_id}/download")
+def download_manuscript_page_image(page_id: int):
+    """Serve an attachment only when verified rights explicitly permit downloads."""
+    with _connect() as connection:
+        page = connection.execute(
+            """SELECT p.id, p.image_object_key, p.storage_backend, p.media_type,
+                      l.allows_download
+               FROM manuscript_pages p
+               JOIN licenses l ON l.id = p.license_id
+               WHERE p.id = %s AND p.record_status = 'published'
+                 AND l.review_status = 'verified' AND l.allows_download = TRUE""",
+            (page_id,),
+        ).fetchone()
+    if page is None:
+        raise HTTPException(status_code=404, detail="Download is not permitted for this manuscript page")
+    if page["storage_backend"] != "local":
+        raise HTTPException(status_code=503, detail="This storage adapter is not available")
+    try:
+        path = get_storage_backend().resolve(page["image_object_key"])
+    except (OSError, ValueError, RuntimeError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail="Manuscript image not found") from exc
+    suffix = {"image/jpeg": ".jpg", "image/png": ".png", "image/tiff": ".tif",
+              "image/webp": ".webp"}.get(page["media_type"], ".bin")
+    return FileResponse(path, media_type=page["media_type"],
+                        filename=f"tirs-manuscript-page-{page_id}{suffix}")
+
+
 @router.get("/research/institutions")
 def list_institutions(user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES))):
     with _connect() as connection:
@@ -483,6 +515,40 @@ def create_page_line(
             ).fetchone()
             _audit(cursor, user["id"], "manuscript.line_geometry_submitted", None,
                    {"page_id": page_id, "line_id": row["id"], "review_status": "draft"})
+    return _dict(row)
+
+
+@router.put("/research/pages/{page_id}/lines/{line_id}")
+def update_page_line(
+    page_id: int,
+    line_id: int,
+    payload: LineGeometryInput,
+    user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES)),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            row = cursor.execute(
+                """UPDATE page_lines pl
+                   SET line_number = %s, baseline = %s::jsonb, polygon = %s::jsonb,
+                       review_status = 'draft', reviewed_by = NULL, reviewed_at = NULL
+                   FROM displayable_manuscript_pages p
+                   JOIN manuscripts m ON m.id = p.manuscript_id
+                   WHERE pl.id = %s AND pl.page_id = %s AND p.id = pl.page_id
+                     AND p.record_status = 'published'
+                     AND (pl.review_status IN ('draft', 'rejected'))
+                     AND (pl.submitted_by = %s OR %s IN ('expert', 'admin'))
+                     AND (m.created_by = %s OR %s IN ('expert', 'admin'))
+                   RETURNING pl.id, pl.page_id, pl.line_number, pl.baseline,
+                             pl.polygon, pl.review_status, pl.submitted_by""",
+                (payload.line_number, json.dumps(payload.baseline),
+                 json.dumps(payload.polygon), line_id, page_id, user["id"],
+                 user["role"], user["id"], user["role"]),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Editable draft line geometry not found")
+            _audit(cursor, user["id"], "manuscript.line_geometry_updated", None,
+                   {"page_id": page_id, "line_id": line_id,
+                    "review_status": "draft"})
     return _dict(row)
 
 
