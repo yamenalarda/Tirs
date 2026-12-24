@@ -37,7 +37,7 @@ def test_public_manuscript_routes_are_present_and_paginated():
 
 
 def test_admin_manuscript_write_routes_are_role_protected():
-    paths = {route.path for route in main.app.routes}
+    paths = set(main.app.openapi()["paths"])
     assert "/api/v1/admin/institutions" in paths
     assert "/api/v1/admin/collections" in paths
     assert "/api/v1/admin/manuscripts" in paths
