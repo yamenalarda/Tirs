@@ -77,8 +77,12 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem("tirs-language");
-    return saved === "ar" ? "ar" : "en";
+    return saved === "en" ? "en" : "ar";
   });
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [requestFileName, setRequestFileName] = useState("");
   const [tab, setTab] = useState<Tab>("sources");
   const [sources, setSources] = useState<Source[]>([]);
   const [pages, setPages] = useState<Page[]>([]);
@@ -112,6 +116,20 @@ export default function App() {
   const [workflowMessage, setWorkflowMessage] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 72);
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("keydown", onKeyDown);
+    onScroll();
+    return () => { window.removeEventListener("scroll", onScroll); window.removeEventListener("keydown", onKeyDown); };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setActiveSlide((current) => (current + 1) % 3), 7000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     localStorage.setItem("tirs-language", language);
@@ -296,33 +314,75 @@ export default function App() {
 
   return (
     <div className="app-shell" dir={direction}>
-      <header className="topbar">
-        <a className="brand" href="#" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
-          <img className="brand-mark" src="/tirs-logo.svg" alt="Tirs — Christian Palestinian Aramaic Manuscript Heritage" />
-        </a>
-        <div className="topbar-right">
-          <span className="topbar-note">SCHOLARLY ARCHIVE</span>
-          <button className="topbar-login" type="button" onClick={() => document.getElementById("account-panel")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-            <span className="login-dot" aria-hidden="true" />{authUser ? t.account : t.signIn}
-          </button>
-          <label className="language-switch">
-            <span className="sr-only">Interface language</span>
-            <select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Interface language">
-              <option value="en">English</option><option value="ar">العربية</option>
-            </select>
-          </label>
+      <header className={scrolled ? "site-header is-scrolled" : "site-header"}>
+        <div className="header-frame">
+          <a className="brand" href="#home" aria-label="Tirs — الصفحة الرئيسية" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
+            <img className="brand-mark" src="/tirs-logo.svg" alt="TIRS" />
+          </a>
+          <nav className="primary-nav" aria-label="القائمة الرئيسية">
+            <button className="icon-nav" type="button" aria-label="فتح القائمة" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><span className="menu-glyph"><i></i><i></i></span></button>
+            <button className="icon-nav search-nav" type="button" aria-label="البحث في القاموس" onClick={() => { setTab("dictionary"); setSelectedPage(null); document.getElementById("research-workspace")?.scrollIntoView({behavior:"smooth"}); }}><span className="search-glyph"></span></button>
+            <a href="#services">الخدمات</a><a href="#manuscripts">المخطوطات</a><a href="#about">من نحن</a><a href="#contact">تواصل معنا</a>
+          </nav>
+          <button className="request-cta" type="button" onClick={() => document.getElementById("translation-request")?.scrollIntoView({behavior:"smooth"})}>اطلب ترجمة</button>
         </div>
       </header>
+      {menuOpen && <div className="menu-overlay" role="dialog" aria-modal="true" aria-label="القائمة الكاملة">
+        <button className="menu-close" type="button" onClick={() => setMenuOpen(false)} aria-label="إغلاق القائمة">×</button>
+        <div className="menu-overlay-inner">
+          <span className="menu-kicker">TIRS · أرشيف اللغة والذاكرة</span>
+          <a onClick={() => setMenuOpen(false)} href="#services">الخدمات</a>
+          <a onClick={() => setMenuOpen(false)} href="#manuscripts">المخطوطات</a>
+          <a onClick={() => setMenuOpen(false)} href="#about">من نحن</a>
+          <a onClick={() => setMenuOpen(false)} href="#contact">تواصل معنا</a>
+          <div className="menu-secondary"><a href="#faq" onClick={() => setMenuOpen(false)}>الأسئلة الشائعة</a><a href="#privacy" onClick={() => setMenuOpen(false)}>سياسة الخصوصية</a><label>اللغة <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}><option value="ar">العربية</option><option value="en">English</option></select></label></div>
+        </div>
+      </div>}
 
-      <main>
-        <section className="hero">
-          <p className="eyebrow">{t.eyebrow}</p>
-          <div className="hero-row">
-            <div><h1>{t.title}<span className="title-dot">.</span></h1><p className="hero-subtitle">{t.subtitle}</p></div>
-            <figure className="hero-image"><img className="hero-manuscript" src="/tirs-manuscript.png" alt="Syriac manuscript page with Syriac writing and illumination" /></figure>
+      <main id="home">
+        <section className="hero hero-museum" aria-label="مقدمة طِرس">
+          <div className="hero-slides">
+            <img className={activeSlide===0?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/8/8c/4q246-manuscript.jpg" alt="مخطوطة قمران 4Q246" />
+            <img className={activeSlide===1?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/c/c0/Amyrtaios_aramaic_papyrus_Sachau.png" alt="بردية آرامية من إلفنتين" />
+            <img className={activeSlide===2?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Rabbula_Gospel_page.jpg" alt="صفحة من إنجيل رابولا" />
+            <div className="hero-image-overlay"></div>
           </div>
-          <div className="hero-rule"><span /></div>
+          <div className="hero-copy">
+            <div className="hero-arch">
+              <span className="hero-tag">أرشيف · لغة · ذاكرة</span>
+              <h1>نُحيي الكلمة<br/>الآرامية</h1>
+              <p>نقترب من النصوص القديمة بعناية علمية، لنقرأها ونحفظ أثرها ونفتح أبوابها للبحث.</p>
+              <a className="hero-discover" href="#services">اكتشف طِرس <span>←</span></a>
+            </div>
+          </div>
+          <div className="hero-progress" aria-label="صور الواجهة">
+            {[0,1,2].map((index)=><button key={index} type="button" aria-label={`الصورة ${index+1}`} aria-pressed={activeSlide===index} onClick={()=>setActiveSlide(index)}><span className={activeSlide===index?"progress-fill active":"progress-fill"}></span></button>)}
+          </div>
+          <div className="hero-caption"><span>مخطوطات من الذاكرة السامية</span><span>01 — 03</span></div>
         </section>
+        <section className="intro-band" id="services">
+          <p className="section-overline">ما الذي نقدّمه</p><h2>خدمة النصّ،<br/>واحترام أصله.</h2>
+          <div className="intro-copy"><p>مساحة متخصصة للتعامل مع النصوص الآرامية والسريانية: قراءة دقيقة، نقل أمين، وترجمة تراعي السياق التاريخي واللغوي.</p><a href="#translation-request">ابدأ بطلب ترجمة <span>←</span></a></div>
+        </section>
+        <section className="services-grid">
+          <article><span>01</span><h3>قراءة المخطوطات</h3><p>مراجعة النصوص المكتوبة وفحص وضوحها وسياقها قبل اعتماد القراءة.</p></article>
+          <article><span>02</span><h3>النقل والتحرير</h3><p>نقل النص إلى صيغة قابلة للدراسة مع الحفاظ على خصائصه الأصلية.</p></article>
+          <article><span>03</span><h3>الترجمة والدراسة</h3><p>ترجمة موثقة تراعي الفروق اللغوية والتاريخية، دون ملء الفجوات بالتخمين.</p></article>
+        </section>
+        <section className="process-section">
+          <div><p className="section-overline">من النص إلى المعنى</p><h2>خطوات العمل</h2></div>
+          <div className="process-steps"><article><span>01</span><h3>استلام المادة</h3><p>تقديم صورة النص أو بيانات المخطوطة.</p></article><article><span>02</span><h3>الفحص والقراءة</h3><p>تحديد اللغة وحالة النص ومواضع عدم اليقين.</p></article><article><span>03</span><h3>الترجمة والمراجعة</h3><p>إعداد مسودة ومراجعتها لغوياً وسياقياً.</p></article><article><span>04</span><h3>التسليم</h3><p>تسليم النص مع الملاحظات والإحالات المتاحة.</p></article></div>
+        </section>
+        <section className="manuscript-showcase" id="manuscripts">
+          <div className="showcase-image"><img src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Rabbula_Gospel_page.jpg" alt="صفحة مصورة من إنجيل رابولا" /><span>مخطوط تاريخي · القرن السادس</span></div>
+          <div className="showcase-copy"><p className="section-overline">من الذاكرة المكتوبة</p><h2>كل صفحة<br/>تحمل أثراً.</h2><p>نعرض هنا مثالاً بصرياً لمخطوطة تاريخية. لم نضف نصاً آرامياً أو ترجمة غير موثقة؛ ستُستبدل هذه المساحة بعينات موثقة عند توفرها.</p><div className="sample-placeholder"><span>موضع النص الأصلي</span><span>موضع الترجمة</span><small>نموذج توضيحي — لا يتضمن قراءة أو ترجمة فعلية</small></div></div>
+        </section>
+        <section className="about-section" id="about"><p className="section-overline">عن طِرس</p><h2>بحثٌ يصون الأثر،<br/>ولا يتجاوز الدليل.</h2><p>طِرس منصة بحثية للآرامية الفلسطينية المسيحية، تجمع بين فهرسة المصادر وصفحات المخطوطات والقاموس والمراجع العلمية ومساحات عمل الباحثين والخبراء.</p><a href="#research-workspace">تصفّح الأرشيف البحثي <span>←</span></a></section>
+        <section className="translation-request" id="translation-request">
+          <div><p className="section-overline">ابدأ من هنا</p><h2>لديك نصّ<br/>يستحق القراءة؟</h2><p>أرفق صورة واضحة للنص لتهيئة طلب الترجمة. رفع الملفات والإرسال الفعلي سيُفعّلان عند ربط خدمة الطلبات.</p></div>
+          <div className="request-upload"><label htmlFor="request-manuscript">صورة النص أو المخطوطة</label><input id="request-manuscript" type="file" accept="image/*,.pdf" onChange={(event)=>setRequestFileName(event.target.files?.[0]?.name ?? "")}/>{requestFileName && <p className="selected-file">الملف المختار: {requestFileName}</p>}<button type="button" disabled>إرسال الطلب — غير متاح حالياً</button><small>يمكنك اختيار ملف للمعاينة فقط؛ لن يُرفع إلى الخادم.</small></div>
+        </section>
+        <section className="contact-section" id="contact"><p className="section-overline">تواصل معنا</p><h2>للبحث، والتعاون، والاستفسار.</h2><button type="button" onClick={() => document.getElementById("account-panel")?.scrollIntoView({behavior:"smooth"})}>حساب الباحث</button></section>
 
         <section className="account-panel" id="account-panel" aria-label={t.account}>
           <div className="account-heading"><strong>{t.account}</strong>{authUser && <span>{t.signedInAs}: {authUser.email} · {authUser.role}</span>}</div>
@@ -417,7 +477,7 @@ export default function App() {
             </section>
           </>}
         </section>}
-        <section className="workspace">
+        <section className="workspace" id="research-workspace">
           <nav className="tabs" aria-label="Research sections">
             {tabs.map((item) => <button key={item.id} className={tab === item.id ? "tab active" : "tab"} onClick={() => { setSelectedPage(null); setTab(item.id); }}>{item.label}</button>)}
           </nav>
@@ -505,7 +565,10 @@ export default function App() {
 
         <aside className="integrity-note"><span className="integrity-icon">✳</span><div><strong>{t.researchNote}</strong><p>{t.integrity}</p></div></aside>
       </main>
-      <footer className="footer"><span>ܛ TIRS</span><p>{t.footer}</p><span>CPA · DIGITAL HUMANITIES</span></footer>
+      <footer className="museum-footer" id="faq">
+        <div className="footer-columns"><div><img src="/tirs-logo.svg" alt="TIRS" /><p>منصة بحثية لصون التراث الآرامي الفلسطيني المسيحي.</p></div><div><h3>روابط الموقع</h3><a href="#services">الخدمات</a><a href="#manuscripts">المخطوطات</a><a href="#about">من نحن</a><a href="#research-workspace">الأرشيف البحثي</a></div><div><h3>التواصل</h3><a href="#contact">تواصل معنا</a><a href="#translation-request">اطلب ترجمة</a><a href="#account-panel">حساب الباحث</a></div><div><h3>المصادر البصرية</h3><a href="https://commons.wikimedia.org/wiki/File:4q246-manuscript.jpg" target="_blank" rel="noreferrer">مخطوطة 4Q246 · Public Domain</a><a href="https://commons.wikimedia.org/wiki/File:Amyrtaios_aramaic_papyrus_Sachau.png" target="_blank" rel="noreferrer">بردية إلفنتين · Public Domain</a><a href="https://commons.wikimedia.org/wiki/File:Rabbula_Gospel_page.jpg" target="_blank" rel="noreferrer">إنجيل رابولا · Public Domain</a></div></div>
+        <div className="footer-bottom" id="privacy"><span>© TIRS · منصة بحثية</span><span>CPA · DIGITAL HUMANITIES</span><a href="#home">العودة إلى الأعلى ↑</a></div>
+      </footer>
     </div>
   );
 }
