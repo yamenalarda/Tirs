@@ -20,13 +20,13 @@ The root `render.yaml` defines the API service:
 - Automatic deploys only after CI checks pass
 - Initial compute: 0.5 CPU / 512 MB, currently listed at US$7/month. Scale up if memory or latency measurements require it.
 
-The service is intentionally not deployable until the external database URL and private R2 credentials are configured. Do not point the frontend at an API that has not passed readiness checks.
+The service is intentionally not deployable until the external database URL is configured. Manuscript image storage remains disabled in this milestone and is enabled only after the separate R2 storage milestone. Do not point the frontend at an API that has not passed readiness checks.
 
 ## Provisioning sequence
 
 1. Connect the Render account and create a Blueprint from this repository after this branch is merged.
 2. Supply `DATABASE_URL` from the separately provisioned PostgreSQL service.
-3. Supply the R2 account ID, access key ID, secret access key, and bucket name. Keep the bucket private.
+3. Keep manuscript storage disabled in the service until the separate R2 milestone is complete.
 4. Deploy and verify:
    - `GET /health` returns `200` for process liveness.
    - `GET /health/ready` returns `200` only after PostgreSQL is reachable.
