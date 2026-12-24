@@ -1,0 +1,137 @@
+# M5 — Kraken HTR: rights, dataset, and evaluation protocol
+
+## Purpose
+
+M5 introduces a reproducible handwritten-text-recognition workflow for Christian
+Palestinian Aramaic (CPA). It does not assume that a generic Syriac model is a CPA
+model, and it does not label a model as CPA-capable until a held-out CPA evaluation
+supports that claim.
+
+Kraken is selected because it supports historical/non-Latin material, right-to-left
+text, PAGE XML/ALTO, trainable segmentation and recognition, and line-level evaluation.
+The HTR runtime is isolated from the FastAPI service.
+
+## Rights gate
+
+A line enters a supervised dataset only if all conditions hold at snapshot time and
+again at export time:
+
+1. The manuscript page is published.
+2. Both the manuscript image license and the transcription-text license are verified and explicitly grant model-training permission.
+3. The line geometry has an explicit independent expert review in M4.
+4. The transcription revision is independently reviewed.
+5. A separate authenticated expert explicitly approves that exact revision for HTR.
+6. The approved revision is the latest revision for its line.
+7. No `uncertain` or `restored` reading annotation is present. Such readings are held
+   until an explicit scholarly transcription policy is established.
+
+Display, download, redistribution, and training are separate permissions. A dataset
+export is a private training copy, not a public download or redistribution grant.
+Training approvals can be revoked. Revocation invalidates dependent dataset snapshots
+and marks models trained from those snapshots as revoked. When an approval is revoked
+through the API, the corresponding private export directory is purged immediately when
+the shared HTR volume is available. If license rights are withdrawn directly through
+rights administration, the database marks affected exports/models revoked; run
+`purge-revoked` to remove their files. Dataset export rechecks current eligibility.
+
+## Dataset construction
+
+An expert/admin creates a named, versioned dataset snapshot through:
+
+- `GET /api/v1/expert/htr/training-licenses`\n- `POST /api/v1/expert/transcriptions/{revision_id}/training-approval`
+- `POST /api/v1/expert/htr/datasets`
+- `GET /api/v1/expert/htr/datasets/{export_id}`
+
+An admin can revoke a snapshot. Training approvals can be revoked by experts/admins.
+
+The snapshot records the exact revision, page-image license, transcription-text license, training approval, image SHA-256, and split for
+each line. Splits are assigned deterministically by manuscript identity (80/10/10
+buckets), never by individual line, to prevent pages from the same manuscript from
+leaking across train, validation, and test partitions. For a small corpus, some splits
+may be empty; this is reported rather than silently moving lines across partitions.
+
+Export is performed in the isolated HTR environment:
+
+```bash
+cd backend
+pip install -r requirements-htr.txt
+python -m app.htr_dataset export <export_id> --output /secure/private/path/cpa-htr-v1
+```
+
+The exporter runs in the optional Docker Compose `htr` profile, which shares the
+private manuscript volume read-only and writes dataset copies to a separate private
+HTR volume. Build and run it with:
+
+```bash
+docker compose --profile htr build htr
+docker compose --profile htr run --rm htr export <export_id>
+docker compose --profile htr run --rm htr purge-revoked
+```
+
+The exporter produces PAGE XML 2019-07-15 files and source page images in separate
+train/validation/test folders, plus a manifest and SHA-256 digest. It verifies source
+image hashes, validates geometry against image bounds, and checks eligibility again.
+If permissions changed after snapshot creation, export fails closed. Export directories
+are constrained to the private HTR volume; their relative storage keys are recorded
+privately, never returned by the API.
+
+The exporter preserves the reviewed Syriac Unicode text exactly. It does not silently
+normalize, transliterate, expand abbreviations, or infer restored characters.
+
+## Kraken runtime
+
+The API container does not install Kraken or PyTorch. The separate
+`backend/requirements-htr.txt` pins Kraken 7.3.0 and the
+`backend/Dockerfile.htr` builds a separate worker image.
+
+Kraken's PAGE XML workflow is compatible with line baselines, polygons, and Unicode
+transcriptions. The generated XML is intended for inspection and compilation with
+Kraken's `ketos compile`; do not start training until a non-empty and reviewed dataset
+exists in the relevant split.
+
+Typical workflow after a rights-approved export:
+
+```bash
+ketos compile -f xml -o train.arrow train/*.xml
+ketos compile -f xml -o validation.arrow validation/*.xml
+ketos compile -f xml -o test.arrow test/*.xml
+ketos train -f binary --base-dir R -u NFC --no-normalize-whitespace \
+  -t train.arrow -e validation.arrow -o checkpoints
+ketos test -f binary --base-dir R -u NFC --no-normalize-whitespace \
+  -m checkpoints/model_best.safetensors -e test.arrow
+```
+
+The example uses right-to-left base direction and NFC as an explicit model-training
+normalization choice. The exported PAGE XML and stored scholarly transcription remain
+unchanged; the chosen normalization must be recorded with the model/evaluation. Before
+adopting NFC as the project's standard, compare it against NFD and no-normalization
+metrics on a reviewed pilot set, especially for Syriac combining marks and diacritics.
+
+Training/evaluation parameters and model artifacts must be recorded in a model card
+and the HTR model registry before any model can be marked validated. Kraken accepts
+PAGE XML as a source for segmentation and recognition training, and its test command
+reports CER, WER, and character-confusion information.
+
+## Evaluation protocol
+
+Report at minimum:
+
+- Character Error Rate (CER), with the exact Unicode normalization policy stated.
+- Word Error Rate (WER), with the tokenization/whitespace policy stated.
+- Test line count, character count, word count, and manuscript count.
+- Per-manuscript and per-hand/script subgroup results when sample size permits.
+- Confidence calibration and error examples, not only a single aggregate score.
+- Baseline segmentation quality separately from recognition quality.
+
+The test set is held out by manuscript and must not be used for training, fine-tuning,
+hyperparameter selection, or early stopping. A model is not considered validated if
+the test split is empty or if the corpus is too small to support a meaningful estimate.
+
+## Current limitations
+
+- No real CPA training corpus has yet been authorized or exported.
+- No pretrained Syriac model is assumed to be suitable for CPA.
+- Inference, model artifact registration APIs, confidence calibration, and full CER/WER
+  evaluation automation are later M5 work.
+- HTR predictions must enter Tirs as unreviewed suggestions; they do not become
+  scholarly transcriptions until a human expert reviews them.

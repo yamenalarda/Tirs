@@ -151,18 +151,20 @@ def test_training_view_requires_review_and_expert_approval(postgres_client):
         ).fetchall()
         assert before_approval == []
 
+        # A legacy approval without an authenticated reviewer is deliberately
+        # held by the M5 gate. It must be re-confirmed through the expert API.
         connection.execute(
             """
             INSERT INTO expert_training_approvals (revision_id, expert_identifier)
-            VALUES (%s, 'approved-expert')
+            VALUES (%s, 'legacy-approval-without-user')
             """,
             (revision_id,),
         )
-        after_approval = connection.execute(
+        after_legacy_approval = connection.execute(
             "SELECT revision_id FROM training_eligible_revisions"
         ).fetchall()
 
-    assert after_approval == [(revision_id,)]
+    assert after_legacy_approval == []
 
 
 def test_line_geometry_is_visible_only_for_displayable_pages(postgres_client):
@@ -1079,3 +1081,160 @@ def test_m4_transcription_versions_reading_annotations_and_download_rights(
             (revision_id,),
         ).fetchall()
     assert eligible == []
+
+
+def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapshot(
+    postgres_client, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path))
+    url = os.environ["DATABASE_URL"]
+    _, admin_password = _create_admin(url, "m5-htr-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m5-htr-admin@tirs.example.org", "password": admin_password},
+    )
+    admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    line_reviewer = _create_expert(
+        postgres_client, url, admin_headers, "m5-line-reviewer@tirs.example.org"
+    )
+    training_approver = _create_expert(
+        postgres_client, url, admin_headers, "m5-training-approver@tirs.example.org"
+    )
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=admin_headers,
+        json={"name": "M5 Synthetic HTR Archive"},
+    ).json()
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=admin_headers,
+        json={"institution_id": institution["id"], "name": "HTR Repository"},
+    ).json()
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=admin_headers,
+        json={"repository_id": repository["id"], "name": "HTR Collection"},
+    ).json()
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=admin_headers,
+        json={"collection_id": collection["id"], "shelfmark": "M5-SYNTH-01",
+              "title": "Synthetic HTR integration fixture"},
+    ).json()
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_training,
+                review_status, reviewed_by, reviewed_at)
+               VALUES ('M5-TRAINING-PENDING', 'Synthetic fixture rights',
+                       TRUE, FALSE, 'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
+    with psycopg.connect(url) as connection:
+        transcription_license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_training,
+                review_status, reviewed_by, reviewed_at)
+               VALUES ('M5-TRANSCRIPTION-TRAINING', 'Synthetic transcription training rights',
+                       TRUE, TRUE, 'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M5 synthetic image fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
+        headers=admin_headers,
+        data={"page_label": "1r", "license_id": str(license_id)},
+        files={"file": ("1r.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201
+    page_id = uploaded.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript['id']}/publish",
+        headers=admin_headers,
+    ).status_code == 200
+
+    line = postgres_client.post(
+        f"/api/v1/research/pages/{page_id}/lines",
+        headers=admin_headers,
+        json={"line_number": 1, "baseline": [[10, 50], [200, 50]],
+              "polygon": [[8, 30], [202, 30], [202, 65], [8, 65]]},
+    )
+    assert line.status_code == 201
+    line_id = line.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=line_reviewer, json={"decision": "approve"},
+    ).status_code == 200
+
+    draft = postgres_client.post(
+        f"/api/v1/research/lines/{line_id}/transcriptions",
+        headers=admin_headers,
+        json={"text_syriac": "ܫܠܡܐ", "transcription_license_id": transcription_license_id},
+    )
+    assert draft.status_code == 201
+    revision_id = draft.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/transcriptions/{revision_id}/review",
+        headers=line_reviewer, json={"decision": "approve"},
+    ).status_code == 200
+
+    approval_url = f"/api/v1/expert/transcriptions/{revision_id}/training-approval"
+    approval_body = {"approval_note": "Approved for HTR training under verified rights."}
+    assert postgres_client.post(
+        approval_url, headers=admin_headers, json=approval_body
+    ).status_code == 403
+    assert postgres_client.post(
+        approval_url, headers=line_reviewer, json=approval_body
+    ).status_code == 403
+    assert postgres_client.post(
+        approval_url, headers=training_approver, json=approval_body
+    ).status_code == 403
+
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE licenses SET allows_training = TRUE WHERE id = %s", (license_id,)
+        )
+
+    approved = postgres_client.post(
+        approval_url, headers=training_approver, json=approval_body
+    )
+    assert approved.status_code == 201
+    assert approved.json()["revision_id"] == revision_id
+
+    snapshot = postgres_client.post(
+        "/api/v1/expert/htr/datasets", headers=training_approver,
+        json={"dataset_name": "cpa-synthetic-fixture", "dataset_version": "0.1.0"},
+    )
+    assert snapshot.status_code == 201
+    assert snapshot.json()["item_count"] == 1
+    export_id = snapshot.json()["id"]
+    details = postgres_client.get(
+        f"/api/v1/expert/htr/datasets/{export_id}", headers=training_approver
+    )
+    assert details.status_code == 200
+    assert sum(item["item_count"] for item in details.json()["splits"]) == 1
+
+    revoked = postgres_client.post(
+        f"/api/v1/expert/transcriptions/{revision_id}/training-revocation",
+        headers=training_approver,
+    )
+    assert revoked.status_code == 200
+    with psycopg.connect(url) as connection:
+        eligible = connection.execute(
+            "SELECT revision_id FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchall()
+    assert eligible == []
+
+    dataset_revoked = postgres_client.post(
+        f"/api/v1/admin/htr/datasets/{export_id}/revoke", headers=admin_headers
+    )
+    assert dataset_revoked.status_code == 200
+    assert dataset_revoked.json()["status"] == "revoked"
+    with psycopg.connect(url) as connection:
+        status = connection.execute(
+            "SELECT status, export_key, purged_at FROM htr_dataset_exports WHERE id = %s",
+            (export_id,),
+        ).fetchone()
+    assert status[0] == "revoked"
+    assert status[1] is None and status[2] is None

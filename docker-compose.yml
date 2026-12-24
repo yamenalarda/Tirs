@@ -29,6 +29,24 @@ services:
     volumes:
       - ./backend:/app
       - manuscript_data:/var/lib/tirs/private
+      - htr_data:/var/lib/tirs/htr
+    depends_on:
+      db:
+        condition: service_healthy
+
+  htr:
+    profiles: ["htr"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.htr
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tirs}:${POSTGRES_PASSWORD:-tirs-local-only}@db:5432/${POSTGRES_DB:-tirs}
+      TIRS_STORAGE_BACKEND: local
+      TIRS_STORAGE_ROOT: /var/lib/tirs/private
+      TIRS_HTR_EXPORT_ROOT: /var/lib/tirs/htr/exports
+    volumes:
+      - manuscript_data:/var/lib/tirs/private:ro
+      - htr_data:/var/lib/tirs/htr
     depends_on:
       db:
         condition: service_healthy
@@ -51,3 +69,4 @@ volumes:
   postgres_data:
   frontend_node_modules:
   manuscript_data:
+  htr_data:
