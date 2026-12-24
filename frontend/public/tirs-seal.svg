@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="t">
+  <title id="t">TIRS manuscript seal</title>
+  <rect width="128" height="128" rx="64" fill="#eee2c9"/>
+  <circle cx="64" cy="64" r="58" fill="none" stroke="#71583b" stroke-width="3"/>
+  <circle cx="64" cy="64" r="51" fill="none" stroke="#a27d4e" stroke-width="1.5" stroke-dasharray="1.5 4.5"/>
+  <path d="M29 48 Q46 41 64 49 Q82 41 99 48 L96 91 Q79 85 64 96 Q49 85 32 91Z" fill="#e8d7b6" stroke="#765a39" stroke-width="2.3"/>
+  <path d="M64 49 V96 M38 58 Q51 54 59 60 M69 60 Q77 54 90 58 M37 70 Q51 66 59 72 M69 72 Q77 66 91 70 M36 82 Q50 78 59 84 M69 84 Q78 78 92 82" fill="none" stroke="#67543c" stroke-width="1.8" stroke-linecap="round"/>
+  <path d="M61 53 V88" stroke="#a34e3e" stroke-width="1.7"/>
+  <text x="64" y="31" text-anchor="middle" direction="rtl" unicode-bidi="bidi-override" font-family="'Noto Sans Syriac',serif" font-size="15" fill="#60492f">ܛܪܣ</text>
+</svg>

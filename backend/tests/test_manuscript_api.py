@@ -1,11 +1,12 @@
 from pathlib import Path
+import io
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import main
 from app.auth import current_user
-from app.storage import LocalStorageBackend
+from app.storage import CloudflareR2StorageBackend, LocalStorageBackend
 
 
 def test_local_storage_writes_and_resolves_opaque_object_keys(tmp_path):
@@ -14,6 +15,7 @@ def test_local_storage_writes_and_resolves_opaque_object_keys(tmp_path):
 
     assert key.startswith("manuscripts/")
     assert Path(storage.resolve(key)).read_bytes() == b"private-image-bytes"
+    assert storage.read(key) == b"private-image-bytes"
 
 
 def test_local_storage_rejects_path_traversal(tmp_path):
@@ -28,6 +30,60 @@ def test_local_storage_rejects_unapproved_suffix(tmp_path):
     storage = LocalStorageBackend(tmp_path)
     with pytest.raises(ValueError, match="Unsupported image suffix"):
         storage.put(b"not-an-image", ".svg")
+
+
+
+class FakeR2Client:
+    def __init__(self):
+        self.objects = {}
+
+    def put_object(self, *, Bucket, Key, Body):
+        self.objects[(Bucket, Key)] = bytes(Body)
+
+    def get_object(self, *, Bucket, Key):
+        if (Bucket, Key) not in self.objects:
+            raise FileNotFoundError(Key)
+        return {"Body": io.BytesIO(self.objects[(Bucket, Key)])}
+
+    def delete_object(self, *, Bucket, Key):
+        self.objects.pop((Bucket, Key), None)
+
+
+def test_r2_storage_round_trips_private_objects_and_deletes(monkeypatch):
+    monkeypatch.setenv("TIRS_R2_ACCOUNT_ID", "account-id")
+    monkeypatch.setenv("TIRS_R2_ACCESS_KEY_ID", "access-key")
+    monkeypatch.setenv("TIRS_R2_SECRET_ACCESS_KEY", "secret-key")
+    monkeypatch.setenv("TIRS_R2_BUCKET", "tirs-private")
+    client = FakeR2Client()
+    storage = CloudflareR2StorageBackend(client=client)
+
+    key = storage.put(b"r2-manuscript-image", ".png")
+
+    assert storage.backend_name == "r2"
+    assert storage.read(key) == b"r2-manuscript-image"
+    storage.delete(key)
+    assert (storage.bucket, key) not in client.objects
+
+
+def test_r2_storage_requires_complete_configuration(monkeypatch):
+    monkeypatch.setenv("TIRS_R2_ACCOUNT_ID", "account-id")
+    monkeypatch.delenv("TIRS_R2_ACCESS_KEY_ID", raising=False)
+    monkeypatch.setenv("TIRS_R2_SECRET_ACCESS_KEY", "secret-key")
+    monkeypatch.setenv("TIRS_R2_BUCKET", "tirs-private")
+
+    with pytest.raises(RuntimeError, match="R2 storage requires"):
+        CloudflareR2StorageBackend()
+
+
+def test_r2_storage_rejects_traversal_keys(monkeypatch):
+    monkeypatch.setenv("TIRS_R2_ACCOUNT_ID", "account-id")
+    monkeypatch.setenv("TIRS_R2_ACCESS_KEY_ID", "access-key")
+    monkeypatch.setenv("TIRS_R2_SECRET_ACCESS_KEY", "secret-key")
+    monkeypatch.setenv("TIRS_R2_BUCKET", "tirs-private")
+    storage = CloudflareR2StorageBackend(client=FakeR2Client())
+
+    with pytest.raises(ValueError, match="Invalid object key"):
+        storage.read("../../private.txt")
 
 
 def test_manuscript_upload_rejects_svg_even_when_mime_claims_png(monkeypatch, tmp_path):

@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, HttpUrl
 
 from app.auth import _audit, _connect, require_roles
@@ -312,13 +312,13 @@ async def upload_manuscript_page(
                         sequence_number, image_object_key, image_sha256, media_type,
                         image_bytes, original_filename, uploaded_by, storage_backend,
                         license_id, record_status)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'local', %s, 'draft')
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'draft')
                        RETURNING id, manuscript_id, page_label, folio_label, folio_side,
                                  sequence_number, media_type, image_bytes, license_id, record_status""",
                     (source["id"], manuscript_id, page_label.strip(), folio_label,
                      folio_side, sequence_number, object_key,
                      hashlib.sha256(content).hexdigest(), media_type, len(content),
-                     original_filename, user["id"], license_id),
+                     original_filename, user["id"], storage.backend_name, license_id),
                 ).fetchone()
                 cursor.execute(
                     "UPDATE manuscripts SET updated_by = %s, updated_at = NOW() WHERE id = %s",
@@ -332,7 +332,7 @@ async def upload_manuscript_page(
     except Exception:
         try:
             storage.delete(object_key)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
             pass
         raise
 
@@ -388,13 +388,14 @@ def get_manuscript_page_image(page_id: int):
         ).fetchone()
     if page is None:
         raise HTTPException(status_code=404, detail="Manuscript image not found")
-    if page["storage_backend"] != "local":
-        raise HTTPException(status_code=503, detail="This storage adapter is not available")
     try:
-        path = get_storage_backend().resolve(page["image_object_key"])
-    except (OSError, ValueError, RuntimeError, FileNotFoundError) as exc:
+        content = get_storage_backend(page["storage_backend"]).read(page["image_object_key"])
+    except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Manuscript image not found") from exc
-    return FileResponse(path, media_type=page["media_type"], filename=None)
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail="Manuscript image storage is unavailable") from exc
+    return Response(content, media_type=page["media_type"],
+                    headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/manuscript-pages/{page_id}/download")
@@ -412,16 +413,17 @@ def download_manuscript_page_image(page_id: int):
         ).fetchone()
     if page is None:
         raise HTTPException(status_code=404, detail="Download is not permitted for this manuscript page")
-    if page["storage_backend"] != "local":
-        raise HTTPException(status_code=503, detail="This storage adapter is not available")
     try:
-        path = get_storage_backend().resolve(page["image_object_key"])
-    except (OSError, ValueError, RuntimeError, FileNotFoundError) as exc:
+        content = get_storage_backend().read(page["image_object_key"])
+    except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Manuscript image not found") from exc
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise HTTPException(status_code=503, detail="Manuscript image storage is unavailable") from exc
     suffix = {"image/jpeg": ".jpg", "image/png": ".png", "image/tiff": ".tif",
               "image/webp": ".webp"}.get(page["media_type"], ".bin")
-    return FileResponse(path, media_type=page["media_type"],
-                        filename=f"tirs-manuscript-page-{page_id}{suffix}")
+    return Response(content, media_type=page["media_type"],
+                    headers={"Content-Disposition": f'attachment; filename="tirs-manuscript-page-{page_id}{suffix}"',
+                             "Cache-Control": "private, no-store"})
 
 
 @router.get("/research/institutions")
