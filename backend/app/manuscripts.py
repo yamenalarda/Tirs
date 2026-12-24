@@ -86,7 +86,7 @@ def list_collections(
                       c.catalog_uri, i.name AS institution_name
                FROM manuscript_collections c
                JOIN institutions i ON i.id = c.institution_id
-               WHERE (%s IS NULL OR c.institution_id = %s)
+               WHERE (%s::BIGINT IS NULL OR c.institution_id = %s)
                ORDER BY i.name, c.name, c.id LIMIT %s OFFSET %s""",
             (institution_id, institution_id, limit, offset),
         ).fetchall()
@@ -108,8 +108,8 @@ def list_published_manuscripts(
                       collection_name, institution_id, institution_name,
                       country_code, website_uri, created_at, updated_at
                FROM published_manuscript_catalog
-               WHERE (%s IS NULL OR collection_id = %s)
-                 AND (%s IS NULL OR institution_id = %s)
+               WHERE (%s::BIGINT IS NULL OR collection_id = %s)
+                 AND (%s::BIGINT IS NULL OR institution_id = %s)
                ORDER BY institution_name, collection_name, shelfmark, id
                LIMIT %s OFFSET %s""",
             (collection_id, collection_id, institution_id, institution_id, limit, offset),
