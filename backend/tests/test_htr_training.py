@@ -73,7 +73,7 @@ def test_training_verifies_manifest_page_xml_and_image_hashes(tmp_path):
         xml_name = f"page_{index}.xml"
         xml_bytes = (
             '<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15">'
-            f'<Page imageFilename="{image_name}" imageWidth="10" imageHeight="10"/>'
+            f'<Page imageFilename="{image_name}" imageWidth="10" imageHeight="10"><TextRegion><TextLine/></TextRegion></Page>'
             '</PcGts>'
         ).encode()
         (folder / xml_name).write_bytes(xml_bytes)
