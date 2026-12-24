@@ -17,6 +17,7 @@ import json
 import os
 import shutil
 import sys
+import uuid
 import xml.etree.ElementTree as ET
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -94,7 +95,7 @@ def _page_xml(page: dict[str, Any], image_name: str, width: int, height: int) ->
     return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
-def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
+def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]:
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError("Output directory must be new or empty")
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -179,7 +180,8 @@ def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
         image_name = f"page_{page_id}{suffix}"
         xml_name = f"page_{page_id}.xml"
         shutil.copyfile(source, split_dir / image_name)
-        (split_dir / xml_name).write_bytes(_page_xml(page, image_name, width, height))
+        xml_bytes = _page_xml(page, image_name, width, height)
+        (split_dir / xml_name).write_bytes(xml_bytes)
         rel_xml = f"{split}/{xml_name}"
         splits[split].append(rel_xml)
         manifest_items.append({
@@ -187,6 +189,7 @@ def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
             "shelfmark": page["shelfmark"], "page_label": page["page_label"],
             "split": split, "line_count": len(page["lines"]),
             "image_sha256": page["image_sha256"], "page_xml": rel_xml,
+            "page_xml_sha256": hashlib.sha256(xml_bytes).hexdigest(),
         })
 
     manifest = {
@@ -233,6 +236,36 @@ def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
     return {"export_id": export_id, "manifest_sha256": manifest_hash,
             "line_count": len(rows), "page_count": len(grouped),
             "split_counts": {key: len(value) for key, value in splits.items()}}
+
+
+
+def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
+    """Build in a private staging directory and publish only after rights checks pass."""
+    output_dir = output_dir.expanduser().resolve()
+    if output_dir.exists() and any(output_dir.iterdir()):
+        raise FileExistsError("Output directory must be new or empty")
+    output_dir.parent.mkdir(parents=True, exist_ok=True)
+    staging = output_dir.parent / f".{output_dir.name}.staging-{uuid.uuid4().hex}"
+    try:
+        result = _export_dataset_internal(export_id, staging)
+        if output_dir.exists():
+            output_dir.rmdir()
+        staging.replace(output_dir)
+        return result
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        # If the final directory handoff fails, restore a retryable snapshot.
+        try:
+            with _db_connect() as connection:
+                connection.execute(
+                    """UPDATE htr_dataset_exports
+                       SET status = 'prepared', manifest_sha256 = NULL, exported_at = NULL
+                       WHERE id = %s AND status = 'exported'""",
+                    (export_id,),
+                )
+        except Exception:
+            pass
+        raise
 
 
 def main() -> int:
