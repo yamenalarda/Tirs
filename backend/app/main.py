@@ -22,7 +22,12 @@ def _fetch_all(query: str, params: tuple[Any, ...] = ()) -> list[dict[str, Any]]
         raise HTTPException(status_code=503, detail="Database is not configured")
     url = url.replace("postgresql+psycopg://", "postgresql://", 1)
     try:
-        with psycopg.connect(url, row_factory=dict_row) as connection:
+        with psycopg.connect(
+            url,
+            row_factory=dict_row,
+            connect_timeout=5,
+            prepare_threshold=None,
+        ) as connection:
             with connection.cursor() as cursor:
                 cursor.execute(query, params)
                 return list(cursor.fetchall())
@@ -52,7 +57,11 @@ def readiness() -> dict[str, str]:
         raise HTTPException(status_code=503, detail="Database is not configured")
     database_url = database_url.replace("postgresql+psycopg://", "postgresql://", 1)
     try:
-        with psycopg.connect(database_url, connect_timeout=3) as connection:
+        with psycopg.connect(
+            database_url,
+            connect_timeout=5,
+            prepare_threshold=None,
+        ) as connection:
             connection.execute("SELECT 1")
     except psycopg.Error as exc:
         raise HTTPException(status_code=503, detail="Database is not ready") from exc
