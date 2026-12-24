@@ -148,3 +148,7 @@ main{max-width:1120px;margin:0 auto}.hero{padding:74px 0 35px}.eyebrow{margin:0 
 .htr-rights-note{margin:1.5rem 0 2rem;padding:16px 18px;border-inline-start:3px solid #a58a5c;background:#efeee7;color:#69665b;font-size:12px;line-height:1.8}
 [dir="rtl"] .htr-row{direction:rtl}
 @media(max-width:720px){.htr-block{padding:16px}.htr-row{align-items:flex-start;flex-direction:column}.htr-row button{align-self:flex-start}}
+
+.htr-result{display:grid;gap:5px;padding:10px;margin-top:8px;border-inline-start:2px solid #c9b995;background:#f7f6f1}
+.htr-result .syriac-text{font-size:22px}
+.htr-result code,.htr-confidence-meta{font-size:10px;color:#827b6d;overflow-wrap:anywhere}
