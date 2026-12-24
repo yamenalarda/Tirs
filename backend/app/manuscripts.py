@@ -386,10 +386,12 @@ def publish_manuscript(
 def get_manuscript_page_image(page_id: int):
     with _connect() as connection:
         page = connection.execute(
-            """SELECT id, image_object_key, storage_backend, media_type
+            """SELECT id, image_object_key, storage_backend, media_type, image_bytes
                FROM displayable_manuscript_pages WHERE id = %s""",
             (page_id,),
         ).fetchone()
+        if page is not None and page["storage_backend"] == "b2":
+            reserve_egress(connection.cursor(), int(page["image_bytes"]))
     if page is None:
         raise HTTPException(status_code=404, detail="Manuscript image not found")
     try:
@@ -408,13 +410,15 @@ def download_manuscript_page_image(page_id: int):
     with _connect() as connection:
         page = connection.execute(
             """SELECT p.id, p.image_object_key, p.storage_backend, p.media_type,
-                      l.allows_download
+                      p.image_bytes, l.allows_download
                FROM manuscript_pages p
                JOIN licenses l ON l.id = p.license_id
                WHERE p.id = %s AND p.record_status = 'published'
                  AND l.review_status = 'verified' AND l.allows_download = TRUE""",
             (page_id,),
         ).fetchone()
+        if page is not None and page["storage_backend"] == "b2":
+            reserve_egress(connection.cursor(), int(page["image_bytes"]))
     if page is None:
         raise HTTPException(status_code=404, detail="Download is not permitted for this manuscript page")
     try:
