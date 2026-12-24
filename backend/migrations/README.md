@@ -28,3 +28,14 @@ The initial schema is deliberately license-aware:
 
 This migration creates metadata structures only. It does not upload, publish, or train
 on manuscript images, and it does not add authenticated manuscript content.
+
+
+## Migration 002 — read API indexes
+
+`002_read_api_indexes.sql` adds indexes for reviewed transcription lookup,
+annotation ordering, and dictionary-candidate retrieval. Existing databases
+that already applied migration 001 should run the migration runner again:
+
+```bash
+python -m app.migrations
+```
