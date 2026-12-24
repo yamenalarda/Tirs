@@ -643,3 +643,71 @@ def test_cpa_dictionary_requires_independent_expert_review_and_verified_rights(p
     assert visible.status_code == 200
     assert len(visible.json()) == 1
     assert visible.json()[0]["senses"][0]["gloss"] == "synthetic test gloss"
+
+
+def test_admin_registers_rights_and_dictionary_sources_without_granting_default_access(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _create_admin(url)
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": "Admin-Password-2026!"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    created = postgres_client.post(
+        "/api/v1/admin/licenses", headers=headers,
+        json={
+            "license_code": "CPA-PENDING-RIGHTS",
+            "name": "Pending dictionary rights",
+            "rights_holder": "Test rights holder",
+            "terms_note": "Test-only pending rights assessment",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["review_status"] == "pending"
+    assert created.json()["allows_display"] is False
+    assert created.json()["allows_training"] is False
+
+    reviewed = postgres_client.post(
+        f"/api/v1/admin/licenses/{created.json()['id']}/review",
+        headers=headers,
+        json={
+            "decision": "verify", "allows_display": True,
+            "allows_download": False, "allows_redistribution": False,
+            "allows_training": False, "attribution_required": True,
+            "reviewed_note": "Integration fixture confirms display-only scope.",
+        },
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "verified"
+    assert reviewed.json()["allows_display"] is True
+    assert reviewed.json()["allows_training"] is False
+
+    source = postgres_client.post(
+        "/api/v1/admin/dictionary/sources", headers=headers,
+        json={
+            "title": "CPA source fixture",
+            "bibliographic_citation": "Synthetic integration fixture",
+            "source_uri": "https://example.org/cpa-fixture",
+            "license_id": created.json()["id"],
+            "language_scope": "CPA",
+            "source_type": "lexicon",
+        },
+    )
+    assert source.status_code == 201
+    assert source.json()["language_scope"] == "CPA"
+
+    invalid_scope = postgres_client.post(
+        "/api/v1/admin/licenses", headers=headers,
+        json={"license_code": "CPA-REJECTED", "name": "Rejected rights fixture"},
+    )
+    assert invalid_scope.status_code == 201
+    rejected = postgres_client.post(
+        f"/api/v1/admin/licenses/{invalid_scope.json()['id']}/review",
+        headers=headers,
+        json={
+            "decision": "reject", "allows_display": True,
+            "reviewed_note": "Rejected fixture must not grant permissions.",
+        },
+    )
+    assert rejected.status_code == 422
