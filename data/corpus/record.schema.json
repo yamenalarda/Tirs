@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tirs.example/schemas/corpus-line-record.schema.json",
+  "title": "Tirs corpus line record",
+  "description": "One Syriac transcription line aligned to a manuscript page image and reviewed line geometry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id",
+    "source_id",
+    "manuscript_id",
+    "page_id",
+    "line_id",
+    "line_number",
+    "image_path",
+    "image_sha256",
+    "text_syriac",
+    "baseline",
+    "polygon"
+  ],
+  "properties": {
+    "record_id": {"type": "string", "minLength": 1},
+    "source_id": {"type": "string", "minLength": 1},
+    "manuscript_id": {"type": "string", "minLength": 1},
+    "page_id": {"type": "string", "minLength": 1},
+    "line_id": {"type": "string", "minLength": 1},
+    "line_number": {"type": "integer", "minimum": 1},
+    "image_path": {"type": "string", "minLength": 1},
+    "image_sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"},
+    "text_syriac": {"type": "string", "minLength": 1},
+    "baseline": {
+      "type": "array",
+      "minItems": 2,
+      "items": {"$ref": "#/$defs/point"}
+    },
+    "polygon": {
+      "type": "array",
+      "minItems": 3,
+      "items": {"$ref": "#/$defs/point"}
+    },
+    "page_label": {"type": ["string", "null"]},
+    "language_code": {"type": ["string", "null"]},
+    "script_code": {"type": ["string", "null"]},
+    "dialect_code": {"type": ["string", "null"]},
+    "date_label": {"type": ["string", "null"]},
+    "source_reference": {"type": ["string", "null"]},
+    "transliteration": {"type": ["string", "null"]},
+    "translation": {"type": ["string", "null"]},
+    "annotation_notes": {"type": ["string", "null"]}
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {"type": "number", "minimum": 0},
+        {"type": "number", "minimum": 0}
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    }
+  }
+}
