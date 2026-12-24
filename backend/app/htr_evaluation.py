@@ -59,7 +59,7 @@ def _claim_job() -> dict[str, Any] | None:
 def _load_job(job_id: int) -> dict[str, Any]:
     with _connect() as connection:
         job = connection.execute(
-            """SELECT j.id, j.model_id, j.evaluation_export_id, j.status,
+            """SELECT j.id, j.model_id, j.evaluation_export_id, j.requested_by, j.status,
                       e.status AS export_status, e.export_key, e.manifest_sha256,
                       e.item_count, m.status AS model_status,
                       m.artifact_sha256, m.artifact_object_key,
