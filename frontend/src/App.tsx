@@ -117,6 +117,13 @@ export default function App() {
   const landing = landingCopy[language];
   const [heroSlide, setHeroSlide] = useState(0);
   const [requestFileName, setRequestFileName] = useState("");
+  const [languageChanging, setLanguageChanging] = useState(false);
+  const changeLanguage = (nextLanguage: Language) => {
+    if (nextLanguage === language) return;
+    setLanguageChanging(true);
+    setLanguage(nextLanguage);
+    window.setTimeout(() => setLanguageChanging(false), 380);
+  };
 
   useEffect(() => {
     const timer = window.setInterval(() => setHeroSlide((current) => (current + 1) % 3), 7200);
@@ -310,13 +317,13 @@ export default function App() {
     { src:"https://upload.wikimedia.org/wikipedia/commons/f/fd/4q246-manuscript.jpg", alt:"Qumran manuscript 4Q246, Aramaic text" },
   ];
   return (
-    <div className="app-shell" dir={direction}>
+    <div className={`app-shell${languageChanging ? " language-changing" : ""}`} dir={direction}>
       <main>
         <section className="hero-stage" id="home">
           <div className="hero-slides" aria-hidden="true">{heroSlides.map((slide,i)=><img key={slide.src} className={i===heroSlide?"hero-slide active":"hero-slide"} src={slide.src} alt="" fetchPriority={i===0?"high":"auto"}/>)}</div>
           <div className="hero-shade"/>
           <header className="museum-header">
-            <a className="museum-wordmark" href="#home"><span>TIRS</span><small>طِرْس · ARAMAIC MANUSCRIPT HERITAGE</small></a>
+            <a className="museum-wordmark" href="#home"><img className="museum-mark" src="/tirs-manuscript.png" alt="" /><span className="museum-wordmark-copy"><span>TIRS</span><small>طِرْس · ARAMAIC MANUSCRIPT HERITAGE</small></span></a>
             <nav className="museum-nav" aria-label="Main navigation">
               <a href="#services">{landing.nav[0]}</a><a href="#research-workspace">{landing.nav[1]}</a><a href="#about">{landing.nav[2]}</a><a href="#request">{landing.nav[3]}</a>
               <button className="nav-search" type="button" aria-label={language==="ar"?"بحث":"Search"} onClick={()=>{setSelectedPage(null);setTab("dictionary");document.getElementById("research-workspace")?.scrollIntoView({behavior:"smooth"});}}><span className="search-glyph"/></button>
@@ -324,7 +331,7 @@ export default function App() {
             <div className="museum-actions">
               <button className="request-cta" type="button" onClick={()=>document.getElementById("request")?.scrollIntoView({behavior:"smooth"})}>{landing.request}</button>
               <button className="account-shortcut" type="button" onClick={()=>document.getElementById("account-panel")?.scrollIntoView({behavior:"smooth",block:"center"})}>{authUser?landing.login:t.signIn}</button>
-              <label className="language-switch museum-language"><span className="sr-only">Interface language</span><select value={language} onChange={e=>setLanguage(e.target.value as Language)} aria-label="Interface language"><option value="ar">العربية</option><option value="en">English</option></select></label>
+              <label className="language-switch museum-language"><span className="sr-only">Interface language</span><select value={language} onChange={e=>changeLanguage(e.target.value as Language)} aria-label="Interface language"><option value="ar">العربية</option><option value="en">English</option></select></label>
             </div>
           </header>
           <div className="hero-progress">{heroSlides.map((slide,i)=><button key={slide.src} type="button" className={i===heroSlide?"progress-item active":"progress-item"} onClick={()=>setHeroSlide(i)} aria-label={`Show image ${i+1}`} aria-pressed={i===heroSlide}><span/></button>)}</div>
