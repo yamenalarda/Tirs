@@ -16,11 +16,7 @@ from psycopg.conninfo import make_conninfo
 
 from app import main
 
-MIGRATION = (
-    Path(__file__).resolve().parents[1]
-    / "migrations"
-    / "001_initial_scholarly_schema.sql"
-)
+MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
 TEST_DATABASE_URL = os.environ.get("TIRS_TEST_DATABASE_URL")
 
 
@@ -39,7 +35,11 @@ def postgres_client(monkeypatch):
     )
     try:
         with psycopg.connect(isolated_url) as connection:
-            connection.execute(MIGRATION.read_text(encoding="utf-8"), prepare=False)
+            for migration_path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                connection.execute(
+                    migration_path.read_text(encoding="utf-8"),
+                    prepare=False,
+                )
 
         monkeypatch.setenv("DATABASE_URL", isolated_url)
         yield TestClient(main.app)
