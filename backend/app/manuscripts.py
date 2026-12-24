@@ -414,7 +414,7 @@ def download_manuscript_page_image(page_id: int):
     if page is None:
         raise HTTPException(status_code=404, detail="Download is not permitted for this manuscript page")
     try:
-        content = get_storage_backend().read(page["image_object_key"])
+        content = get_storage_backend(page["storage_backend"]).read(page["image_object_key"])
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Manuscript image not found") from exc
     except (OSError, ValueError, RuntimeError) as exc:
