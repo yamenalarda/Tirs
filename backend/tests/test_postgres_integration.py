@@ -163,3 +163,39 @@ def test_training_view_requires_review_and_expert_approval(postgres_client):
         ).fetchall()
 
     assert after_approval == [(revision_id,)]
+
+
+def test_line_geometry_is_visible_only_for_displayable_pages(postgres_client):
+    connection_url = os.environ["DATABASE_URL"]
+    allowed_license = _insert_license(
+        connection_url, "LINES-DISPLAY-YES", display=True, training=False
+    )
+    denied_license = _insert_license(
+        connection_url, "LINES-DISPLAY-NO", display=False, training=False
+    )
+    allowed_page = _insert_page(connection_url, allowed_license, "lines-allowed")
+    denied_page = _insert_page(connection_url, denied_license, "lines-denied")
+
+    with psycopg.connect(connection_url) as connection:
+        for page_id in (allowed_page, denied_page):
+            connection.execute(
+                """
+                INSERT INTO page_lines (page_id, line_number, baseline, polygon)
+                VALUES (%s, 1, '[[0, 10], [100, 10]]',
+                        '[[0, 0], [100, 0], [100, 20], [0, 20]]')
+                """,
+                (page_id,),
+            )
+
+    allowed_response = postgres_client.get(
+        f"/api/v1/manuscript-pages/{allowed_page}/lines"
+    )
+    denied_response = postgres_client.get(
+        f"/api/v1/manuscript-pages/{denied_page}/lines"
+    )
+
+    assert allowed_response.status_code == 200
+    assert len(allowed_response.json()) == 1
+    assert allowed_response.json()[0]["baseline"] == [[0, 10], [100, 10]]
+    assert denied_response.status_code == 200
+    assert denied_response.json() == []
