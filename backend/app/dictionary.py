@@ -21,6 +21,33 @@ class SenseInput(BaseModel):
     license_id: int = Field(gt=0)
 
 
+class LicenseInput(BaseModel):
+    license_code: str = Field(min_length=2, max_length=100)
+    name: str = Field(min_length=2, max_length=300)
+    rights_holder: str | None = Field(default=None, max_length=500)
+    license_uri: str | None = Field(default=None, max_length=2000)
+    terms_note: str | None = Field(default=None, max_length=4000)
+
+
+class LicenseReviewInput(BaseModel):
+    decision: str = Field(pattern="^(verify|reject)$")
+    allows_display: bool = False
+    allows_download: bool = False
+    allows_redistribution: bool = False
+    allows_training: bool = False
+    attribution_required: bool = True
+    reviewed_note: str = Field(min_length=5, max_length=2000)
+
+
+class DictionarySourceInput(BaseModel):
+    title: str = Field(min_length=2, max_length=500)
+    bibliographic_citation: str = Field(min_length=5, max_length=3000)
+    source_uri: str | None = Field(default=None, max_length=2000)
+    license_id: int = Field(gt=0)
+    language_scope: str = Field(default="unknown", min_length=2, max_length=300)
+    source_type: str = Field(default="bibliographic", min_length=2, max_length=80)
+
+
 class EntryInput(BaseModel):
     source_id: int = Field(gt=0)
     license_id: int = Field(gt=0)
@@ -30,6 +57,101 @@ class EntryInput(BaseModel):
     dialect_code: str = Field(default="unknown", min_length=2, max_length=80)
     grammatical_note: str | None = Field(default=None, max_length=2000)
     senses: list[SenseInput] = Field(min_length=1, max_length=30)
+
+
+@router.post("/admin/licenses", status_code=201)
+def create_pending_license(
+    payload: LicenseInput,
+    admin: dict[str, Any] = Depends(require_roles("admin")),
+) -> dict[str, Any]:
+    """Register a rights record in pending/deny state; creation grants no permissions."""
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            row = cursor.execute(
+                """
+                INSERT INTO licenses
+                  (license_code, name, rights_holder, license_uri, terms_note)
+                VALUES (%s, %s, %s, %s, %s)
+                RETURNING id, license_code, review_status, allows_display,
+                          allows_download, allows_redistribution, allows_training
+                """,
+                (payload.license_code, payload.name, payload.rights_holder,
+                 payload.license_uri, payload.terms_note),
+            ).fetchone()
+            _audit(cursor, admin["id"], "rights.license_record_created", row["id"],
+                   {"license_code": payload.license_code, "initial_status": "pending"})
+    return dict(row)
+
+
+@router.post("/admin/licenses/{license_id}/review")
+def review_license(
+    license_id: int,
+    payload: LicenseReviewInput,
+    admin: dict[str, Any] = Depends(require_roles("admin")),
+) -> dict[str, Any]:
+    """Record an explicit rights decision; all permissions default to denied."""
+    status = "verified" if payload.decision == "verify" else "rejected"
+    permissions = (
+        payload.allows_display, payload.allows_download,
+        payload.allows_redistribution, payload.allows_training,
+    )
+    if payload.decision == "reject" and any(permissions):
+        raise HTTPException(status_code=422, detail="Rejected rights records cannot grant permissions")
+    if payload.allows_training and not payload.allows_display:
+        raise HTTPException(status_code=422, detail="Training permission requires explicit display permission")
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            row = cursor.execute(
+                """
+                UPDATE licenses
+                SET review_status = %s, allows_display = %s, allows_download = %s,
+                    allows_redistribution = %s, allows_training = %s,
+                    attribution_required = %s, reviewed_by = %s, reviewed_at = NOW()
+                WHERE id = %s AND review_status = 'pending'
+                RETURNING id, license_code, review_status, allows_display,
+                          allows_download, allows_redistribution, allows_training
+                """,
+                (status, *permissions, payload.attribution_required,
+                 f"admin:{admin['id']} — {payload.reviewed_note}", license_id),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Pending license record not found")
+            _audit(cursor, admin["id"], "rights.license_record_reviewed", license_id,
+                   {"decision": payload.decision, "permissions": {
+                       "display": payload.allows_display, "download": payload.allows_download,
+                       "redistribution": payload.allows_redistribution,
+                       "training": payload.allows_training,
+                   }, "note": payload.reviewed_note})
+    return dict(row)
+
+
+@router.post("/admin/dictionary/sources", status_code=201)
+def create_dictionary_source(
+    payload: DictionarySourceInput,
+    admin: dict[str, Any] = Depends(require_roles("admin")),
+) -> dict[str, Any]:
+    """Register a bibliography/source record without implying that it is CPA or reusable."""
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            license_row = cursor.execute(
+                "SELECT id FROM licenses WHERE id = %s", (payload.license_id,)
+            ).fetchone()
+            if license_row is None:
+                raise HTTPException(status_code=422, detail="License record does not exist")
+            row = cursor.execute(
+                """
+                INSERT INTO dictionary_sources
+                  (title, bibliographic_citation, source_uri, license_id,
+                   language_scope, source_type)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, title, language_scope, source_type, license_id
+                """,
+                (payload.title, payload.bibliographic_citation, payload.source_uri,
+                 payload.license_id, payload.language_scope, payload.source_type),
+            ).fetchone()
+            _audit(cursor, admin["id"], "dictionary.source_registered", row["id"],
+                   {"language_scope": payload.language_scope, "source_type": payload.source_type})
+    return dict(row)
 
 
 @router.get("/dictionary/entries")
