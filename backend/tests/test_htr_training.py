@@ -25,10 +25,10 @@ def test_training_job_restricts_architecture_and_resources():
 
 def test_training_experiment_never_uses_held_out_test_split(tmp_path):
     job = {"architecture": "vgsl", "epochs": 24, "batch_size": 8, "seed": 17}
-    config = _experiment(job, tmp_path, tmp_path / "train.arrow", tmp_path / "validation.arrow")
+    config = _experiment(job, tmp_path, tmp_path / "train.lst", tmp_path / "validation.lst")
     train = config["train"]
-    assert train["training_data"] == [str(tmp_path / "train.arrow")]
-    assert train["evaluation_data"] == [str(tmp_path / "validation.arrow")]
+    assert train["training_data"] == [str(tmp_path / "train.lst")]
+    assert train["evaluation_data"] == [str(tmp_path / "validation.lst")]
     assert "test_data" not in train
     assert train["base_dir"] == "R"
     assert train["normalize_whitespace"] is False
@@ -104,4 +104,56 @@ def test_training_verifies_manifest_page_xml_and_image_hashes(tmp_path):
 
     (export / "validation/page_2.png").write_bytes(b"tampered")
     with pytest.raises(ValueError, match="page_image_integrity_failure"):
+        _verify_export(job, export.resolve())
+
+
+def test_training_rejects_page_xml_line_count_mismatch(tmp_path):
+    import hashlib
+
+    export = tmp_path / "export"
+    folder = export / "train"
+    folder.mkdir(parents=True)
+    (export / "validation").mkdir()
+    (export / "test").mkdir()
+    image = b"fake-image"
+    (folder / "page.png").write_bytes(image)
+    xml = (
+        '<PcGts xmlns="http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15">'
+        '<Page imageFilename="page.png"><TextRegion><TextLine/></TextRegion></Page>'
+        '</PcGts>'
+    ).encode()
+    (folder / "page.xml").write_bytes(xml)
+    for split in ("validation", "test"):
+        (export / split / "page.xml").write_text("<PcGts/>", encoding="utf-8")
+    (export / "DATA_RIGHTS.txt").write_text("PRIVATE", encoding="utf-8")
+    empty_xml = b"<PcGts/>"
+    manifest = {
+        "export_id": 3, "text_direction": "right-to-left", "item_count": 4,
+        "page_count": 3,
+        "splits": {
+            "train": ["train/page.xml"],
+            "validation": ["validation/page.xml"],
+            "test": ["test/page.xml"],
+        },
+        "items": [{
+            "page_xml": "train/page.xml", "split": "train", "manuscript_id": 1,
+            "line_count": 2, "page_xml_sha256": hashlib.sha256(xml).hexdigest(),
+            "image_sha256": hashlib.sha256(image).hexdigest(),
+        }, {
+            "page_xml": "validation/page.xml", "split": "validation", "manuscript_id": 2,
+            "line_count": 1, "page_xml_sha256": hashlib.sha256(empty_xml).hexdigest(),
+            "image_sha256": hashlib.sha256(image).hexdigest(),
+        }, {
+            "page_xml": "test/page.xml", "split": "test", "manuscript_id": 3,
+            "line_count": 1, "page_xml_sha256": hashlib.sha256(empty_xml).hexdigest(),
+            "image_sha256": hashlib.sha256(image).hexdigest(),
+        }],
+    }
+    manifest_bytes = json.dumps(manifest, sort_keys=True).encode()
+    (export / "manifest.json").write_bytes(manifest_bytes)
+    job = {
+        "dataset_export_id": 3, "item_count": 4,
+        "manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
+    }
+    with pytest.raises(ValueError, match="page_xml_line_count_mismatch"):
         _verify_export(job, export.resolve())
