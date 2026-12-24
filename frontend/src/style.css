@@ -52,3 +52,22 @@ main{max-width:1120px;margin:0 auto}.hero{padding:74px 0 35px}.eyebrow{margin:0 
 .admin-row span, .audit-row span { color: var(--muted, #77766f); font-size: .82rem; }
 .audit-row { align-items: flex-start; flex-direction: column; gap: 4px; }
 @media (max-width: 760px) { .admin-columns { grid-template-columns: 1fr; } .admin-row { align-items: flex-start; } }
+
+
+/* M3 dictionary editorial workspace */
+.dictionary-workflow{margin:34px 0;padding:28px;border:1px solid #e5e1d7;background:#fbfaf6}
+.workflow-form{display:grid;gap:10px;margin-top:14px}
+.workflow-form input,.workflow-form select,.workflow-form textarea{width:100%;min-width:0;border:1px solid #dedbd1;border-radius:4px;background:#fffefa;padding:11px 12px;color:#383a32;font-size:13px}
+.workflow-form textarea{min-height:76px;resize:vertical}
+.workflow-form button,.workflow-actions button{border:1px solid #8c7651;border-radius:4px;background:#8c7651;color:#fff;padding:10px 14px;font-size:12px;cursor:pointer}
+.workflow-form button:disabled{opacity:.45;cursor:not-allowed}
+.workflow-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.source-registration{margin-top:26px;padding-top:22px;border-top:1px solid #e7e3d9}
+.source-registration h3,.dictionary-workflow h3{font-family:"Amiri",serif;font-size:21px;font-weight:600;margin:0 0 12px}
+.workflow-actions{display:flex;gap:7px;flex-wrap:wrap}
+.workflow-actions .secondary-action{background:transparent;color:#76684e;border-color:#c9c0af}
+.review-entry{padding:17px 0;border-bottom:1px solid #e8e4db}
+.review-entry:last-child{border-bottom:0}
+.review-entry>p{font-size:13px;line-height:1.7;color:#656458}
+.dictionary-sense{padding:2px 0 10px}
+@media(max-width:720px){.dictionary-workflow{padding:18px}.workflow-grid{grid-template-columns:1fr}.workflow-actions{margin-top:8px}.admin-columns{grid-template-columns:1fr}}
