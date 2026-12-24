@@ -231,10 +231,15 @@ def get_research_manuscript(
         if row is None:
             raise HTTPException(status_code=404, detail="Manuscript not found")
         pages = connection.execute(
-            """SELECT id, page_label, folio_label, folio_side, sequence_number,
-                      media_type, width_px, height_px, license_id, storage_backend, record_status
-               FROM manuscript_pages WHERE manuscript_id = %s
-               ORDER BY sequence_number NULLS LAST, id""",
+            """SELECT p.id, p.page_label, p.folio_label, p.folio_side, p.sequence_number,
+                      p.media_type, p.width_px, p.height_px, p.license_id,
+                      p.storage_backend, p.record_status,
+                      l.review_status AS license_review_status,
+                      l.allows_display, l.allows_download
+               FROM manuscript_pages p
+               JOIN licenses l ON l.id = p.license_id
+               WHERE p.manuscript_id = %s
+               ORDER BY p.sequence_number NULLS LAST, p.id""",
             (manuscript_id,),
         ).fetchall()
     result = _dict(row)
