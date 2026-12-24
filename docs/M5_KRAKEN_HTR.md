@@ -78,10 +78,22 @@ Typical workflow after a rights-approved export:
 ketos compile -f xml -o train.arrow train/*.xml
 ketos compile -f xml -o validation.arrow validation/*.xml
 ketos compile -f xml -o test.arrow test/*.xml
+ketos train -f binary --base-dir R -u NFC --no-normalize-whitespace \
+  -t train.arrow -e validation.arrow -o checkpoints
+ketos test -f binary --base-dir R -u NFC --no-normalize-whitespace \
+  -m checkpoints/model_best.safetensors -e test.arrow
 ```
 
+The example uses right-to-left base direction and NFC as an explicit model-training
+normalization choice. The exported PAGE XML and stored scholarly transcription remain
+unchanged; the chosen normalization must be recorded with the model/evaluation. Before
+adopting NFC as the project's standard, compare it against NFD and no-normalization
+metrics on a reviewed pilot set, especially for Syriac combining marks and diacritics.
+
 Training/evaluation parameters and model artifacts must be recorded in a model card
-and the HTR model registry before any model can be marked validated.
+and the HTR model registry before any model can be marked validated. Kraken accepts
+PAGE XML as a source for segmentation and recognition training, and its test command
+reports CER, WER, and character-confusion information.
 
 ## Evaluation protocol
 
