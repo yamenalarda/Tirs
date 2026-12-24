@@ -140,7 +140,8 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                  AND cardinality(m.dialect_codes) > 0
                      AND NOT EXISTS (
                        SELECT 1 FROM unnest(m.dialect_codes) AS dialect(code)
-                       WHERE lower(dialect.code) NOT IN ('cpa', 'christian-palestinian-aramaic')
+                       WHERE dialect.code IS NULL
+                          OR lower(btrim(dialect.code)) NOT IN ('cpa', 'christian-palestinian-aramaic')
                    )
                  AND NOT EXISTS (
                      SELECT 1 FROM transcription_revisions newer
