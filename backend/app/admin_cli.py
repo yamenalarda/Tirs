@@ -70,7 +70,8 @@ def main() -> int:
                     cursor.execute(
                         """UPDATE users
                            SET password_hash = %s, role = 'admin', account_status = 'active',
-                               email_verified_at = COALESCE(email_verified_at, NOW())
+                               email_verified_at = COALESCE(email_verified_at, NOW()),
+                               updated_at = NOW()
                            WHERE id = %s""",
                         (password_hash, user_id),
                     )
