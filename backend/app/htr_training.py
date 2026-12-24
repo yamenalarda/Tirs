@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 from uuid import uuid4
@@ -185,7 +186,48 @@ def _verify_export(job: dict[str, Any], export_dir: Path) -> tuple[dict[str, Any
         raise ValueError("dataset_manifest_export_mismatch")
     if manifest.get("text_direction") != "right-to-left":
         raise ValueError("unexpected_dataset_text_direction")
-    return manifest, _safe_manifest_paths(export_dir, manifest)
+    if manifest.get("item_count") != job["item_count"]:
+        raise ValueError("dataset_manifest_line_count_mismatch")
+    split_paths = _safe_manifest_paths(export_dir, manifest)
+    items = manifest.get("items")
+    if not isinstance(items, list) or len(items) != manifest.get("page_count"):
+        raise ValueError("dataset_manifest_page_count_mismatch")
+    listed_paths = {path.relative_to(export_dir).as_posix()
+                    for paths in split_paths.values() for path in paths}
+    item_paths = set()
+    manuscript_splits: dict[int, str] = {}
+    total_lines = 0
+    namespace = "{http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15}"
+    for item in items:
+        relative_xml = item.get("page_xml")
+        split = item.get("split")
+        if not isinstance(relative_xml, str) or split not in split_paths:
+            raise ValueError("invalid_manifest_item")
+        if relative_xml in item_paths or relative_xml not in listed_paths:
+            raise ValueError("duplicate_or_unlisted_page_xml")
+        item_paths.add(relative_xml)
+        manuscript_id = int(item["manuscript_id"])
+        previous_split = manuscript_splits.setdefault(manuscript_id, split)
+        if previous_split != split:
+            raise ValueError("manuscript_split_leakage")
+        total_lines += int(item["line_count"])
+        xml_path = (export_dir / relative_xml).resolve()
+        if not xml_path.is_relative_to(export_dir) or _sha256(xml_path) != item["page_xml_sha256"]:
+            raise ValueError("page_xml_integrity_failure")
+        page_root = ET.parse(xml_path).getroot()
+        page_node = page_root.find(f".//{namespace}Page")
+        if page_node is None or not page_node.get("imageFilename"):
+            raise ValueError("page_xml_image_reference_missing")
+        image_path = (xml_path.parent / page_node.get("imageFilename")).resolve()
+        if not image_path.is_relative_to(export_dir) or not image_path.is_file():
+            raise ValueError("page_image_missing_or_outside_export")
+        if _sha256(image_path) != item["image_sha256"]:
+            raise ValueError("page_image_integrity_failure")
+    if item_paths != listed_paths or total_lines != job["item_count"]:
+        raise ValueError("dataset_manifest_contents_mismatch")
+    if not (export_dir / "DATA_RIGHTS.txt").is_file():
+        raise ValueError("dataset_rights_notice_missing")
+    return manifest, split_paths
 
 
 def _find_best_weights(checkpoint_dir: Path) -> Path:
