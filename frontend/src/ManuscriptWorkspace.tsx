@@ -43,7 +43,7 @@ const labels = {
     notes: "Private research notes", noteType: "Note type", noteBody: "Research note", saveNote: "Save private note",
     lineEditor: "Page line segmentation", choosePage: "Choose published page", lineNumber: "Line number",
     baseline: "Baseline JSON coordinates", polygon: "Polygon JSON coordinates", saveLine: "Submit geometry for review",
-    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
+    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", editGeometry: "Edit geometry", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
   },
   ar: {
     title: "M4 · مساحة أبحاث المخطوطات",
@@ -65,7 +65,7 @@ const labels = {
     notes: "ملاحظات بحثية خاصة", noteType: "نوع الملاحظة", noteBody: "الملاحظة البحثية", saveNote: "حفظ الملاحظة الخاصة",
     lineEditor: "تقسيم أسطر الصفحة", choosePage: "اختر صفحة منشورة", lineNumber: "رقم السطر",
     baseline: "إحداثيات خط الأساس بصيغة JSON", polygon: "إحداثيات المضلع بصيغة JSON", saveLine: "إرسال الهندسة للمراجعة",
-    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
+    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", editGeometry: "تعديل الهندسة", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
   },
 };
 
@@ -103,6 +103,7 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
   const [lineRows, setLineRows] = useState<LineRow[]>([]);
   const [userRole, setUserRole] = useState("");
   const [selectedLineId, setSelectedLineId] = useState("");
+  const [editingLineId, setEditingLineId] = useState("");
   const [revisionRows, setRevisionRows] = useState<TranscriptionRevision[]>([]);
   const [selectedRevisionId, setSelectedRevisionId] = useState("");
   const [transcriptionText, setTranscriptionText] = useState("");
@@ -289,12 +290,12 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
     try {
       const baseline = JSON.parse(baselineJson) as number[][];
       const polygon = JSON.parse(polygonJson) as number[][];
-      await request("/api/v1/research/pages/" + selectedPageId + "/lines", {
-        method: "POST", headers: { "Content-Type": "application/json" },
+      await request("/api/v1/research/pages/" + selectedPageId + "/lines" + (editingLineId ? "/" + editingLineId : ""), {
+        method: editingLineId ? "PUT" : "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ line_number: Number(lineNumber), baseline, polygon }),
       });
       setLineRows(await request<LineRow[]>("/api/v1/research/pages/" + selectedPageId + "/lines"));
-      setLineNumber(String(Number(lineNumber) + 1)); setMessage(t.created);
+      setEditingLineId(""); setLineNumber(String(Number(lineNumber) + 1)); setMessage(t.created);
     } catch (error) { setMessage(error instanceof Error ? error.message : t.error); }
     finally { setBusy(false); }
   }
@@ -398,7 +399,7 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
               <button disabled={busy || !selectedPageId}>{t.saveLine}</button>
             </form>
             <div className="admin-list">{lineRows.length ? lineRows.map(line=><article className="audit-row" key={line.id}>
-              <button type="button" className="secondary-action" onClick={()=>setSelectedLineId(String(line.id))}>Line {line.line_number} · {line.review_status} · Select</button>
+              <div className="workflow-actions"><button type="button" className="secondary-action" onClick={()=>setSelectedLineId(String(line.id))}>Line {line.line_number} · {line.review_status} · Select</button>{["draft","rejected"].includes(line.review_status) && <button type="button" className="secondary-action" onClick={()=>{setEditingLineId(String(line.id));setLineNumber(String(line.line_number));setBaselineJson(JSON.stringify(line.baseline));setPolygonJson(JSON.stringify(line.polygon));}}>{t.editGeometry}</button>}</div>
               <span>Baseline: {JSON.stringify(line.baseline)} · Polygon: {JSON.stringify(line.polygon)}</span>
               {(userRole==="expert" || userRole==="admin") && line.review_status==="draft" && <div className="workflow-actions"><button type="button" onClick={()=>request("/api/v1/expert/pages/"+selectedPageId+"/lines/"+line.id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision:"approve"})}).then(()=>request<LineRow[]>("/api/v1/research/pages/"+selectedPageId+"/lines").then(setLineRows)).catch(e=>setMessage(String(e)))}>{t.review}</button><button type="button" className="secondary-action" onClick={()=>request("/api/v1/expert/pages/"+selectedPageId+"/lines/"+line.id+"/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision:"reject"})}).then(()=>request<LineRow[]>("/api/v1/research/pages/"+selectedPageId+"/lines").then(setLineRows)).catch(e=>setMessage(String(e)))}>{t.reject}</button></div>}
             </article>) : <p className="muted">{t.noLines}</p>}</div>
