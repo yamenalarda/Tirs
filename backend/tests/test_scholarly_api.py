@@ -133,18 +133,32 @@ def test_transcriptions_are_limited_to_reviewed_text_and_displayable_pages(monke
 
 
 def test_dictionary_search_requires_verified_display_license(monkeypatch) -> None:
+    from app import dictionary
+
     calls = []
-    monkeypatch.setattr(
-        main, "_fetch_all",
-        lambda query, params=(): calls.append((query, params)) or [],
-    )
+
+    class FakeResult:
+        def fetchall(self):
+            return []
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def execute(self, query, params=()):
+            calls.append((query, params))
+            return FakeResult()
+
+    monkeypatch.setattr(dictionary, "_connect", lambda: FakeConnection())
     response = client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
     assert response.status_code == 200
-    assert calls[0][1] == ("%ܫܠܡܐ%", 25, 0)
-    assert "entry_license.review_status = 'verified'" in calls[0][0]
-    assert "entry_license.allows_display = TRUE" in calls[0][0]
-    assert "source_license.review_status = 'verified'" in calls[0][0]
-    assert "source_license.allows_display = TRUE" in calls[0][0]
+    assert calls[0][1] == ("CPA", "%ܫܠܡܐ%", 25, 0)
+    assert "de.entry_status = 'reviewed'" in calls[0][0]
+    assert "el.review_status = 'verified'" in calls[0][0]
+    assert "el.allows_display = TRUE" in calls[0][0]
 
 
 def test_dictionary_search_validates_query_length() -> None:
