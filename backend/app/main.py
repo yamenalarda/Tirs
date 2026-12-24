@@ -170,34 +170,6 @@ def list_reviewed_page_transcriptions(
     )
 
 
-@app.get("/api/v1/dictionary/entries", tags=["scholarly text"])
-def search_dictionary_entries(
-    q: str = Query(min_length=1, max_length=100),
-    limit: int = Query(default=25, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
-) -> list[dict[str, Any]]:
-    """Search only dictionary entries whose display rights have been verified."""
-    return _fetch_all(
-        """
-        SELECT de.id, de.lemma, de.normalized_lemma, de.language_code,
-               de.gloss, de.grammatical_note, ds.title AS source_title,
-               ds.bibliographic_citation, ds.source_uri
-        FROM dictionary_entries AS de
-        JOIN dictionary_sources AS ds ON ds.id = de.source_id
-        JOIN licenses AS entry_license ON entry_license.id = de.license_id
-        JOIN licenses AS source_license ON source_license.id = ds.license_id
-        WHERE entry_license.review_status = 'verified'
-          AND entry_license.allows_display = TRUE
-          AND source_license.review_status = 'verified'
-          AND source_license.allows_display = TRUE
-          AND de.normalized_lemma ILIKE %s
-        ORDER BY de.normalized_lemma, de.id
-        LIMIT %s OFFSET %s
-        """,
-        (f"%{q}%", limit, offset),
-    )
-
-
 @app.get(
     "/api/v1/transcription-revisions/{revision_id}/annotations",
     tags=["scholarly text"],
@@ -248,5 +220,7 @@ def list_open_bibliography(
 
 # Authentication routes are isolated from the public, license-filtered read API.
 from app.auth import router as auth_router  # noqa: E402
+from app.dictionary import router as dictionary_router  # noqa: E402
 
 app.include_router(auth_router)
+app.include_router(dictionary_router)

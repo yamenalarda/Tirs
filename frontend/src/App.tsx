@@ -7,7 +7,11 @@ type Source = { id: number; institution: string; collection_name?: string | null
 type Page = { id: number; source_id: number; page_label: string; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number };
 type Line = { id: number; page_id: number; line_number: number; baseline: number[][]; polygon: number[][] };
 type Transcription = { line_id: number; line_number: number; revision_id: number; revision_number: number; text_syriac: string; transliteration_ar?: string | null; transliteration_latn?: string | null; origin: string };
-type Entry = { id: number; lemma: string; normalized_lemma: string; language_code: string; gloss: string; grammatical_note?: string | null; source_title: string; bibliographic_citation: string; source_uri?: string | null };
+type Sense = { id?: number; sense_number: number; gloss: string; gloss_language: string; definition?: string | null; evidence_note?: string | null; license_id?: number; license_status?: string; allows_display?: boolean };
+type Entry = { id: number; lemma: string; normalized_lemma: string; language_code: string; dialect_code?: string; grammatical_note?: string | null; source_title: string; bibliographic_citation: string; source_uri?: string | null; senses?: Sense[]; submitted_by?: number; entry_license_status?: string; entry_allows_display?: boolean; source_license_status?: string; source_allows_display?: boolean };
+type RightsRecord = { id: number; license_code: string; name: string; rights_holder?: string | null; license_uri?: string | null; review_status: string; allows_display: boolean; allows_download: boolean; allows_redistribution: boolean; allows_training: boolean };
+type DictionarySource = { id: number; title: string; bibliographic_citation?: string; source_uri?: string | null; language_scope: string; source_type: string; license_id: number; license_name?: string; license_status?: string; allows_display?: boolean };
+type EligibleLicense = { id: number; license_code: string; name: string; attribution_required: boolean };
 type BibliographyItem = { id: number; title: string; creators: string; publisher: string; publication_date?: string | null; doi?: string | null; source_uri: string; license_name: string; license_uri: string; attribution_required: boolean; notes?: string | null };
 type AuthUser = { id: number; email: string; role: "researcher" | "expert" | "admin" };
 type AdminUser = { id: number; email: string; role: string; account_status: string; created_at: string };
@@ -32,7 +36,7 @@ const copy = {
     dimensions: "Dimensions", license: "License record", researchNote: "Research integrity",
     integrity: "Unreviewed readings, restricted images, and unverified dictionary material are not presented as scholarly evidence.",
     footer: "Tirs · Research platform · Metadata and text only; no manuscript images are hosted in this interface.",
-    account: "Research account", signIn: "Sign in", register: "Request researcher access", email: "Email address", password: "Password (12 characters minimum)", signOut: "Sign out", signedInAs: "Signed in as", pending: "Your account request was received. An administrator must approve it before you can sign in.", authError: "Authentication request failed.", adminTools: "Administration", accounts: "Accounts", audit: "Audit history", invite: "Invite expert or administrator", inviteEmail: "Invitee email", inviteExpert: "Expert", inviteAdmin: "Administrator", sendInvite: "Create invitation", invitationToken: "Single-use invitation token", activate: "Activate", suspend: "Suspend", noAccounts: "No accounts found.",
+    account: "Research account", signIn: "Sign in", register: "Request researcher access", email: "Email address", password: "Password (12 characters minimum)", signOut: "Sign out", signedInAs: "Signed in as", pending: "Your account request was received. An administrator must approve it before you can sign in.", authError: "Authentication request failed.", adminTools: "Administration", accounts: "Accounts", audit: "Audit history", invite: "Invite expert or administrator", inviteEmail: "Invitee email", inviteExpert: "Expert", inviteAdmin: "Administrator", sendInvite: "Create invitation", invitationToken: "Single-use invitation token", activate: "Activate", suspend: "Suspend", noAccounts: "No accounts found.", rights: "Rights & dictionary setup", rightsIntro: "Register rights evidence and dictionary sources. New records grant no permissions until reviewed.", newLicense: "Register rights record", licenseCode: "License code", licenseName: "License name", rightsHolder: "Rights holder", licenseUrl: "License / terms URL", create: "Create record", pendingRights: "Pending rights review", verifyDisplay: "Verify display permission", reject: "Reject", reviewNote: "Review note", newSource: "Register dictionary source", sourceTitle: "Source title",  sourceUrl: "Source URL", languageScope: "Language scope (use CPA only when explicitly supported)", sourceType: "Source type",  expertWorkspace: "Expert dictionary workspace", submitEntry: "Submit CPA entry for review", lemma: "Lemma (Syriac)", normalizedLemma: "Normalized lemma", languageCode: "Language code", grammaticalNote: "Grammatical note",  glossLanguage: "Gloss language", definition: "Definition", evidenceNote: "Evidence note / page reference", entryLicense: "Entry text rights", senseLicense: "Meaning rights", pendingReview: "Pending expert review", approve: "Approve", noPending: "No entries are waiting for review.", ownEntry: "You submitted this entry; independent review is required.", sourceRights: "Source rights", entryRights: "Entry rights", senseRights: "Sense rights", reviewedSenses: "Reviewed senses", noEligible: "No verified display license is available yet.",
   },
   ar: {
     eyebrow: "بحث رقمي · الآرامية الفلسطينية المسيحية",
@@ -52,7 +56,7 @@ const copy = {
     dimensions: "الأبعاد", license: "سجل الترخيص", researchNote: "النزاهة البحثية",
     integrity: "لا نعرض القراءات غير المراجعة أو الصور المقيدة أو المواد المعجمية غير الموثقة بوصفها أدلة علمية.",
     footer: "طِرْس · منصة بحثية · بيانات وصفية ونصوص فقط؛ لا تستضيف هذه الواجهة صور المخطوطات.",
-    account: "حساب الباحث", signIn: "تسجيل الدخول", register: "طلب حساب باحث", email: "البريد الإلكتروني", password: "كلمة المرور (12 حرفاً على الأقل)", signOut: "تسجيل الخروج", signedInAs: "تم تسجيل الدخول باسم", pending: "وصل طلب الحساب. يجب أن يوافق عليه المسؤول قبل أن تتمكن من تسجيل الدخول.", authError: "تعذر إتمام طلب المصادقة.", adminTools: "الإدارة", accounts: "الحسابات", audit: "سجل التدقيق", invite: "دعوة خبير أو مدير", inviteEmail: "بريد المدعو", inviteExpert: "خبير", inviteAdmin: "مدير", sendInvite: "إنشاء دعوة", invitationToken: "رمز دعوة لمرة واحدة", activate: "تفعيل", suspend: "تعليق", noAccounts: "لا توجد حسابات.",
+    account: "حساب الباحث", signIn: "تسجيل الدخول", register: "طلب حساب باحث", email: "البريد الإلكتروني", password: "كلمة المرور (12 حرفاً على الأقل)", signOut: "تسجيل الخروج", signedInAs: "تم تسجيل الدخول باسم", pending: "وصل طلب الحساب. يجب أن يوافق عليه المسؤول قبل أن تتمكن من تسجيل الدخول.", authError: "تعذر إتمام طلب المصادقة.", adminTools: "الإدارة", accounts: "الحسابات", audit: "سجل التدقيق", invite: "دعوة خبير أو مدير", inviteEmail: "بريد المدعو", inviteExpert: "خبير", inviteAdmin: "مدير", sendInvite: "إنشاء دعوة", invitationToken: "رمز دعوة لمرة واحدة", activate: "تفعيل", suspend: "تعليق", noAccounts: "لا توجد حسابات.", rights: "التراخيص وإعداد القاموس", rightsIntro: "سجّل أدلة الحقوق ومصادر القاموس. لا تمنح السجلات الجديدة أي أذونات قبل مراجعتها.", newLicense: "تسجيل سجل حقوق", licenseCode: "رمز الترخيص", licenseName: "اسم الترخيص", rightsHolder: "صاحب الحقوق", licenseUrl: "رابط الترخيص أو الشروط", create: "إنشاء السجل", pendingRights: "سجلات بانتظار مراجعة الحقوق", verifyDisplay: "توثيق إذن العرض", reject: "رفض", reviewNote: "ملاحظة المراجعة", newSource: "تسجيل مصدر معجمي", sourceTitle: "عنوان المصدر",  sourceUrl: "رابط المصدر", languageScope: "نطاق اللغة (استخدم CPA عند وجود سند صريح فقط)", sourceType: "نوع المصدر",  expertWorkspace: "مساحة عمل الخبير المعجمي", submitEntry: "إرسال مدخل CPA للمراجعة", lemma: "المدخل (بالسريانية)", normalizedLemma: "المدخل المعياري", languageCode: "رمز اللغة", grammaticalNote: "ملاحظة نحوية",  glossLanguage: "لغة المعنى", definition: "التعريف", evidenceNote: "ملاحظة الدليل / رقم الصفحة", entryLicense: "حقوق نص المدخل", senseLicense: "حقوق المعنى", pendingReview: "مداخل بانتظار مراجعة الخبير", approve: "موافقة", noPending: "لا توجد مداخل بانتظار المراجعة.", ownEntry: "أنت أرسلت هذا المدخل؛ يجب أن يراجعه خبير آخر.", sourceRights: "حقوق المصدر", entryRights: "حقوق المدخل", senseRights: "حقوق المعنى", reviewedSenses: "المعاني المراجعة", noEligible: "لا يوجد حالياً ترخيص عرض موثّق.",
   },
 };
 
@@ -94,6 +98,14 @@ export default function App() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"expert" | "admin">("expert");
   const [invitationToken, setInvitationToken] = useState("");
+  const [rightsRecords, setRightsRecords] = useState<RightsRecord[]>([]);
+  const [dictionarySources, setDictionarySources] = useState<DictionarySource[]>([]);
+  const [eligibleLicenses, setEligibleLicenses] = useState<EligibleLicense[]>([]);
+  const [pendingEntries, setPendingEntries] = useState<Entry[]>([]);
+  const [licenseForm, setLicenseForm] = useState({ license_code: "", name: "", rights_holder: "", license_uri: "", terms_note: "" });
+  const [sourceForm, setSourceForm] = useState({ title: "", bibliographic_citation: "", source_uri: "", license_id: "", language_scope: "unknown", source_type: "bibliographic" });
+  const [entryForm, setEntryForm] = useState({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: "en", definition: "", evidence_note: "" });
+  const [workflowMessage, setWorkflowMessage] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
 
@@ -151,6 +163,72 @@ export default function App() {
     if (authUser?.role !== "admin") return;
     refreshAdminData().catch(() => setAuthError(t.authError));
   }, [authUser, t.authError]);
+
+  async function refreshDictionaryWorkflow() {
+    const isAdmin = authUser?.role === "admin";
+    const [sourcesData, licensesData, entriesData, rightsData] = await Promise.all([
+      api<DictionarySource[]>(isAdmin ? "/api/v1/admin/dictionary/sources" : "/api/v1/expert/dictionary/sources"),
+      api<EligibleLicense[]>("/api/v1/dictionary/licenses/eligible"),
+      api<Entry[]>("/api/v1/expert/dictionary/entries"),
+      isAdmin ? api<RightsRecord[]>("/api/v1/admin/licenses") : Promise.resolve([] as RightsRecord[]),
+    ]);
+    setDictionarySources(sourcesData); setEligibleLicenses(licensesData);
+    setPendingEntries(entriesData); setRightsRecords(rightsData);
+  }
+
+  useEffect(() => {
+    if (authUser?.role !== "admin" && authUser?.role !== "expert") return;
+    refreshDictionaryWorkflow().catch(() => setWorkflowMessage(t.authError));
+  }, [authUser, t.authError]);
+
+  async function createRightsRecord(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setWorkflowMessage("");
+    try {
+      await api("/api/v1/admin/licenses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(licenseForm) });
+      setLicenseForm({ license_code: "", name: "", rights_holder: "", license_uri: "", terms_note: "" });
+      setWorkflowMessage(t.create); await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function decideRights(licenseId: number, decision: "verify" | "reject") {
+    const note = window.prompt(t.reviewNote, decision === "verify" ? "Rights evidence checked; display permitted." : "Rights could not be verified.");
+    if (!note || note.trim().length < 5) return;
+    try {
+      await api(`/api/v1/admin/licenses/${licenseId}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, allows_display: decision === "verify", allows_download: false, allows_redistribution: false, allows_training: false, attribution_required: true, reviewed_note: note.trim() }) });
+      await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function createDictionarySource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await api("/api/v1/admin/dictionary/sources", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...sourceForm, license_id: Number(sourceForm.license_id) }) });
+      setSourceForm({ title: "", bibliographic_citation: "", source_uri: "", license_id: "", language_scope: "unknown", source_type: "bibliographic" });
+      await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function submitCpaEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await api("/api/v1/expert/dictionary/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        source_id: Number(entryForm.source_id), license_id: Number(entryForm.license_id),
+        lemma: entryForm.lemma, normalized_lemma: entryForm.normalized_lemma,
+        language_code: entryForm.language_code, dialect_code: "CPA",
+        grammatical_note: entryForm.grammatical_note || null,
+        senses: [{ sense_number: 1, gloss: entryForm.gloss, gloss_language: entryForm.gloss_language, definition: entryForm.definition || null, evidence_note: entryForm.evidence_note || null, license_id: Number(entryForm.sense_license_id) }],
+      }) });
+      setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
+      setWorkflowMessage(t.pendingReview); await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function decideEntry(entryId: number, decision: "approve" | "reject") {
+    try {
+      await api(`/api/v1/expert/dictionary/entries/${entryId}/review?decision=${decision}`, { method: "POST" });
+      await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
 
   async function changeAccountStatus(userId: number, accountStatus: "active" | "suspended") {
     setAuthError("");
@@ -270,6 +348,62 @@ export default function App() {
           </div>
         </section>}
 
+        {(authUser?.role === "admin" || authUser?.role === "expert") && <section className="admin-panel dictionary-workflow">
+          <div className="section-heading"><div><p className="section-kicker">M3 · CPA LEXICON</p><h2>{authUser.role === "admin" ? t.rights : t.expertWorkspace}</h2></div></div>
+          {workflowMessage && <p className="account-message" role="status">{workflowMessage}</p>}
+          {authUser.role === "admin" && <>
+            <p className="section-description">{t.rightsIntro}</p>
+            <div className="admin-columns">
+              <section><h3>{t.newLicense}</h3><form className="workflow-form" onSubmit={createRightsRecord}>
+                <input required value={licenseForm.license_code} placeholder={t.licenseCode} onChange={e=>setLicenseForm({...licenseForm,license_code:e.target.value})}/>
+                <input required value={licenseForm.name} placeholder={t.licenseName} onChange={e=>setLicenseForm({...licenseForm,name:e.target.value})}/>
+                <input value={licenseForm.rights_holder} placeholder={t.rightsHolder} onChange={e=>setLicenseForm({...licenseForm,rights_holder:e.target.value})}/>
+                <input type="url" value={licenseForm.license_uri} placeholder={t.licenseUrl} onChange={e=>setLicenseForm({...licenseForm,license_uri:e.target.value})}/>
+                <textarea required value={licenseForm.terms_note} placeholder={t.reviewNote} onChange={e=>setLicenseForm({...licenseForm,terms_note:e.target.value})}/>
+                <button type="submit">{t.create}</button>
+              </form></section>
+              <section><h3>{t.pendingRights}</h3><div className="admin-list">{rightsRecords.filter(r=>r.review_status==="pending").map(r=><article className="admin-row" key={r.id}>
+                <div><strong>{r.name} · {r.license_code}</strong><span>{r.rights_holder || "—"} · #{r.id}</span></div>
+                <div className="workflow-actions"><button onClick={()=>decideRights(r.id,"verify")}>{t.verifyDisplay}</button><button className="secondary-action" onClick={()=>decideRights(r.id,"reject")}>{t.reject}</button></div>
+              </article>)}</div></section>
+            </div>
+            <section className="source-registration"><h3>{t.newSource}</h3><form className="workflow-form workflow-grid" onSubmit={createDictionarySource}>
+              <input required value={sourceForm.title} placeholder={t.sourceTitle} onChange={e=>setSourceForm({...sourceForm,title:e.target.value})}/>
+              <input required value={sourceForm.bibliographic_citation} placeholder={t.citation} onChange={e=>setSourceForm({...sourceForm,bibliographic_citation:e.target.value})}/>
+              <input type="url" value={sourceForm.source_uri} placeholder={t.sourceUrl} onChange={e=>setSourceForm({...sourceForm,source_uri:e.target.value})}/>
+              <select required value={sourceForm.license_id} onChange={e=>setSourceForm({...sourceForm,license_id:e.target.value})}><option value="">{t.license}</option>{rightsRecords.map(r=><option key={r.id} value={r.id}>{r.name} · {r.review_status}</option>)}</select>
+              <input value={sourceForm.language_scope} placeholder={t.languageScope} onChange={e=>setSourceForm({...sourceForm,language_scope:e.target.value})}/>
+              <input value={sourceForm.source_type} placeholder={t.sourceType} onChange={e=>setSourceForm({...sourceForm,source_type:e.target.value})}/>
+              <button type="submit">{t.create}</button>
+            </form></section>
+          </>}
+          {(authUser.role === "expert" || authUser.role === "admin") && <>
+            <section className="source-registration"><h3>{t.submitEntry}</h3>
+              <form className="workflow-form workflow-grid" onSubmit={submitCpaEntry}>
+                <input required value={entryForm.lemma} placeholder={t.lemma} onChange={e=>setEntryForm({...entryForm,lemma:e.target.value})}/>
+                <input required value={entryForm.normalized_lemma} placeholder={t.normalizedLemma} onChange={e=>setEntryForm({...entryForm,normalized_lemma:e.target.value})}/>
+                <input required value={entryForm.language_code} placeholder={t.languageCode} onChange={e=>setEntryForm({...entryForm,language_code:e.target.value})}/>
+                <select required value={entryForm.source_id} onChange={e=>setEntryForm({...entryForm,source_id:e.target.value})}><option value="">{t.source}</option>{dictionarySources.map(s=><option key={s.id} value={s.id}>{s.title} · {s.language_scope}</option>)}</select>
+                <select required value={entryForm.license_id} onChange={e=>setEntryForm({...entryForm,license_id:e.target.value})}><option value="">{t.entryLicense}</option>{eligibleLicenses.map(l=><option key={l.id} value={l.id}>{l.name} · #{l.id}</option>)}</select>\n                <select required value={entryForm.sense_license_id} onChange={e=>setEntryForm({...entryForm,sense_license_id:e.target.value})}><option value="">{t.senseLicense}</option>{eligibleLicenses.map(l=><option key={l.id} value={l.id}>{l.name} · #{l.id}</option>)}</select>
+                <input required value={entryForm.gloss} placeholder={t.gloss} onChange={e=>setEntryForm({...entryForm,gloss:e.target.value})}/>
+                <input required value={entryForm.gloss_language} placeholder={t.glossLanguage} onChange={e=>setEntryForm({...entryForm,gloss_language:e.target.value})}/>
+                <input value={entryForm.grammatical_note} placeholder={t.grammaticalNote} onChange={e=>setEntryForm({...entryForm,grammatical_note:e.target.value})}/>
+                <textarea value={entryForm.definition} placeholder={t.definition} onChange={e=>setEntryForm({...entryForm,definition:e.target.value})}/>
+                <textarea value={entryForm.evidence_note} placeholder={t.evidenceNote} onChange={e=>setEntryForm({...entryForm,evidence_note:e.target.value})}/>
+                <button type="submit" disabled={!dictionarySources.some(s=>s.id===Number(entryForm.source_id)&&s.language_scope.toUpperCase().includes("CPA")) || !eligibleLicenses.some(l=>l.id===Number(entryForm.license_id))}>{t.submitEntry}</button>
+              </form>
+              {eligibleLicenses.length===0 && <p className="muted">{t.noEligible}</p>}
+            </section>
+            <section className="source-registration"><h3>{t.pendingReview}</h3>
+              <div className="admin-list">{pendingEntries.length ? pendingEntries.map(entry=><article className="review-entry" key={entry.id}>
+                <div className="dictionary-head"><h3 lang="syc" dir="rtl">{entry.lemma}</h3><span>CPA · #{entry.id}</span></div>
+                <p>{entry.senses?.map(s=>s.gloss).join(" · ")}</p><p className="record-meta">{t.source}: {entry.source_title} · {entry.bibliographic_citation}</p>
+                <p className="record-meta">{t.entryRights}: {entry.entry_license_status} / {String(entry.entry_allows_display)} · {t.sourceRights}: {entry.source_license_status} / {String(entry.source_allows_display)} · {t.senseRights}: {entry.senses?.map(s=>s.license_status).join(", ")}</p>
+                {entry.submitted_by===authUser.id ? <p className="muted">{t.ownEntry}</p> : <div className="workflow-actions"><button onClick={()=>decideEntry(entry.id,"approve")}>{t.approve}</button><button className="secondary-action" onClick={()=>decideEntry(entry.id,"reject")}>{t.reject}</button></div>}
+              </article>) : <p className="muted">{t.noPending}</p>}</div>
+            </section>
+          </>}
+        </section>}
         <section className="workspace">
           <nav className="tabs" aria-label="Research sections">
             {tabs.map((item) => <button key={item.id} className={tab === item.id ? "tab active" : "tab"} onClick={() => { setSelectedPage(null); setTab(item.id); }}>{item.label}</button>)}
@@ -332,7 +466,7 @@ export default function App() {
 
               {!loading && !error && tab === "dictionary" && (entries.length ? <div className="dictionary-list">{entries.map((entry) => <article className="dictionary-card" key={entry.id}>
                 <div className="dictionary-head"><h3 lang="syc" dir="rtl">{entry.lemma}</h3><span>{entry.language_code}</span></div>
-                <p className="dictionary-gloss">{entry.gloss}</p>
+                {entry.senses?.map(s=><div className="dictionary-sense" key={s.id ?? s.sense_number}><p className="dictionary-gloss">{s.gloss}</p>{s.definition && <p className="record-meta">{s.definition}</p>}</div>)}
                 {entry.grammatical_note && <p className="record-meta">{entry.grammatical_note}</p>}
                 <p className="record-meta">{t.source}: {entry.source_title}</p><p className="citation">{entry.bibliographic_citation}</p>
               </article>)}</div> : query.trim() ? <p className="empty-state">{t.noEntries}</p> : <p className="empty-state">{t.empty}</p>)}

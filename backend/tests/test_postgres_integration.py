@@ -304,10 +304,11 @@ def test_dictionary_search_hides_unverified_or_non_displayable_licenses(postgres
             (source_visible, visible_license, source_hidden, hidden_license),
         )
 
+    # Legacy entries have no CPA dialect or independent expert review/sense records.
+    # Even when one attached license permits display, they remain unpublished.
     response = postgres_client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
     assert response.status_code == 200
-    assert len(response.json()) == 1
-    assert response.json()[0]["gloss"] == "synthetic test gloss"
+    assert response.json() == []
 
 
 def test_dictionary_entry_is_hidden_when_its_source_license_is_not_displayable(postgres_client):
@@ -551,3 +552,163 @@ def test_invitation_is_one_time_and_expired_tokens_are_rejected(postgres_client)
         "/api/v1/auth/accept-invitation",
         json={"token": expired["invitation_token"], "password": "Expired-Password-2026!"},
     ).status_code == 400
+
+
+def _create_expert(client, url: str, admin_headers: dict[str, str], email: str) -> dict[str, str]:
+    invitation = client.post(
+        "/api/v1/admin/invitations", headers=admin_headers,
+        json={"email": email, "role": "expert"},
+    )
+    assert invitation.status_code == 201
+    accepted = client.post(
+        "/api/v1/auth/accept-invitation",
+        json={"token": invitation.json()["invitation_token"],
+              "password": "Expert-Password-2026!"},
+    )
+    assert accepted.status_code == 201
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "Expert-Password-2026!"},
+    )
+    assert login.status_code == 200
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def test_cpa_dictionary_requires_independent_expert_review_and_verified_rights(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _create_admin(url)
+    admin_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": "Admin-Password-2026!"},
+    )
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+    expert_one = _create_expert(postgres_client, url, admin_headers, "lexicographer1@tirs.example.org")
+    expert_two = _create_expert(postgres_client, url, admin_headers, "lexicographer2@tirs.example.org")
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """
+            INSERT INTO licenses
+              (license_code, name, allows_display, review_status, reviewed_by, reviewed_at)
+            VALUES ('CPA-DICT-OPEN', 'Test dictionary permission', TRUE,
+                    'verified', 'rights-review-test', NOW())
+            RETURNING id
+            """
+        ).fetchone()[0]
+        source_id = connection.execute(
+            """
+            INSERT INTO dictionary_sources
+              (title, bibliographic_citation, source_uri, license_id, language_scope)
+            VALUES ('CPA test lexicon', 'Synthetic integration fixture',
+                    'https://example.org/test-lexicon', %s, 'CPA')
+            RETURNING id
+            """,
+            (license_id,),
+        ).fetchone()[0]
+
+    payload = {
+        "source_id": source_id, "license_id": license_id,
+        "lemma": "ܬܣܛ", "normalized_lemma": "ܬܣܛ",
+        "language_code": "en", "dialect_code": "CPA",
+        "senses": [{
+            "sense_number": 1, "gloss": "synthetic test gloss",
+            "gloss_language": "en", "definition": "Test-only fixture; not a real lexical claim.",
+            "license_id": license_id,
+        }],
+    }
+    submitted = postgres_client.post(
+        "/api/v1/expert/dictionary/entries", headers=expert_one, json=payload,
+    )
+    assert submitted.status_code == 201
+    entry_id = submitted.json()["id"]
+    assert submitted.json()["status"] == "pending_review"
+
+    hidden = postgres_client.get("/api/v1/dictionary/entries?q=ܬܣܛ&dialect=CPA")
+    assert hidden.status_code == 200
+    assert hidden.json() == []
+
+    self_review = postgres_client.post(
+        f"/api/v1/expert/dictionary/entries/{entry_id}/review?decision=approve",
+        headers=expert_one,
+    )
+    assert self_review.status_code == 403
+
+    approved = postgres_client.post(
+        f"/api/v1/expert/dictionary/entries/{entry_id}/review?decision=approve",
+        headers=expert_two,
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "reviewed"
+
+    visible = postgres_client.get("/api/v1/dictionary/entries?q=ܬܣܛ&dialect=CPA")
+    assert visible.status_code == 200
+    assert len(visible.json()) == 1
+    assert visible.json()[0]["senses"][0]["gloss"] == "synthetic test gloss"
+
+
+def test_admin_registers_rights_and_dictionary_sources_without_granting_default_access(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _create_admin(url)
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": "Admin-Password-2026!"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    created = postgres_client.post(
+        "/api/v1/admin/licenses", headers=headers,
+        json={
+            "license_code": "CPA-PENDING-RIGHTS",
+            "name": "Pending dictionary rights",
+            "rights_holder": "Test rights holder",
+            "terms_note": "Test-only pending rights assessment",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["review_status"] == "pending"
+    assert created.json()["allows_display"] is False
+    assert created.json()["allows_training"] is False
+
+    reviewed = postgres_client.post(
+        f"/api/v1/admin/licenses/{created.json()['id']}/review",
+        headers=headers,
+        json={
+            "decision": "verify", "allows_display": True,
+            "allows_download": False, "allows_redistribution": False,
+            "allows_training": False, "attribution_required": True,
+            "reviewed_note": "Integration fixture confirms display-only scope.",
+        },
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "verified"
+    assert reviewed.json()["allows_display"] is True
+    assert reviewed.json()["allows_training"] is False
+
+    source = postgres_client.post(
+        "/api/v1/admin/dictionary/sources", headers=headers,
+        json={
+            "title": "CPA source fixture",
+            "bibliographic_citation": "Synthetic integration fixture",
+            "source_uri": "https://example.org/cpa-fixture",
+            "license_id": created.json()["id"],
+            "language_scope": "CPA",
+            "source_type": "lexicon",
+        },
+    )
+    assert source.status_code == 201
+    assert source.json()["language_scope"] == "CPA"
+
+    invalid_scope = postgres_client.post(
+        "/api/v1/admin/licenses", headers=headers,
+        json={"license_code": "CPA-REJECTED", "name": "Rejected rights fixture"},
+    )
+    assert invalid_scope.status_code == 201
+    rejected = postgres_client.post(
+        f"/api/v1/admin/licenses/{invalid_scope.json()['id']}/review",
+        headers=headers,
+        json={
+            "decision": "reject", "allows_display": True,
+            "reviewed_note": "Rejected fixture must not grant permissions.",
+        },
+    )
+    assert rejected.status_code == 422
