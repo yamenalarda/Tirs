@@ -1400,6 +1400,12 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
     assert revision[4] == [0.8, 0.9]
     assert revision[5] == [[0, 10], [10, 20]]
     assert revision[6] == "mean_kraken_decoder_output_confidence_uncalibrated"
+    research_rows = postgres_client.get(
+        f"/api/v1/research/lines/{line_id}/transcriptions", headers=admin_headers
+    )
+    assert research_rows.status_code == 200
+    assert research_rows.json()[0]["htr_raw_confidences"] == [0.8, 0.9]
+    assert research_rows.json()[0]["htr_confidence_method"] == "mean_kraken_decoder_output_confidence_uncalibrated"
     public_text = postgres_client.get(
         f"/api/v1/manuscript-pages/{page_id}/transcriptions"
     )
