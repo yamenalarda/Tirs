@@ -1,8 +1,9 @@
 """Focused unit tests for HTR registry input and split invariants."""
 import pytest
+from fastapi import HTTPException
 from pydantic import ValidationError
 
-from app.htr_registry import EvaluationJobInput, ModelEvaluationInput, ModelRegistrationInput
+from app.htr_registry import EvaluationJobInput, ModelEvaluationInput, ModelRegistrationInput, record_htr_model_evaluation
 
 
 def test_model_registration_requires_sha256_and_artifact_license():
@@ -67,3 +68,15 @@ def test_server_evaluation_requires_a_positive_dataset_id():
     with pytest.raises(ValidationError):
         EvaluationJobInput(evaluation_export_id=0)
     assert EvaluationJobInput(evaluation_export_id=4).evaluation_export_id == 4
+
+
+def test_manual_metric_submission_is_disabled():
+    payload = ModelEvaluationInput(
+        evaluation_export_id=2, cer=0.1, wer=0.2, line_count=10,
+        character_count=100, word_count=20, report_sha256="a" * 64,
+        unicode_normalization="none", whitespace_policy="Unicode whitespace",
+        evaluation_method="Manual entry",
+    )
+    with pytest.raises(HTTPException) as error:
+        record_htr_model_evaluation(1, payload)
+    assert error.value.status_code == 410
