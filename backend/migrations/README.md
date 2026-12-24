@@ -201,3 +201,11 @@ is retained if a model is later revoked because its training rights are withdraw
 private model artifact keys, and a durable inference job queue. Existing licenses
 default to no processing permission. Rights revocation invalidates queued/running
 jobs. The worker re-checks rights before committing any unreviewed HTR revisions.
+
+
+## Migration 011 — processing rights and private HTR inference
+
+`011_m5_htr_inference.sql` adds a separate `allows_processing` permission,
+private model artifact keys, and a durable inference job queue. Existing licenses
+default to no processing permission. Rights revocation invalidates queued/running
+jobs. The worker re-checks rights before committing any unreviewed HTR revisions.
