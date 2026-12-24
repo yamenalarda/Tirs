@@ -95,3 +95,25 @@ edge/API rate limiter for registration and login, monitoring and backups, and
 a verified email-delivery workflow before opening account creation to the
 public internet. Invitation delivery is manual in this milestone; share
 single-use tokens only through a secure channel.
+
+
+## Migration 005 — CPA dictionary editorial workflow
+
+`005_cpa_dictionary_workflow.sql` adds explicit language-scope metadata to
+dictionary sources, dialect and editorial status to entries, sense-level
+definitions with independent license records, and reviewed lemma variants.
+Existing entries are retained but default to `unknown` dialect and `pending`
+status; they are not silently reclassified as CPA or published.
+
+The API supports administrator-managed pending rights records and dictionary
+sources, expert/admin submission of CPA entries, independent expert review,
+and public search of reviewed CPA entries only. An entry cannot be approved
+by its submitter. Approval requires verified display permission for the entry,
+its source, and every sense. Rights records begin with all permissions denied.
+No dictionary entries or lexical meanings are seeded by this migration.
+
+A source must explicitly declare `CPA` or `Christian Palestinian Aramaic`
+in its language scope before it can be used to submit a CPA entry. Other
+Aramaic varieties must remain separately identified. Public search is
+read-only; this milestone does not enable bulk imports, scraping, model
+training, or automatic lexical inference.
