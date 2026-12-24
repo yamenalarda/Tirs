@@ -316,7 +316,7 @@ export default function App() {
           <p className="eyebrow">{t.eyebrow}</p>
           <div className="hero-row">
             <div><h1>{t.title}<span className="title-dot">.</span></h1><p className="hero-subtitle">{t.subtitle}</p></div>
-            <div className="hero-seal"><img src="/tirs-manuscript.png" alt="Syriac manuscript illumination and writing" /></div>
+            <figure className="hero-image"><img className="hero-manuscript" src="/tirs-manuscript.png" alt="Syriac manuscript page with Syriac writing and illumination" /></figure>
           </div>
           <div className="hero-rule"><span /></div>
         </section>
