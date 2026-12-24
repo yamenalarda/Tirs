@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import _audit, _connect, require_roles
+from app.htr_storage import purge_export
 
 router = APIRouter(prefix="/api/v1", tags=["handwritten text recognition"])
 EXPERT_ROLES = ("expert", "admin")
@@ -20,6 +21,22 @@ class TrainingApprovalInput(BaseModel):
 class DatasetExportInput(BaseModel):
     dataset_name: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     dataset_version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+
+
+
+def _purge_revoked_export(cursor, export_id: int, export_key: str | None) -> bool:
+    if not export_key:
+        return True
+    try:
+        purge_export(export_key)
+    except (OSError, ValueError):
+        return False
+    cursor.execute(
+        """UPDATE htr_dataset_exports SET export_key = NULL, purged_at = NOW()
+           WHERE id = %s AND status = 'revoked' AND export_key = %s""",
+        (export_id, export_key),
+    )
+    return True
 
 
 def _split_for_manuscript(manuscript_id: int) -> str:
@@ -108,9 +125,18 @@ def revoke_revision_training_approval(
             ).fetchone()
             if row is None:
                 raise HTTPException(status_code=404, detail="Active training approval not found")
+            affected = cursor.execute(
+                """SELECT id, export_key FROM htr_dataset_exports
+                   WHERE status = 'revoked' AND id IN (
+                     SELECT export_id FROM htr_dataset_export_items WHERE revision_id = %s
+                   )""",
+                (revision_id,),
+            ).fetchall()
+            purged = sum(_purge_revoked_export(cursor, item["id"], item["export_key"]) for item in affected)
             _audit(cursor, user["id"], "htr.training_approval_revoked", None,
-                   {"revision_id": revision_id})
-    return dict(row)
+                   {"revision_id": revision_id, "affected_exports": len(affected),
+                    "purged_exports": purged})
+    return {**dict(row), "affected_exports": len(affected), "purged_exports": purged}
 
 
 @router.post("/expert/htr/datasets", status_code=201)
@@ -208,11 +234,12 @@ def revoke_htr_dataset_snapshot(
             row = cursor.execute(
                 """UPDATE htr_dataset_exports SET status = 'revoked'
                    WHERE id = %s AND status IN ('prepared', 'exported')
-                   RETURNING id, dataset_name, dataset_version, status""",
+                   RETURNING id, dataset_name, dataset_version, status, export_key""",
                 (export_id,),
             ).fetchone()
             if row is None:
                 raise HTTPException(status_code=404, detail="Active HTR dataset snapshot not found")
+            purged = _purge_revoked_export(cursor, row["id"], row["export_key"])
             _audit(cursor, user["id"], "htr.dataset_snapshot_revoked", None,
-                   {"dataset_export_id": export_id})
-    return dict(row)
+                   {"dataset_export_id": export_id, "purged": purged})
+    return {key: row[key] for key in ("id", "dataset_name", "dataset_version", "status")} | {"purged": purged}
