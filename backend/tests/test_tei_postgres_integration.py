@@ -231,10 +231,10 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
         assert eligible is not None
         first_event_id = eligible["approval_event_id"]
 
-        export_id = connection.execute(
+        first_export_id = connection.execute(
             """INSERT INTO htr_dataset_exports
                (dataset_name, dataset_version, created_by, item_count)
-               VALUES ('m10-synthetic', '1', %s, 1) RETURNING id""",
+               VALUES ('m10-synthetic-first', '1', %s, 1) RETURNING id""",
             (approver_id,),
         ).fetchone()["id"]
         connection.execute(
@@ -243,7 +243,49 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                 training_approval_event_id, approval_snapshot_sha256,
                 page_id, license_id, transcription_license_id, image_sha256, split)
                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'train')""",
-            (export_id, revision_id, approval_id, first_event_id, digest,
+            (first_export_id, revision_id, approval_id, first_event_id, digest,
+             page_id, page_license, text_license, "b" * 64),
+        )
+
+        # A re-approval is a new event and cannot reactivate a snapshot tied to the old event.
+        connection.execute(
+            """UPDATE expert_training_approvals
+               SET approval_status = 'revoked', revoked_at = NOW()
+               WHERE id = %s""",
+            (approval_id,),
+        )
+        assert connection.execute(
+            "SELECT status FROM htr_dataset_exports WHERE id = %s", (first_export_id,)
+        ).fetchone()["status"] == "revoked"
+        connection.execute(
+            """UPDATE expert_training_approvals
+               SET approval_status = 'active', revoked_at = NULL, approved_at = NOW(),
+                   approval_note = 'Synthetic independent re-approval'
+               WHERE id = %s""",
+            (approval_id,),
+        )
+        latest = connection.execute(
+            "SELECT approval_event_id FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchone()
+        assert latest is not None and latest["approval_event_id"] != first_event_id
+        assert connection.execute(
+            "SELECT status FROM htr_dataset_exports WHERE id = %s", (first_export_id,)
+        ).fetchone()["status"] == "revoked"
+
+        second_export_id = connection.execute(
+            """INSERT INTO htr_dataset_exports
+               (dataset_name, dataset_version, created_by, item_count)
+               VALUES ('m10-synthetic-second', '1', %s, 1) RETURNING id""",
+            (approver_id,),
+        ).fetchone()["id"]
+        connection.execute(
+            """INSERT INTO htr_dataset_export_items
+               (export_id, revision_id, training_approval_id,
+                training_approval_event_id, approval_snapshot_sha256,
+                page_id, license_id, transcription_license_id, image_sha256, split)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'train')""",
+            (second_export_id, revision_id, approval_id, latest["approval_event_id"], digest,
              page_id, page_license, text_license, "b" * 64),
         )
         connection.execute(
@@ -252,7 +294,7 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                 artifact_license, training_export_id, created_by)
                VALUES ('m10-synthetic-model', '0.1', '7.3.0', %s,
                        'synthetic-only', %s, %s)""",
-            ("d" * 64, export_id, approver_id),
+            ("d" * 64, second_export_id, approver_id),
         )
         connection.execute(
             """INSERT INTO htr_training_jobs
@@ -260,7 +302,7 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                 artifact_license, architecture, epochs, batch_size, seed)
                VALUES (%s, %s, 'm10-synthetic-job', '0.1',
                        'synthetic-only', 'vgsl', 1, 1, 7)""",
-            (export_id, approver_id),
+            (second_export_id, approver_id),
         )
 
         # Withdrawing the text license must cascade just like withdrawing the image license.
@@ -269,28 +311,22 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
             (text_license,),
         )
         assert connection.execute(
-            "SELECT status FROM htr_dataset_exports WHERE id = %s", (export_id,)
+            "SELECT status FROM htr_dataset_exports WHERE id = %s", (second_export_id,)
         ).fetchone()["status"] == "revoked"
         assert connection.execute(
-            "SELECT status FROM htr_models WHERE training_export_id = %s", (export_id,)
+            "SELECT status FROM htr_models WHERE training_export_id = %s", (second_export_id,)
         ).fetchone()["status"] == "revoked"
         assert connection.execute(
-            "SELECT status FROM htr_training_jobs WHERE dataset_export_id = %s", (export_id,)
+            "SELECT status FROM htr_training_jobs WHERE dataset_export_id = %s", (second_export_id,)
         ).fetchone()["status"] == "revoked"
 
-        connection.execute(
-            """UPDATE expert_training_approvals
-               SET approval_status = 'revoked', revoked_at = NOW()
-               WHERE id = %s""",
-            (approval_id,),
-        )
         events = connection.execute(
             """SELECT event_type, approval_status FROM htr_training_approval_events
                WHERE approval_id = %s ORDER BY id""",
             (approval_id,),
         ).fetchall()
         assert [(row["event_type"], row["approval_status"]) for row in events] == [
-            ("approved", "active"), ("revoked", "revoked")
+            ("approved", "active"), ("revoked", "revoked"), ("reapproved", "active")
         ]
         assert connection.execute(
             "SELECT 1 FROM training_eligible_revisions WHERE revision_id = %s",
