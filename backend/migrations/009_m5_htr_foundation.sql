@@ -51,6 +51,9 @@ CREATE TABLE htr_dataset_exports (
     manifest_sha256 CHAR(64)
       CHECK (manifest_sha256 IS NULL OR manifest_sha256 ~ '^[0-9a-f]{64}$'),
     export_metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    export_key TEXT CHECK (export_key IS NULL OR
+      (export_key !~ '(^/|(^|/)\\.\\.(/|$))')),
+    purged_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     exported_at TIMESTAMPTZ,
     UNIQUE (dataset_name, dataset_version)
@@ -109,3 +112,59 @@ ALTER TABLE transcription_revisions
 CREATE INDEX IF NOT EXISTS transcription_revisions_htr_model_idx
     ON transcription_revisions (htr_model_id, created_at DESC)
     WHERE htr_model_id IS NOT NULL;
+
+
+-- Revoke derived datasets when either the exact training approval or the
+-- underlying license loses training permission. Model artifacts trained from
+-- a revoked export are marked revoked as well.
+CREATE OR REPLACE FUNCTION revoke_htr_exports_for_approval()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.approval_status = 'revoked' AND OLD.approval_status <> 'revoked' THEN
+        UPDATE htr_dataset_exports e
+        SET status = 'revoked'
+        FROM htr_dataset_export_items i
+        WHERE i.export_id = e.id AND i.revision_id = NEW.revision_id
+          AND e.status IN ('prepared', 'exported');
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER expert_training_approval_revokes_htr_exports
+AFTER UPDATE OF approval_status ON expert_training_approvals
+FOR EACH ROW EXECUTE FUNCTION revoke_htr_exports_for_approval();
+
+CREATE OR REPLACE FUNCTION revoke_htr_exports_for_license()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF OLD.allows_training = TRUE AND
+       (NEW.allows_training = FALSE OR NEW.review_status <> 'verified') THEN
+        UPDATE htr_dataset_exports e
+        SET status = 'revoked'
+        FROM htr_dataset_export_items i
+        WHERE i.export_id = e.id AND i.license_id = NEW.id
+          AND e.status IN ('prepared', 'exported');
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER license_training_rights_revoke_htr_exports
+AFTER UPDATE OF allows_training, review_status ON licenses
+FOR EACH ROW EXECUTE FUNCTION revoke_htr_exports_for_license();
+
+CREATE OR REPLACE FUNCTION revoke_htr_models_for_export()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.status = 'revoked' AND OLD.status <> 'revoked' THEN
+        UPDATE htr_models SET status = 'revoked'
+        WHERE training_export_id = NEW.id AND status <> 'revoked';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER htr_export_revokes_derived_models
+AFTER UPDATE OF status ON htr_dataset_exports
+FOR EACH ROW EXECUTE FUNCTION revoke_htr_models_for_export();
