@@ -223,3 +223,14 @@ permission is currently verified and queues inference against validated models.
 Job status and generated draft revision IDs are visible for follow-up review.
 The interface is available in English and Arabic. It does not expose model
 artifacts or unreviewed predictions publicly.
+
+
+## M5 phase 5 — raw confidence provenance
+
+Inference revisions now preserve Kraken's raw decoder-output confidence sequence,
+the associated cut geometry, and the method used to compute a simple mean summary.
+The UI labels these values as raw and uncalibrated. Kraken's output units are not
+assumed to align one-to-one with Unicode code points, particularly for scripts
+with combining marks. No calibration curve, confidence threshold, or scholarly
+certainty label is inferred from these raw values. A separate calibration study
+requires a representative, independently reviewed CPA test corpus.
