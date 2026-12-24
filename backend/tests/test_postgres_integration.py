@@ -763,7 +763,7 @@ def test_m4_manuscript_upload_stays_private_until_verified_and_expert_published(
                RETURNING id"""
         ).fetchone()[0]
 
-    image = b"\\x89PNG\\r\\n\\x1a\\nM4 synthetic image fixture"
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M4 synthetic image fixture"
     uploaded = postgres_client.post(
         f"/api/v1/research/manuscripts/{manuscript_id}/pages",
         headers=headers,
@@ -851,7 +851,7 @@ def test_m4_private_notes_and_independently_reviewed_line_geometry(postgres_clie
                RETURNING id"""
         ).fetchone()[0]
 
-    image = b"\\x89PNG\\r\\n\\x1a\\nM4 line editor fixture"
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M4 line editor fixture"
     uploaded = postgres_client.post(
         f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
         headers=admin_headers,
