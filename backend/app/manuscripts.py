@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, HttpUrl
 
 from app.auth import _audit, _connect, require_roles
 from app.storage import get_storage_backend
+from app.storage_quota import check_upload_capacity, record_storage_snapshot, reserve_egress
 
 router = APIRouter(prefix="/api/v1", tags=["manuscript research"])
 RESEARCH_ROLES = ("researcher", "expert", "admin")
@@ -266,12 +267,8 @@ async def upload_manuscript_page(
         raise HTTPException(status_code=415, detail="Unsupported or invalid image format")
     _, media_type, suffix = signature
     original_filename = Path(file.filename or "manuscript-image").name[:255]
-    try:
-        storage = get_storage_backend()
-        object_key = storage.put(content, suffix)
-    except (OSError, ValueError, RuntimeError) as exc:
-        raise HTTPException(status_code=503, detail="Image storage is unavailable") from exc
-
+    storage = get_storage_backend()
+    object_key = None
     try:
         with _connect() as connection:
             with connection.cursor() as cursor:
@@ -297,6 +294,12 @@ async def upload_manuscript_page(
                 ).fetchone()
                 if license_row is None:
                     raise HTTPException(status_code=422, detail="License record does not exist")
+                if storage.backend_name == "b2":
+                    check_upload_capacity(cursor, len(content))
+                try:
+                    object_key = storage.put(content, suffix)
+                except (OSError, ValueError, RuntimeError) as exc:
+                    raise HTTPException(status_code=503, detail="Image storage is unavailable") from exc
                 source = cursor.execute(
                     """INSERT INTO archival_sources
                        (institution, collection_name, shelfmark, title, notes)
@@ -320,6 +323,8 @@ async def upload_manuscript_page(
                      hashlib.sha256(content).hexdigest(), media_type, len(content),
                      original_filename, user["id"], storage.backend_name, license_id),
                 ).fetchone()
+                if storage.backend_name == "b2":
+                    record_storage_snapshot(cursor)
                 cursor.execute(
                     "UPDATE manuscripts SET updated_by = %s, updated_at = NOW() WHERE id = %s",
                     (user["id"], manuscript_id),
@@ -330,10 +335,11 @@ async def upload_manuscript_page(
                         "sha256": hashlib.sha256(content).hexdigest()})
         return _dict(page)
     except Exception:
-        try:
-            storage.delete(object_key)
-        except (OSError, ValueError, RuntimeError):
-            pass
+        if object_key is not None:
+            try:
+                storage.delete(object_key)
+            except (OSError, ValueError, RuntimeError):
+                pass
         raise
 
 
@@ -382,10 +388,12 @@ def publish_manuscript(
 def get_manuscript_page_image(page_id: int):
     with _connect() as connection:
         page = connection.execute(
-            """SELECT id, image_object_key, storage_backend, media_type
+            """SELECT id, image_object_key, storage_backend, media_type, image_bytes
                FROM displayable_manuscript_pages WHERE id = %s""",
             (page_id,),
         ).fetchone()
+        if page is not None and page["storage_backend"] == "b2":
+            reserve_egress(connection, int(page["image_bytes"]))
     if page is None:
         raise HTTPException(status_code=404, detail="Manuscript image not found")
     try:
@@ -404,17 +412,19 @@ def download_manuscript_page_image(page_id: int):
     with _connect() as connection:
         page = connection.execute(
             """SELECT p.id, p.image_object_key, p.storage_backend, p.media_type,
-                      l.allows_download
+                      p.image_bytes, l.allows_download
                FROM manuscript_pages p
                JOIN licenses l ON l.id = p.license_id
                WHERE p.id = %s AND p.record_status = 'published'
                  AND l.review_status = 'verified' AND l.allows_download = TRUE""",
             (page_id,),
         ).fetchone()
+        if page is not None and page["storage_backend"] == "b2":
+            reserve_egress(connection.cursor(), int(page["image_bytes"]))
     if page is None:
         raise HTTPException(status_code=404, detail="Download is not permitted for this manuscript page")
     try:
-        content = get_storage_backend().read(page["image_object_key"])
+        content = get_storage_backend(page["storage_backend"]).read(page["image_object_key"])
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Manuscript image not found") from exc
     except (OSError, ValueError, RuntimeError) as exc:

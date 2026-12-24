@@ -1,4 +1,4 @@
-"""Private manuscript image storage with local and Cloudflare R2 adapters."""
+"""Private manuscript image storage with local and Backblaze B2 adapters."""
 from __future__ import annotations
 
 import os
@@ -82,33 +82,33 @@ class UnavailableStorageBackend(StorageBackend):
         self._unavailable()
 
 
-class CloudflareR2StorageBackend(StorageBackend):
-    """S3-compatible private object storage backed by Cloudflare R2."""
+class BackblazeB2StorageBackend(StorageBackend):
+    """S3-compatible private object storage backed by Backblaze B2."""
 
-    backend_name = "r2"
+    backend_name = "b2"
 
     def __init__(self, client: Any | None = None) -> None:
-        account_id = os.environ.get("TIRS_R2_ACCOUNT_ID", "").strip()
-        access_key = os.environ.get("TIRS_R2_ACCESS_KEY_ID", "").strip()
-        secret_key = os.environ.get("TIRS_R2_SECRET_ACCESS_KEY", "").strip()
-        self.bucket = os.environ.get("TIRS_R2_BUCKET", "").strip()
-        if not all((account_id, access_key, secret_key, self.bucket)):
+        self.endpoint_url = os.environ.get("TIRS_B2_ENDPOINT_URL", "").strip()
+        self.region = os.environ.get("TIRS_B2_REGION", "").strip()
+        access_key = os.environ.get("TIRS_B2_ACCESS_KEY_ID", "").strip()
+        secret_key = os.environ.get("TIRS_B2_SECRET_ACCESS_KEY", "").strip()
+        self.bucket = os.environ.get("TIRS_B2_BUCKET", "").strip()
+        if not all((self.endpoint_url, self.region, access_key, secret_key, self.bucket)):
             raise RuntimeError(
-                "R2 storage requires TIRS_R2_ACCOUNT_ID, TIRS_R2_ACCESS_KEY_ID, "
-                "TIRS_R2_SECRET_ACCESS_KEY, and TIRS_R2_BUCKET."
+                "B2 storage requires TIRS_B2_ENDPOINT_URL, TIRS_B2_REGION, "
+                "TIRS_B2_ACCESS_KEY_ID, TIRS_B2_SECRET_ACCESS_KEY, and TIRS_B2_BUCKET."
             )
-        self.endpoint_url = f"https://{account_id}.r2.cloudflarestorage.com"
         if client is None:
             try:
                 import boto3
             except ImportError as exc:
-                raise RuntimeError("Install the boto3 dependency to use R2 storage.") from exc
+                raise RuntimeError("Install the boto3 dependency to use B2 storage.") from exc
             client = boto3.client(
                 "s3",
                 endpoint_url=self.endpoint_url,
                 aws_access_key_id=access_key,
                 aws_secret_access_key=secret_key,
-                region_name="auto",
+                region_name=self.region,
             )
         self.client = client
 
@@ -127,7 +127,7 @@ class CloudflareR2StorageBackend(StorageBackend):
         try:
             self.client.put_object(Bucket=self.bucket, Key=key, Body=content)
         except Exception as exc:
-            raise RuntimeError("Could not write manuscript image to R2.") from exc
+            raise RuntimeError("Could not write manuscript image to Backblaze B2.") from exc
         return key
 
     def read(self, object_key: str) -> bytes:
@@ -146,14 +146,14 @@ class CloudflareR2StorageBackend(StorageBackend):
             code = str(response.get("Error", {}).get("Code", ""))
             if code in {"NoSuchKey", "404", "NotFound"}:
                 raise FileNotFoundError("Stored manuscript image not found") from exc
-            raise RuntimeError("Could not read manuscript image from R2.") from exc
+            raise RuntimeError("Could not read manuscript image from Backblaze B2.") from exc
 
     def delete(self, object_key: str) -> None:
         key = self._validate_key(object_key)
         try:
             self.client.delete_object(Bucket=self.bucket, Key=key)
         except Exception as exc:
-            raise RuntimeError("Could not delete manuscript image from R2.") from exc
+            raise RuntimeError("Could not delete manuscript image from Backblaze B2.") from exc
 
 
 def get_storage_backend(backend_name: str | None = None) -> StorageBackend:
@@ -165,8 +165,8 @@ def get_storage_backend(backend_name: str | None = None) -> StorageBackend:
     backend = (backend_name or os.environ.get("TIRS_STORAGE_BACKEND", "local")).strip().lower()
     if backend == "local":
         return LocalStorageBackend()
-    if backend == "r2":
-        return CloudflareR2StorageBackend()
+    if backend == "b2":
+        return BackblazeB2StorageBackend()
     if backend == "disabled":
         return UnavailableStorageBackend()
     raise RuntimeError(f"Unsupported TIRS_STORAGE_BACKEND '{backend}'.")

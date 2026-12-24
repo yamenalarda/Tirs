@@ -21,3 +21,4 @@ This index is organized by research capability and project responsibility. The o
 
 ## Hosting and operations
 - [Deployment and public demo readiness](deployment-and-public-demo.md)
+- [Private Backblaze B2 storage](deployment/b2-storage.md)
