@@ -8,5 +8,9 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     allowedHosts: ["frontend", ".app.github.dev"],
+    proxy: {
+      "/api": { target: "http://backend:8000", changeOrigin: true },
+      "/health": { target: "http://backend:8000", changeOrigin: true },
+    },
   },
 });
