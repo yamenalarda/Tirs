@@ -308,3 +308,36 @@ def test_dictionary_search_hides_unverified_or_non_displayable_licenses(postgres
     assert response.status_code == 200
     assert len(response.json()) == 1
     assert response.json()[0]["gloss"] == "synthetic test gloss"
+
+
+def test_dictionary_entry_is_hidden_when_its_source_license_is_not_displayable(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    visible_entry_license = _insert_license(
+        url, "DICT-ENTRY-YES", display=True, training=False
+    )
+    hidden_source_license = _insert_license(
+        url, "DICT-SOURCE-NO", display=False, training=False
+    )
+    with psycopg.connect(url) as connection:
+        source_id = connection.execute(
+            """
+            INSERT INTO dictionary_sources
+                (title, bibliographic_citation, license_id)
+            VALUES ('Restricted source', 'Synthetic test citation', %s)
+            RETURNING id
+            """,
+            (hidden_source_license,),
+        ).fetchone()[0]
+        connection.execute(
+            """
+            INSERT INTO dictionary_entries
+                (source_id, license_id, lemma, normalized_lemma,
+                 language_code, gloss)
+            VALUES (%s, %s, 'ܒܝܬܐ', 'ܒܝܬܐ', 'syc', 'must remain hidden')
+            """,
+            (source_id, visible_entry_license),
+        )
+
+    response = postgres_client.get("/api/v1/dictionary/entries?q=ܒܝܬܐ")
+    assert response.status_code == 200
+    assert response.json() == []
