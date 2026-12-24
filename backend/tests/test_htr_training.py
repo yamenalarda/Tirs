@@ -1,5 +1,5 @@
 """Tests for the auditable Kraken training worker's safety invariants."""
-from pathlib import Path
+import json
 
 import pytest
 from pydantic import ValidationError
