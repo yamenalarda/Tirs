@@ -7,7 +7,7 @@ type Repository = { id: number; institution_id: number; name: string; institutio
 type Collection = { id: number; repository_id: number; name: string; repository_name: string; institution_name: string };
 type ResearchNote = { id: number; note_type: string; body: string; created_at: string };
 type LineRow = { id: number; line_number: number; baseline: number[][]; polygon: number[][]; review_status: string };
-type TranscriptionRevision = { id: number; page_line_id: number; revision_number: number; text_syriac: string; transliteration_ar?: string | null; transliteration_latn?: string | null; origin: string; review_status: string };
+type TranscriptionRevision = { id: number; page_line_id: number; revision_number: number; text_syriac: string; transliteration_ar?: string | null; transliteration_latn?: string | null; origin: string; review_status: string; htr_model_id?: number | null; htr_confidence?: number | null; htr_raw_confidences?: number[]; htr_confidence_method?: string | null };
 type ReadingAnnotation = { id: number; revision_id: number; start_offset: number; end_offset: number; segment_text: string; reading_status: "clear" | "uncertain" | "restored"; note?: string | null };
 type Manuscript = {
   id: number; collection_id: number; shelfmark: string; title: string;
@@ -43,7 +43,7 @@ const labels = {
     notes: "Private research notes", noteType: "Note type", noteBody: "Research note", saveNote: "Save private note",
     lineEditor: "Page line segmentation", choosePage: "Choose published page", lineNumber: "Line number",
     baseline: "Baseline JSON coordinates", polygon: "Polygon JSON coordinates", saveLine: "Submit geometry for review",
-    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", editGeometry: "Edit geometry", download: "Download image", zoom: "Zoom image", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
+    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", editGeometry: "Edit geometry", download: "Download image", zoom: "Zoom image", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation", htrModel: "HTR model", rawConfidence: "Raw decoder confidence (uncalibrated)", confidenceUnavailable: "Raw confidence unavailable", confidenceUnitsNote: "Values are decoder output-unit scores, not calibrated probabilities or guaranteed Unicode code-point alignment.",
   },
   ar: {
     title: "M4 · مساحة أبحاث المخطوطات",
@@ -65,7 +65,7 @@ const labels = {
     notes: "ملاحظات بحثية خاصة", noteType: "نوع الملاحظة", noteBody: "الملاحظة البحثية", saveNote: "حفظ الملاحظة الخاصة",
     lineEditor: "تقسيم أسطر الصفحة", choosePage: "اختر صفحة منشورة", lineNumber: "رقم السطر",
     baseline: "إحداثيات خط الأساس بصيغة JSON", polygon: "إحداثيات المضلع بصيغة JSON", saveLine: "إرسال الهندسة للمراجعة",
-    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", editGeometry: "تعديل الهندسة", download: "تنزيل الصورة", zoom: "تكبير الصورة", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
+    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", editGeometry: "تعديل الهندسة", download: "تنزيل الصورة", zoom: "تكبير الصورة", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة", htrModel: "نموذج HTR", rawConfidence: "ثقة المرمّز الخام (غير معايرة)", confidenceUnavailable: "قيم الثقة الخام غير متاحة", confidenceUnitsNote: "القيم درجات لوحدات خرج المرمّز، وليست احتمالات معايرة أو محاذاة مضمونة مع محارف Unicode.",
   },
 };
 
@@ -418,6 +418,12 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
               <div className="admin-list">{revisionRows.length ? revisionRows.map(revision=><article className="audit-row" key={revision.id}>
                 <button type="button" className="secondary-action" onClick={()=>setSelectedRevisionId(String(revision.id))}>{t.revision} {revision.revision_number} · {revision.review_status}</button>
                 <p className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</p>
+                {revision.origin === "htr" && <>
+                <p className="htr-confidence-meta">
+                  {t.htrModel} #{revision.htr_model_id ?? "—"} · {revision.htr_confidence == null ? t.confidenceUnavailable : `${t.rawConfidence}: ${Number(revision.htr_confidence).toFixed(3)}`}
+                  {revision.htr_raw_confidences?.length ? ` · [${revision.htr_raw_confidences.map(value => Number(value).toFixed(2)).join(", ")}]` : ""}
+                </p><small className="htr-confidence-meta">{t.confidenceUnitsNote}</small>
+                </>}
                 {revision.transliteration_ar && <p dir="rtl">{revision.transliteration_ar}</p>}
                 {revision.transliteration_latn && <p>{revision.transliteration_latn}</p>}
                 {(userRole==="expert" || userRole==="admin") && ["draft","unreviewed"].includes(revision.review_status) && <div className="workflow-actions"><button type="button" onClick={()=>decideTranscription(revision.id,"approve")}>{t.review}</button><button type="button" className="secondary-action" onClick={()=>decideTranscription(revision.id,"reject")}>{t.reject}</button></div>}

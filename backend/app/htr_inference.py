@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import time
 from typing import Any
@@ -80,6 +81,22 @@ def _load_job_inputs(job_id: int) -> dict[str, Any]:
     return dict(row)
 
 
+def _confidence_provenance(confidences):
+    if confidences is None:
+        return None, [], None
+    try:
+        values = [float(value) for value in confidences]
+    except (TypeError, ValueError):
+        return None, [], None
+    if not values or not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in values):
+        return None, [], None
+    return (
+        sum(values) / len(values),
+        values,
+        "mean_kraken_decoder_output_confidence_uncalibrated",
+    )
+
+
 def _predict(image_path, model_path, lines):
     from PIL import Image
     from kraken.containers import BaselineLine, Segmentation
@@ -109,13 +126,15 @@ def _predict(image_path, model_path, lines):
         prediction = getattr(record, "prediction", None)
         if not isinstance(prediction, str) or not prediction:
             raise RuntimeError("kraken_empty_prediction")
-        confidences = getattr(record, "confidences", None)
-        confidence = None
-        if confidences is not None:
-            values = [float(value) for value in confidences]
-            if values and all(0.0 <= value <= 1.0 for value in values):
-                confidence = sum(values) / len(values)
-        output.append({"line_id": line["id"], "text": prediction, "confidence": confidence})
+        confidence, raw_confidences, confidence_method = _confidence_provenance(
+            getattr(record, "confidences", None)
+        )
+        cuts = getattr(record, "cuts", None) or []
+        output.append({
+            "line_id": line["id"], "text": prediction, "confidence": confidence,
+            "raw_confidences": raw_confidences, "cuts": cuts,
+            "confidence_method": confidence_method,
+        })
     return output
 
 
@@ -166,11 +185,16 @@ def _complete_job(job: dict[str, Any], predictions: list[dict[str, Any]]) -> Non
                 revision = cursor.execute(
                     """INSERT INTO transcription_revisions
                        (page_line_id, revision_number, text_syriac, origin,
-                        review_status, created_by, htr_model_id, htr_confidence)
-                       VALUES (%s, %s, %s, 'htr', 'unreviewed', %s, %s, %s)
+                        review_status, created_by, htr_model_id, htr_confidence,
+                        htr_raw_confidences, htr_cuts, htr_confidence_method)
+                       VALUES (%s, %s, %s, 'htr', 'unreviewed', %s, %s, %s,
+                               %s::jsonb, %s::jsonb, %s)
                        RETURNING id""",
                     (prediction["line_id"], next_number, prediction["text"],
-                     str(job["requested_by"]), job["model_id"], prediction["confidence"]),
+                     str(job["requested_by"]), job["model_id"], prediction["confidence"],
+                     json.dumps(prediction.get("raw_confidences", [])),
+                     json.dumps(prediction.get("cuts", [])),
+                     prediction.get("confidence_method")),
                 ).fetchone()
                 revision_ids.append(revision["id"])
             cursor.execute(

@@ -220,3 +220,11 @@ independently gated by its own verified license with `allows_display = TRUE`.
 The expert HTR workspace uses authenticated read-only listings for dataset
 snapshots and pages whose processing permission is verified. It does not grant
 or change rights; rights remain managed through the reviewed license workflow.
+
+
+## Migration 012 — raw HTR confidence provenance
+
+`012_m5_htr_confidence_provenance.sql` stores Kraken's raw decoder-output
+confidence values and character-cut geometry separately from the mean confidence
+summary. These values are not calibrated probabilities and are not automatically
+mapped to Unicode code points. They must not be interpreted as scholarly certainty.

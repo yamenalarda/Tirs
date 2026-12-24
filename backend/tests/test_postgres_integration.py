@@ -1379,7 +1379,9 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
     _complete_job(
         {"id": allowed.json()["id"], "page_id": page_id,
          "model_id": model_id, "requested_by": int(login.json()["user"]["id"])},
-        [{"line_id": line_id, "text": "ܫܠܡܐ", "confidence": 0.87}],
+        [{"line_id": line_id, "text": "ܫܠܡܐ", "confidence": 0.87,
+          "raw_confidences": [0.8, 0.9], "cuts": [[0, 10], [10, 20]],
+          "confidence_method": "mean_kraken_decoder_output_confidence_uncalibrated"}],
     )
     with psycopg.connect(url) as connection:
         job_state, revision_ids = connection.execute(
@@ -1387,13 +1389,30 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
             (allowed.json()["id"],),
         ).fetchone()
         revision = connection.execute(
-            """SELECT origin, review_status, htr_model_id, htr_confidence
+            """SELECT origin, review_status, htr_model_id, htr_confidence,
+                      htr_raw_confidences, htr_cuts, htr_confidence_method
                FROM transcription_revisions WHERE id = %s""",
             (revision_ids[0],),
         ).fetchone()
     assert job_state == "completed"
     assert revision[:3] == ("htr", "unreviewed", model_id)
     assert float(revision[3]) == 0.87
+    assert revision[4] == [0.8, 0.9]
+    assert revision[5] == [[0, 10], [10, 20]]
+    assert revision[6] == "mean_kraken_decoder_output_confidence_uncalibrated"
+    research_rows = postgres_client.get(
+        f"/api/v1/research/lines/{line_id}/transcriptions", headers=admin_headers
+    )
+    assert research_rows.status_code == 200
+    assert research_rows.json()[0]["htr_raw_confidences"] == [0.8, 0.9]
+    assert research_rows.json()[0]["htr_confidence_method"] == "mean_kraken_decoder_output_confidence_uncalibrated"
+    job_list = postgres_client.get(
+        "/api/v1/expert/htr/inference-jobs", headers=expert_headers
+    )
+    assert job_list.status_code == 200
+    listed_job = next(item for item in job_list.json() if item["id"] == allowed.json()["id"])
+    assert listed_job["result_revisions"][0]["text_syriac"] == "ܫܠܡܐ"
+    assert listed_job["result_revisions"][0]["htr_raw_confidences"] == [0.8, 0.9]
     public_text = postgres_client.get(
         f"/api/v1/manuscript-pages/{page_id}/transcriptions"
     )

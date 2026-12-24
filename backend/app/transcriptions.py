@@ -106,7 +106,9 @@ def list_research_transcriptions(
         rows = connection.execute(
             """SELECT id, page_line_id, revision_number, text_syriac,
                       transliteration_ar, transliteration_latn, origin,
-                      review_status, reviewed_by, reviewed_at, created_at
+                      review_status, reviewed_by, reviewed_at, created_at,
+                      htr_model_id, htr_confidence, htr_raw_confidences,
+                      htr_cuts, htr_confidence_method
                FROM transcription_revisions
                WHERE page_line_id = %s
                  AND (review_status = 'reviewed' OR created_by = %s OR %s IN ('expert','admin'))
