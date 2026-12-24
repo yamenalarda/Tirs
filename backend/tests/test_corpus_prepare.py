@@ -36,9 +36,9 @@ def _record(tmp_path: Path, *, record_id: str = "r1", manuscript_id: str = "m1",
         "text_syriac": text,
         "baseline": [[1, 8], [90, 8]],
         "polygon": [[1, 1], [95, 1], [95, 12], [1, 12]],
-        "language_code": "syc",
+        "language_code": "arc",
         "script_code": "estrangela",
-        "dialect_code": "classical-syriac",
+        "dialect_code": "cpa",
     }
 
 
@@ -145,3 +145,21 @@ def test_prepare_refuses_non_empty_output_directory(tmp_path: Path):
     with pytest.raises(FileExistsError):
         prepare_corpus(manifest, assets, output)
     assert (output / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_classical_syriac_is_rejected_from_cpa_corpus(tmp_path: Path):
+    record = _record(tmp_path)
+    record["dialect_code"] = "classical-syriac"
+    manifest = tmp_path / "input.jsonl"
+    _write_manifest(manifest, [record])
+    with pytest.raises(CorpusValidationError, match="Christian Palestinian Aramaic"):
+        load_records(manifest)
+
+
+def test_missing_dialect_code_is_rejected_from_cpa_corpus(tmp_path: Path):
+    record = _record(tmp_path)
+    record.pop("dialect_code")
+    manifest = tmp_path / "input.jsonl"
+    _write_manifest(manifest, [record])
+    with pytest.raises(CorpusValidationError, match="missing fields.*dialect_code"):
+        load_records(manifest)

@@ -26,13 +26,16 @@ IMAGE_SIGNATURES = (
 REQUIRED_FIELDS = {
     "record_id", "source_id", "manuscript_id", "page_id", "line_id",
     "line_number", "image_path", "image_sha256", "text_syriac",
-    "baseline", "polygon",
+    "baseline", "polygon", "dialect_code",
 }
 OPTIONAL_FIELDS = {
-    "page_label", "language_code", "script_code", "dialect_code",
+    "page_label", "language_code", "script_code",
     "date_label", "source_reference", "transliteration", "translation",
     "annotation_notes",
 }
+
+
+TARGET_DIALECT_CODES = {"cpa", "christian-palestinian-aramaic"}
 
 
 class CorpusValidationError(ValueError):
@@ -131,8 +134,12 @@ def load_records(manifest_path: Path) -> list[dict[str, Any]]:
                 raise CorpusValidationError(f"line {line_number}: language_code must be a string")
             if record.get("script_code") and not isinstance(record["script_code"], str):
                 raise CorpusValidationError(f"line {line_number}: script_code must be a string")
-            if record.get("dialect_code") and not isinstance(record["dialect_code"], str):
-                raise CorpusValidationError(f"line {line_number}: dialect_code must be a string")
+            dialect_code = record["dialect_code"]
+            if (not isinstance(dialect_code, str)
+                    or dialect_code.strip().lower() not in TARGET_DIALECT_CODES):
+                raise CorpusValidationError(
+                    f"line {line_number}: dialect_code must explicitly identify Christian Palestinian Aramaic (cpa)"
+                )
             page_key = (record["manuscript_id"], record["page_id"])
             page_line_key = (record["page_id"], record["line_number"])
             if page_line_key in seen_page_lines:

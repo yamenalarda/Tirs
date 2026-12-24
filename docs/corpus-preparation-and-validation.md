@@ -25,11 +25,12 @@ fine-tuning, or model evaluation.
 Each non-empty JSONL row represents one manuscript line. Required fields:
 
 - `record_id`, `source_id`, `manuscript_id`, `page_id`, `line_id`
-- `line_number`, `image_path`, `image_sha256`, `text_syriac`
+- `line_number`, `image_path`, `image_sha256`, `text_syriac`, and `dialect_code`
+- `dialect_code` must explicitly be `cpa` or `christian-palestinian-aramaic`; missing or other dialect labels are rejected. This prevents Classical Syriac and unrelated Syriac-script material from entering the CPA corpus.
 - `baseline` and `polygon` as arrays of non-negative `[x, y]` coordinates
 
-Optional descriptive fields include page label, language, script, dialect,
-date label, source reference, transliteration, translation, and annotation notes.
+Optional descriptive fields include page label, language, script, date label,
+source reference, transliteration, translation, and annotation notes.
 Unknown fields are rejected to make schema changes explicit.
 
 Image paths are relative to the supplied asset root. The validator resolves paths

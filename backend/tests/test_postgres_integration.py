@@ -1136,7 +1136,8 @@ def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapsh
     manuscript = postgres_client.post(
         "/api/v1/research/manuscripts", headers=admin_headers,
         json={"collection_id": collection["id"], "shelfmark": "M5-SYNTH-01",
-              "title": "Synthetic HTR integration fixture"},
+              "title": "Synthetic HTR integration fixture",
+              "dialect_codes": ["CPA"]},
     ).json()
 
     with psycopg.connect(url) as connection:
@@ -1228,6 +1229,23 @@ def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapsh
     assert snapshot.status_code == 201
     assert snapshot.json()["item_count"] == 1
     export_id = snapshot.json()["id"]
+
+    # Changing the manuscript's dialect to Classical Syriac must block a new CPA snapshot.
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE manuscripts SET dialect_codes = ARRAY['classical-syriac']::TEXT[] WHERE id = %s",
+            (manuscript["id"],),
+        )
+    rejected_classical = postgres_client.post(
+        "/api/v1/expert/htr/datasets", headers=training_approver,
+        json={"dataset_name": "classical-syriac-must-not-enter-cpa", "dataset_version": "0.1.0"},
+    )
+    assert rejected_classical.status_code == 409
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE manuscripts SET dialect_codes = ARRAY['CPA']::TEXT[] WHERE id = %s",
+            (manuscript["id"],),
+        )
     details = postgres_client.get(
         f"/api/v1/expert/htr/datasets/{export_id}", headers=training_approver
     )

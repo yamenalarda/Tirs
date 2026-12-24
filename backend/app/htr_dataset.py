@@ -137,6 +137,12 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                JOIN licenses tl ON tl.id = i.transcription_license_id
                WHERE i.export_id = %s AND i.license_id = l.id
                  AND i.image_sha256 = p.image_sha256
+                 AND cardinality(m.dialect_codes) > 0
+                     AND NOT EXISTS (
+                       SELECT 1 FROM unnest(m.dialect_codes) AS dialect(code)
+                       WHERE dialect.code IS NULL
+                          OR lower(btrim(dialect.code)) NOT IN ('cpa', 'christian-palestinian-aramaic')
+                   )
                  AND NOT EXISTS (
                      SELECT 1 FROM transcription_revisions newer
                      WHERE newer.page_line_id = tr.page_line_id
@@ -266,7 +272,14 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                    JOIN transcription_revisions tr ON tr.id = i.revision_id
                    JOIN page_lines pl ON pl.id = tr.page_line_id
                    JOIN manuscript_pages p ON p.id = i.page_id AND p.id = pl.page_id
-                   WHERE i.export_id = %s""",
+                   JOIN manuscripts m ON m.id = p.manuscript_id
+                   WHERE i.export_id = %s
+                     AND cardinality(m.dialect_codes) > 0
+                     AND NOT EXISTS (
+                       SELECT 1 FROM unnest(m.dialect_codes) AS dialect(code)
+                       WHERE dialect.code IS NULL
+                          OR lower(btrim(dialect.code)) NOT IN ('cpa', 'christian-palestinian-aramaic')
+                   )""",
                 (export_id,),
             ).fetchall()
             if len(final_rows) != len(rows):
