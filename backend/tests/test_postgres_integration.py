@@ -1406,6 +1406,13 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
     assert research_rows.status_code == 200
     assert research_rows.json()[0]["htr_raw_confidences"] == [0.8, 0.9]
     assert research_rows.json()[0]["htr_confidence_method"] == "mean_kraken_decoder_output_confidence_uncalibrated"
+    job_list = postgres_client.get(
+        "/api/v1/expert/htr/inference-jobs", headers=expert_headers
+    )
+    assert job_list.status_code == 200
+    listed_job = next(item for item in job_list.json() if item["id"] == allowed.json()["id"])
+    assert listed_job["result_revisions"][0]["text_syriac"] == "ܫܠܡܐ"
+    assert listed_job["result_revisions"][0]["htr_raw_confidences"] == [0.8, 0.9]
     public_text = postgres_client.get(
         f"/api/v1/manuscript-pages/{page_id}/transcriptions"
     )
