@@ -111,7 +111,7 @@ def list_htr_models(
                       m.training_export_id, m.status, m.created_at,
                       m.validated_by, m.validated_at,
                       (m.artifact_object_key IS NOT NULL) AS artifact_uploaded,
-                      COUNT(ev.id) AS evaluation_count
+                      COUNT(ev.id) FILTER (WHERE ev.metrics->>'source' = 'tirs_kraken_worker') AS evaluation_count
                FROM htr_models m
                LEFT JOIN htr_model_evaluations ev ON ev.model_id = m.id
                GROUP BY m.id
@@ -268,7 +268,7 @@ def validate_htr_model(
                           e.status AS export_status
                    FROM htr_model_evaluations ev
                    JOIN htr_dataset_exports e ON e.id = ev.evaluation_export_id
-                   WHERE ev.model_id = %s
+                   WHERE ev.model_id = %s AND ev.metrics->>'source' = 'tirs_kraken_worker'
                    ORDER BY ev.evaluated_at DESC, ev.id DESC LIMIT 1""",
                 (model_id,),
             ).fetchone()
