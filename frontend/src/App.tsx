@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import ManuscriptWorkspace from "./ManuscriptWorkspace";
+import HtrWorkspace from "./HtrWorkspace";
 
 type Language = "en" | "ar";
-type Tab = "sources" | "pages" | "dictionary" | "bibliography";
+type Tab = "sources" | "pages" | "dictionary" | "bibliography" | "htr";
 type Source = { id: number; institution: string; collection_name?: string | null; shelfmark?: string | null; title: string; catalog_uri?: string | null; bibliographic_citation?: string | null };
 type Page = { id: number; source_id: number; page_label: string; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number; storage_backend?: string };
 type Line = { id: number; page_id: number; line_number: number; baseline: number[][]; polygon: number[][] };
@@ -23,7 +24,7 @@ const copy = {
     eyebrow: "DIGITAL SCHOLARSHIP · CHRISTIAN PALESTINIAN ARAMAIC",
     title: "Tirs",
     subtitle: "A research workspace for preserving, reading, and studying Christian Palestinian Aramaic heritage.",
-    sources: "Archives & sources", pages: "Manuscript pages", dictionary: "Dictionary", bibliography: "Bibliography",
+    sources: "Archives & sources", pages: "Manuscript pages", dictionary: "Dictionary", bibliography: "Bibliography", htr: "HTR workspace",
     sourcesIntro: "Archival catalogue metadata currently available in the research database.",
     pagesIntro: "Only manuscript pages with verified permission for public display appear here.",
     dictionaryIntro: "Search licensed lexicon entries. Results are shown only when both the entry and its source permit display.",
@@ -43,7 +44,7 @@ const copy = {
     eyebrow: "بحث رقمي · الآرامية الفلسطينية المسيحية",
     title: "طِرْس",
     subtitle: "مساحة بحثية لصون التراث الآرامي الفلسطيني المسيحي وقراءته ودراسته.",
-    sources: "الأرشيف والمصادر", pages: "صفحات المخطوطات", dictionary: "القاموس", bibliography: "المراجع العلمية",
+    sources: "الأرشيف والمصادر", pages: "صفحات المخطوطات", dictionary: "القاموس", bibliography: "المراجع العلمية", htr: "مساحة HTR",
     sourcesIntro: "بيانات الفهارس الأرشيفية المتاحة حالياً في قاعدة البيانات البحثية.",
     pagesIntro: "تظهر هنا فقط صفحات المخطوطات التي تم التحقق من امتلاكها إذن العرض العام.",
     dictionaryIntro: "ابحث في مداخل القاموس المرخصة. لا تظهر النتائج إلا إذا سمح ترخيص المدخل ومصدره بالعرض.",
@@ -271,7 +272,7 @@ export default function App() {
 
   async function signOut() {
     try { await api<void>("/api/v1/auth/logout", { method: "POST" }); } catch { /* Clear the local session even if the server is unavailable. */ }
-    sessionToken = null; setAuthUser(null); setAuthMessage("");
+    sessionToken = null; setAuthUser(null); setAuthMessage(""); setTab("sources"); setSelectedPage(null);
   }
 
   async function searchDictionary(event: FormEvent<HTMLFormElement>) {
@@ -287,6 +288,9 @@ export default function App() {
   const tabs: { id: Tab; label: string }[] = [
     { id: "sources", label: t.sources }, { id: "pages", label: t.pages }, { id: "dictionary", label: t.dictionary }, { id: "bibliography", label: t.bibliography },
   ];
+  if (authUser?.role === "expert" || authUser?.role === "admin") {
+    tabs.push({ id: "htr", label: t.htr });
+  }
 
   return (
     <div className="app-shell" dir={direction}>
@@ -442,6 +446,8 @@ export default function App() {
                 })}</div>
               )}
             </section>
+          ) : tab === "htr" && authUser && (authUser.role === "expert" || authUser.role === "admin") ? (
+            <HtrWorkspace token={sessionToken} language={language} userRole={authUser.role} />
           ) : (
             <section className="content-panel">
               <div className="section-heading"><div><p className="section-kicker">RESEARCH CATALOGUE</p><h2>{tabs.find((item) => item.id === tab)?.label}</h2></div></div>
