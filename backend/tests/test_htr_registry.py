@@ -2,7 +2,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.htr_registry import ModelEvaluationInput, ModelRegistrationInput
+from app.htr_registry import EvaluationJobInput, ModelEvaluationInput, ModelRegistrationInput
 
 
 def test_model_registration_requires_sha256_and_artifact_license():
@@ -61,3 +61,9 @@ def test_evaluation_records_explicit_unicode_policy():
     )
     assert result.unicode_normalization == "NFC"
     assert result.report_sha256 == "b" * 64
+
+
+def test_server_evaluation_requires_a_positive_dataset_id():
+    with pytest.raises(ValidationError):
+        EvaluationJobInput(evaluation_export_id=0)
+    assert EvaluationJobInput(evaluation_export_id=4).evaluation_export_id == 4
