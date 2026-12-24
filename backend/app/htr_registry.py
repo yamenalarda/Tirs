@@ -431,10 +431,25 @@ def get_inference_job(
 ):
     with _connect() as connection:
         row = connection.execute(
-            """SELECT id, page_id, model_id, requested_by, status,
-                      result_revision_ids, error_code, created_at, started_at,
-                      completed_at, updated_at
-               FROM htr_inference_jobs WHERE id = %s""",
+            """SELECT j.id, j.page_id, j.model_id, j.requested_by, j.status,
+                      j.result_revision_ids, j.error_code, j.created_at, j.started_at,
+                      j.completed_at, j.updated_at,
+                      COALESCE((
+                        SELECT jsonb_agg(jsonb_build_object(
+                          'id', tr.id, 'page_line_id', tr.page_line_id,
+                          'text_syriac', tr.text_syriac, 'review_status', tr.review_status,
+                          'htr_confidence', tr.htr_confidence,
+                          'htr_raw_confidences', tr.htr_raw_confidences,
+                          'htr_cuts', tr.htr_cuts,
+                          'htr_confidence_method', tr.htr_confidence_method
+                        ) ORDER BY tr.page_line_id)
+                        FROM transcription_revisions tr
+                        WHERE tr.id IN (
+                          SELECT value::bigint
+                          FROM jsonb_array_elements_text(j.result_revision_ids)
+                        )
+                      ), '[]'::jsonb) AS result_revisions
+               FROM htr_inference_jobs j WHERE j.id = %s""",
             (job_id,),
         ).fetchone()
     if row is None:
@@ -451,10 +466,26 @@ def list_inference_jobs(
         raise HTTPException(status_code=422, detail="Limit must be between 1 and 100")
     with _connect() as connection:
         rows = connection.execute(
-            """SELECT id, page_id, model_id, requested_by, status,
-                      result_revision_ids, error_code, created_at, started_at,
-                      completed_at, updated_at
-               FROM htr_inference_jobs ORDER BY created_at DESC, id DESC LIMIT %s""",
+            """SELECT j.id, j.page_id, j.model_id, j.requested_by, j.status,
+                      j.result_revision_ids, j.error_code, j.created_at, j.started_at,
+                      j.completed_at, j.updated_at,
+                      COALESCE((
+                        SELECT jsonb_agg(jsonb_build_object(
+                          'id', tr.id, 'page_line_id', tr.page_line_id,
+                          'text_syriac', tr.text_syriac, 'review_status', tr.review_status,
+                          'htr_confidence', tr.htr_confidence,
+                          'htr_raw_confidences', tr.htr_raw_confidences,
+                          'htr_cuts', tr.htr_cuts,
+                          'htr_confidence_method', tr.htr_confidence_method
+                        ) ORDER BY tr.page_line_id)
+                        FROM transcription_revisions tr
+                        WHERE tr.id IN (
+                          SELECT value::bigint
+                          FROM jsonb_array_elements_text(j.result_revision_ids)
+                        )
+                      ), '[]'::jsonb) AS result_revisions
+               FROM htr_inference_jobs j
+               ORDER BY j.created_at DESC, j.id DESC LIMIT %s""",
             (limit,),
         ).fetchall()
     return [dict(row) for row in rows]
