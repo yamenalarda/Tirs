@@ -79,7 +79,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem("tirs-language");
-    return saved === "en" ? "en" : "ar";
+    return saved === "ar" ? "ar" : "en";
   });
   const [tab, setTab] = useState<Tab>("sources");
   const [sources, setSources] = useState<Source[]>([]);
@@ -110,7 +110,7 @@ export default function App() {
   const [pendingEntries, setPendingEntries] = useState<Entry[]>([]);
   const [licenseForm, setLicenseForm] = useState({ license_code: "", name: "", rights_holder: "", license_uri: "", terms_note: "" });
   const [sourceForm, setSourceForm] = useState({ title: "", bibliographic_citation: "", source_uri: "", license_id: "", language_scope: "unknown", source_type: "bibliographic" });
-  const [entryForm, setEntryForm] = useState({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: "en", definition: "", evidence_note: "" });
+  const [entryForm, setEntryForm] = useState({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "arc", grammatical_note: "", gloss: "", gloss_language: "en", definition: "", evidence_note: "" });
   const [workflowMessage, setWorkflowMessage] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
@@ -239,7 +239,7 @@ export default function App() {
         grammatical_note: entryForm.grammatical_note || null,
         senses: [{ sense_number: 1, gloss: entryForm.gloss, gloss_language: entryForm.gloss_language, definition: entryForm.definition || null, evidence_note: entryForm.evidence_note || null, license_id: Number(entryForm.sense_license_id) }],
       }) });
-      setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
+      setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "arc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
       setWorkflowMessage(t.pendingReview); await refreshDictionaryWorkflow();
     } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
   }
