@@ -45,6 +45,10 @@ def resolve_model_key(model_key: str) -> Path:
     return _resolve(model_root(), model_key)
 
 
+def resolve_evaluation_key(report_key: str) -> Path:
+    return _resolve(evaluation_root(), report_key)
+
+
 def purge_export(export_key: str) -> None:
     target = resolve_export_key(export_key)
     if target.exists():
