@@ -254,3 +254,15 @@ catalogue metadata, pages, eligible reviewed transcription revisions, transliter
 and reading annotations. The endpoint re-checks current display visibility for manuscript
 pages and transcription text at export time. No schema migration is required; existing
 records are not modified.
+
+
+## Migration 017 — M10 immutable approval provenance
+
+`017_m10_immutable_training_approval_provenance.sql` records every approval,
+re-approval, and revocation as an append-only event. Each active approval is bound
+to a SHA-256 digest of the exact reviewed Syriac revision, revision number, line
+baseline and polygon, page image hash, and the separate page/text license IDs.
+Dataset snapshot items retain the exact approval-event ID and source digest.
+Export and training workers re-check those exact values against the current
+eligibility view; a re-approval creates a new event and cannot silently revive
+an older snapshot.

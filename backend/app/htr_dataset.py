@@ -113,6 +113,7 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
             raise ValueError("Only prepared dataset snapshots can be exported")
         rows = connection.execute(
             """SELECT i.id AS item_id, i.split, i.training_approval_id,
+                      i.training_approval_event_id, i.approval_snapshot_sha256,
                       i.image_sha256 AS snapshot_sha256, tr.id AS revision_id, tr.text_syriac, tr.revision_number,
                       pl.id AS line_id, pl.line_number, pl.baseline, pl.polygon,
                       p.id AS page_id, p.page_label, p.image_object_key,
@@ -122,6 +123,8 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                JOIN training_eligible_revisions eligible
                  ON eligible.revision_id = i.revision_id
                 AND eligible.approval_id = i.training_approval_id
+                AND eligible.approval_event_id = i.training_approval_event_id
+                AND eligible.approval_snapshot_sha256 = i.approval_snapshot_sha256
                 AND eligible.transcription_license_id = i.transcription_license_id
                JOIN transcription_revisions tr ON tr.id = i.revision_id
                JOIN page_lines pl ON pl.id = tr.page_line_id
@@ -163,6 +166,8 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                 "polygon": row["polygon"], "text_syriac": row["text_syriac"],
                 "revision_id": row["revision_id"],
                 "training_approval_id": row["training_approval_id"],
+                "training_approval_event_id": row["training_approval_event_id"],
+                "approval_snapshot_sha256": row["approval_snapshot_sha256"],
                 "license_id": row["license_id"],
             })
 
@@ -196,6 +201,8 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
             "split": split, "line_count": len(page["lines"]),
             "revision_ids": [line["revision_id"] for line in page["lines"]],
             "training_approval_ids": [line["training_approval_id"] for line in page["lines"]],
+            "training_approval_event_ids": [line["training_approval_event_id"] for line in page["lines"]],
+            "approval_snapshot_sha256": [line["approval_snapshot_sha256"] for line in page["lines"]],
             "license_ids": [line["license_id"] for line in page["lines"]],
             "transcription_license_ids": [line["transcription_license_id"] for line in page["lines"]],
             "image_sha256": page["image_sha256"], "page_xml": rel_xml,

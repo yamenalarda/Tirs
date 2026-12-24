@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -22,6 +23,32 @@ class DatasetExportInput(BaseModel):
     dataset_name: str = Field(min_length=3, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
     dataset_version: str = Field(min_length=1, max_length=40, pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
+
+
+
+def _approval_snapshot_sha256(revision: dict[str, Any]) -> str:
+    """Bind an approval to exact reviewed text, geometry, image, and license records."""
+    def canonical_geometry(value: Any) -> Any:
+        if isinstance(value, str):
+            try:
+                return json.loads(value)
+            except json.JSONDecodeError:
+                return value
+        return value
+
+    snapshot = {
+        "revision_id": revision["id"],
+        "revision_number": revision["revision_number"],
+        "text_syriac": revision["text_syriac"],
+        "page_id": revision["page_id"],
+        "page_image_sha256": revision["image_sha256"],
+        "page_license_id": revision["license_id"],
+        "transcription_license_id": revision["transcription_license_id"],
+        "baseline": canonical_geometry(revision["baseline"]),
+        "polygon": canonical_geometry(revision["polygon"]),
+    }
+    payload = json.dumps(snapshot, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _purge_revoked_export(cursor, export_id: int, export_key: str | None) -> bool:
@@ -93,10 +120,11 @@ def approve_revision_for_training(
     with _connect() as connection:
         with connection.cursor() as cursor:
             revision = cursor.execute(
-                """SELECT tr.id, tr.created_by, tr.reviewed_by, tr.review_status,
+                """SELECT tr.id, tr.revision_number, tr.text_syriac,
+                          tr.created_by, tr.reviewed_by, tr.review_status,
                           tr.transcription_license_id,
-                          pl.review_status AS line_review_status,
-                          p.id AS page_id, p.record_status, p.license_id,
+                          pl.review_status AS line_review_status, pl.baseline, pl.polygon,
+                          p.id AS page_id, p.image_sha256, p.record_status, p.license_id,
                           l.review_status AS license_review_status, l.allows_training,
                           tl.review_status AS transcription_license_review_status,
                           tl.allows_training AS transcription_allows_training
@@ -124,33 +152,40 @@ def approve_revision_for_training(
                 raise HTTPException(status_code=403, detail="Verified training permission is required separately for the page image and transcription")
             if str(revision["created_by"]) == str(user["id"]) or revision["reviewed_by"] == user["id"]:
                 raise HTTPException(status_code=403, detail="Training approval must be independent of the author and transcription reviewer")
+            approval_snapshot_sha256 = _approval_snapshot_sha256(dict(revision))
             existing = cursor.execute(
-                "SELECT approval_status FROM expert_training_approvals WHERE revision_id = %s FOR UPDATE",
+                """SELECT approval_status, approval_snapshot_sha256
+                   FROM expert_training_approvals WHERE revision_id = %s FOR UPDATE""",
                 (revision_id,),
             ).fetchone()
-            if existing and existing["approval_status"] == "active":
+            if existing and existing["approval_status"] == "active" and existing["approval_snapshot_sha256"]:
                 raise HTTPException(status_code=409, detail="An active training approval already exists")
             if existing:
                 approval = cursor.execute(
                     """UPDATE expert_training_approvals
                        SET expert_identifier = %s, approval_note = %s,
                            approved_by_user_id = %s, approval_status = 'active',
+                           approval_snapshot_sha256 = %s,
                            approved_at = NOW(), revoked_at = NULL
                        WHERE revision_id = %s
-                       RETURNING id, revision_id, approved_by_user_id, approved_at""",
-                    (user["email"], payload.approval_note, user["id"], revision_id),
+                       RETURNING id, revision_id, approved_by_user_id, approved_at,
+                                 approval_snapshot_sha256""",
+                    (user["email"], payload.approval_note, user["id"], approval_snapshot_sha256, revision_id),
                 ).fetchone()
             else:
                 approval = cursor.execute(
                     """INSERT INTO expert_training_approvals
-                       (revision_id, expert_identifier, approval_note, approved_by_user_id)
-                       VALUES (%s, %s, %s, %s)
-                       RETURNING id, revision_id, approved_by_user_id, approved_at""",
-                    (revision_id, user["email"], payload.approval_note, user["id"]),
+                       (revision_id, expert_identifier, approval_note, approved_by_user_id,
+                        approval_snapshot_sha256)
+                       VALUES (%s, %s, %s, %s, %s)
+                       RETURNING id, revision_id, approved_by_user_id, approved_at,
+                                 approval_snapshot_sha256""",
+                    (revision_id, user["email"], payload.approval_note, user["id"], approval_snapshot_sha256),
                 ).fetchone()
             _audit(cursor, user["id"], "htr.training_approved", None,
                    {"revision_id": revision_id, "page_id": revision["page_id"],
-                    "license_id": revision["license_id"]})
+                    "license_id": revision["license_id"],
+                    "approval_snapshot_sha256": approval_snapshot_sha256})
     return dict(approval)
 
 
@@ -193,7 +228,8 @@ def create_htr_dataset_snapshot(
         with connection.cursor() as cursor:
             eligible = cursor.execute(
                 """SELECT DISTINCT ON (tr.page_line_id)
-                          tr.id AS revision_id, eligible.approval_id, tr.page_line_id, p.id AS page_id,
+                          tr.id AS revision_id, eligible.approval_id, eligible.approval_event_id,
+                          eligible.approval_snapshot_sha256, tr.page_line_id, p.id AS page_id,
                           m.id AS manuscript_id, p.license_id, tr.transcription_license_id, p.image_sha256
                    FROM training_eligible_revisions eligible
                    JOIN transcription_revisions tr ON tr.id = eligible.revision_id
@@ -240,10 +276,13 @@ def create_htr_dataset_snapshot(
             for item in eligible:
                 cursor.execute(
                     """INSERT INTO htr_dataset_export_items
-                       (export_id, revision_id, training_approval_id, page_id, license_id, transcription_license_id, image_sha256, split)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
-                    (export["id"], item["revision_id"], item["approval_id"], item["page_id"],
-                     item["license_id"], item["transcription_license_id"], item["image_sha256"],
+                       (export_id, revision_id, training_approval_id, training_approval_event_id,
+                        approval_snapshot_sha256, page_id, license_id,
+                        transcription_license_id, image_sha256, split)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                    (export["id"], item["revision_id"], item["approval_id"], item["approval_event_id"],
+                     item["approval_snapshot_sha256"], item["page_id"], item["license_id"],
+                     item["transcription_license_id"], item["image_sha256"],
                      manuscript_splits[item["manuscript_id"]]),
                 )
             _audit(cursor, user["id"], "htr.dataset_snapshot_created", None,

@@ -101,6 +101,8 @@ def _load_job(job_id: int) -> dict[str, Any]:
                JOIN training_eligible_revisions v
                  ON v.revision_id = i.revision_id
                 AND v.approval_id = i.training_approval_id
+                AND v.approval_event_id = i.training_approval_event_id
+                AND v.approval_snapshot_sha256 = i.approval_snapshot_sha256
                 AND v.transcription_license_id = i.transcription_license_id
                WHERE i.export_id = %s""",
             (job["dataset_export_id"],),
