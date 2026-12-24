@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: tirs-api
+    runtime: docker
+    plan: 0.5c-512mb
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health/ready
+    preDeployCommand: python -m app.migrations
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: DATABASE_URL
+        sync: false
+      - key: TIRS_STORAGE_BACKEND
+        value: r2
+      - key: TIRS_R2_ACCOUNT_ID
+        sync: false
+      - key: TIRS_R2_ACCESS_KEY_ID
+        sync: false
+      - key: TIRS_R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: TIRS_R2_BUCKET
+        sync: false
