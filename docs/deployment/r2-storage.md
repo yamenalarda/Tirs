@@ -1,83 +1,90 @@
-# M14 — Private Cloudflare R2 storage
+# M14 — Private Backblaze B2 storage
 
 ## Architecture
 
-- PostgreSQL stores manuscript-page metadata, the opaque object key, the storage backend name, the SHA-256 digest, and media metadata.
-- Cloudflare R2 stores the original image bytes in a private bucket.
-- FastAPI on Render is the only application component that talks to R2 through its S3-compatible API.
-- The browser continues to use same-origin `/api/` routes through Cloudflare Pages. Do not expose R2 credentials or bucket URLs to the browser.
-- Keep the bucket private. Do not enable `r2.dev`, a public bucket, or a public custom domain. Do not issue browser-facing presigned URLs in this milestone.
-- Keep the existing storage abstraction so local development and a future storage provider remain possible.
+- PostgreSQL stores manuscript-page metadata, opaque object keys, the storage backend name, SHA-256 digests, and media metadata.
+- Backblaze B2 stores original image bytes in a private bucket.
+- FastAPI on Render is the only application component that talks to B2 through its S3-compatible API.
+- The browser continues to use same-origin `/api/` routes through Cloudflare Pages. Never expose B2 credentials or bucket URLs to the browser.
+- Keep the bucket private. Do not enable public access or issue browser-facing presigned URLs in this milestone.
+- Keep the storage abstraction so local development and future providers remain possible.
 
-## Free-tier operating limits
+## Free-only account policy
 
-Use the R2 **Standard** storage class only. Cloudflare's published monthly free allocation is:
+Backblaze's official signup states **no credit card required**. The published free allowance includes:
 
-- 10 GB-month of stored data.
-- 1 million Class A operations.
-- 10 million Class B operations.
-- Internet egress is free.
+- First 10 GB of stored data free.
+- Class A, B, and C transactions free.
+- Free egress up to 3× average monthly stored data.
+- Egress beyond the free allowance can be billed, so this project must remain below the included allowance.
 
-The free allocation is not a hard usage cap. Monitor usage in the Cloudflare dashboard and stop uploads before exceeding any included allowance. Do not select Infrequent Access; it has separate paid retrieval and operation charges. Do not enable a paid plan or add-on.
+References:
+- Signup: https://www.backblaze.com/sign-up/s3
+- Pricing: https://www.backblaze.com/cloud-storage/pricing
+- S3-compatible setup: https://www.backblaze.com/docs/en/cloud-storage-get-started-with-a-backblaze-integration
 
-Pricing reference: https://developers.cloudflare.com/r2/pricing/
+**Never add a payment method or upgrade the account.** Until the application has an enforced storage/egress quota and monitoring, do not upload real manuscript material. Keep synthetic tests small. M14 cannot be marked production-ready until a conservative quota guard and usage monitoring are implemented and verified.
 
-## Create the bucket
+## Create the private bucket
 
-1. Open Cloudflare Dashboard → Storage & databases → R2 Object Storage.
-2. If R2 is not enabled for the account, use the dashboard's R2 enable/start flow. Do not subscribe to a paid add-on.
-3. Create a bucket named `tirs-manuscripts-private`.
-4. Choose the Standard storage class and a Europe location hint if the dashboard offers one.
-5. Leave public access disabled. Keep the `r2.dev` managed domain disabled and do not attach a custom domain.
-6. Do not configure browser CORS: uploads and downloads are proxied through the FastAPI API, not sent directly from browsers.
+1. Create a Backblaze account using the official signup page; no card should be requested.
+2. Verify the email and enable B2 Cloud Storage in account settings.
+3. Open B2 Cloud Storage → Buckets → Create a Bucket.
+4. Use bucket name `tirs-manuscripts-private`.
+5. Set bucket privacy to **Private**.
+6. Keep Object Lock disabled unless a future retention requirement is explicitly approved.
+7. Record the bucket's S3 endpoint and region exactly as displayed. B2 endpoints are region-specific.
 
-## Create the application token
+Do not create a public bucket. Backblaze documents additional payment-history/card requirements for first-time public buckets; this project does not need public access.
 
-Create an R2 API token restricted to the `tirs-manuscripts-private` bucket with Object Read & Write access. Copy the Access Key ID and Secret Access Key once; never place them in Git, issues, chat messages, or source files.
+## Create a scoped application key
 
-The S3 endpoint is:
+1. Open B2 Cloud Storage → Application Keys.
+2. Create a new application key restricted to `tirs-manuscripts-private`.
+3. Grant only Read and Write access.
+4. Do not grant access to other buckets or account administration.
+5. Copy the key ID and application key securely. The application key is shown only once.
 
-`https://<CLOUDFLARE_ACCOUNT_ID>.r2.cloudflarestorage.com`
-
-Use region `auto`.
+For the S3-compatible API, the key ID is the access key ID and the application key is the secret access key.
 
 ## Render environment variables
 
-Add these values to the existing Render web service's Environment page:
+Add the following to the existing Render web service Environment page:
 
 | Key | Value |
 |---|---|
-| `TIRS_STORAGE_BACKEND` | `r2` |
-| `TIRS_R2_ACCOUNT_ID` | Cloudflare account ID |
-| `TIRS_R2_BUCKET` | `tirs-manuscripts-private` |
-| `TIRS_R2_ACCESS_KEY_ID` | R2 token Access Key ID |
-| `TIRS_R2_SECRET_ACCESS_KEY` | R2 token Secret Access Key |
+| `TIRS_STORAGE_BACKEND` | `b2` |
+| `TIRS_B2_ENDPOINT_URL` | Exact S3 endpoint shown for the bucket, e.g. `https://s3.eu-central-003.backblazeb2.com` |
+| `TIRS_B2_REGION` | Region segment from that endpoint, e.g. `eu-central-003` |
+| `TIRS_B2_BUCKET` | `tirs-manuscripts-private` |
+| `TIRS_B2_ACCESS_KEY_ID` | Scoped application key ID |
+| `TIRS_B2_SECRET_ACCESS_KEY` | Scoped application key |
 
-Keep all values secret in Render. Never add these values to GitHub Actions logs or repository files. Do not remove the existing PostgreSQL `DATABASE_URL`.
+Keep credentials only in Render environment variables. Never commit them or paste them into issues/chat. Do not remove PostgreSQL's `DATABASE_URL`.
 
-After setting the variables, wait for the Render deployment to become live. Verify a small private test object through an authenticated application workflow, then verify that the public bucket endpoints remain inaccessible. Do not upload real manuscript material as a connectivity test.
+After setting variables, wait for Render to deploy. Do not upload real manuscript files until the quota guard and monitoring are in place.
 
 ## Application behavior
 
 - Uploads accept JPEG, PNG, TIFF, and WebP images up to 25 MiB and verify file signatures.
-- New pages are stored as drafts; the existing API controls whether a page can be displayed or downloaded.
+- New pages remain drafts; existing API rules govern display and download.
 - Object keys are opaque and generated by the backend. Client-supplied paths are never accepted.
-- PostgreSQL records which storage backend owns each object. Reads and downloads must use that recorded backend so future migrations do not silently look in the wrong store.
-- If the database write fails after an object upload, the API attempts to delete the orphaned object.
-- R2 failures return a controlled API error; the service must not fall back to Render's ephemeral filesystem.
-- Do not migrate or delete existing objects automatically. Any later migration must preserve object keys, hashes, and metadata and must be explicitly verified.
+- PostgreSQL records the storage backend for each object. Reads/downloads use that persisted backend name.
+- If the database write fails after upload, the API attempts to delete the orphaned object.
+- B2 failures return a controlled API error; the service must not fall back to Render's ephemeral filesystem.
+- Do not migrate or delete existing objects automatically. Any later migration must preserve keys, hashes, and metadata and be explicitly verified.
 
 ## Validation checklist
 
-- [ ] R2 bucket exists and public access is disabled.
-- [ ] R2 API token is restricted to the target bucket.
-- [ ] Render contains all five R2 environment variables.
-- [ ] Render deployment is live with `TIRS_STORAGE_BACKEND=r2`.
-- [ ] Upload a synthetic image using an authenticated test account.
-- [ ] Confirm the database stores the R2 backend name, opaque key, and matching SHA-256.
-- [ ] Read the image through the authenticated/authorized API path and compare its bytes.
-- [ ] Verify a missing key returns 404 and an R2 outage returns a controlled 503.
-- [ ] Verify public bucket access remains disabled.
-- [ ] Confirm R2 usage remains inside the free monthly allocation.
+- [ ] Account created without a payment card; no paid plan or billing method enabled.
+- [ ] Private bucket exists.
+- [ ] Scoped application key grants Read and Write only for the target bucket.
+- [ ] Render contains all six B2 configuration variables.
+- [ ] Render deployment is live with `TIRS_STORAGE_BACKEND=b2`.
+- [ ] Quota guard blocks uploads before the free storage allowance can be exceeded.
+- [ ] Egress and transaction usage monitoring is active.
+- [ ] Synthetic upload/read/delete round-trip succeeds through the private API path.
+- [ ] Database backend name, opaque key, and SHA-256 match the stored object.
+- [ ] Public bucket access remains disabled.
 
-M14 is not complete until the live bucket, Render configuration, and end-to-end upload/read checks have all passed.
+M14 is not complete until the free-only safeguards, private bucket, Render configuration, and end-to-end synthetic checks all pass.
