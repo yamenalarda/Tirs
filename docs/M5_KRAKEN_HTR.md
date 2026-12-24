@@ -262,3 +262,35 @@ No training job has been run because there is not yet an eligible, rights-cleare
 CPA corpus with all three manuscript-level splits. Kraken 7.3 documentation
 specifies PAGE XML compilation, binary manifests, recognition training, and a
 separate held-out `ketos test` step.
+
+
+## M5 phase 7 — verified held-out evaluation
+
+Model evaluation is now a server-executed job rather than user-entered CER/WER.
+The expert queues a candidate model and an exported, rights-eligible dataset.
+The isolated evaluator checks the model checksum, immutable manifest, every PAGE
+XML and image hash, current training eligibility, and manuscript-level separation
+from the model's training and validation manuscripts.
+
+Only the dataset's `test` split is evaluated. Kraken recognition predictions
+are compared with the exact reviewed Unicode text embedded in PAGE XML. Tirs
+computes micro-aggregated CER and WER over Unicode code points and
+Unicode-whitespace words, with normalization explicitly set to `none`.
+The private JSON report records the dataset manifest hash, test manuscript IDs,
+line/page counts, method, metrics, and its own SHA-256. It contains no copied
+manuscript text or page images.
+
+Manual CER/WER submission is disabled. Administrator model validation accepts
+only a completed evaluation created by the isolated evaluator. The report is
+available through an authenticated, checksum-verified endpoint.
+
+Run the evaluation worker with:
+
+```bash
+docker compose --profile htr run --rm htr-evaluator
+```
+
+The worker is not a calibration procedure: raw Kraken decoder scores remain
+uncalibrated and must not be interpreted as scholarly certainty. Statistical
+calibration requires a representative, independently reviewed calibration set
+and is a separate research task.
