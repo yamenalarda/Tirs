@@ -231,11 +231,11 @@ def test_public_transcriptions_require_review_and_display_permission(postgres_cl
             """
             INSERT INTO transcription_revisions
                 (page_line_id, revision_number, text_syriac, origin,
-                 review_status, created_by)
-            VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed', 'expert')
+                 review_status, created_by, transcription_license_id)
+            VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed', 'expert', %s)
             RETURNING id
             """,
-            (line_ids[display_page],),
+            (line_ids[display_page], display_license),
         ).fetchone()[0]
         connection.execute(
             """
@@ -245,6 +245,15 @@ def test_public_transcriptions_require_review_and_display_permission(postgres_cl
             VALUES (%s, 2, 'ܒܝܬܐ', 'htr', 'unreviewed', 'system')
             """,
             (line_ids[display_page],),
+        )
+        connection.execute(
+            """
+            INSERT INTO transcription_revisions
+                (page_line_id, revision_number, text_syriac, origin,
+                 review_status, created_by, transcription_license_id)
+            VALUES (%s, 3, 'ܡܠܟܐ', 'human', 'reviewed', 'expert', %s)
+            """,
+            (line_ids[display_page], hidden_license),
         )
         connection.execute(
             """
@@ -1014,11 +1023,22 @@ def test_m4_transcription_versions_reading_annotations_and_download_rights(
         headers=expert_headers, json={"decision": "approve"},
     ).status_code == 200
 
+    with psycopg.connect(url) as connection:
+        transcription_license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_training,
+                review_status, reviewed_by, reviewed_at)
+               VALUES ('M4-TRANSCRIPTION-DISPLAY', 'Synthetic transcription display rights',
+                       TRUE, FALSE, 'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
     draft = postgres_client.post(
         f"/api/v1/research/lines/{line_id}/transcriptions",
         headers=admin_headers,
         json={"text_syriac": "ܫܠܡܐ", "transliteration_ar": "شلاما",
-              "transliteration_latn": "shlama"},
+              "transliteration_latn": "shlama",
+              "transcription_license_id": transcription_license_id},
     )
     assert draft.status_code == 201
     revision_id = draft.json()["id"]
@@ -1238,3 +1258,139 @@ def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapsh
         ).fetchone()
     assert status[0] == "revoked"
     assert status[1] is None and status[2] is None
+
+
+def test_m5_inference_requires_separate_processing_permission(postgres_client, tmp_path, monkeypatch):
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path / "manuscripts"))
+    monkeypatch.setenv("TIRS_HTR_MODEL_ROOT", str(tmp_path / "models"))
+    url = os.environ["DATABASE_URL"]
+    _, admin_password = _create_admin(url, "m5-inference-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m5-inference-admin@tirs.example.org", "password": admin_password},
+    )
+    admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    expert_headers = _create_expert(
+        postgres_client, url, admin_headers, "m5-inference-expert@tirs.example.org"
+    )
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=admin_headers,
+        json={"name": "M5 Inference Synthetic Archive"},
+    ).json()
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=admin_headers,
+        json={"institution_id": institution["id"], "name": "Inference Repository"},
+    ).json()
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=admin_headers,
+        json={"repository_id": repository["id"], "name": "Inference Collection"},
+    ).json()
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=admin_headers,
+        json={"collection_id": collection["id"], "shelfmark": "M5-INF-SYNTH-01",
+              "title": "Synthetic inference permission fixture"},
+    ).json()
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_training,
+                allows_processing, review_status, reviewed_by, reviewed_at)
+               VALUES ('M5-INFERENCE-DISPLAY-ONLY', 'Display only fixture',
+                       TRUE, FALSE, FALSE, 'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M5 inference fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
+        headers=admin_headers,
+        data={"page_label": "1r", "license_id": str(license_id)},
+        files={"file": ("1r.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201
+    page_id = uploaded.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript['id']}/publish",
+        headers=admin_headers,
+    ).status_code == 200
+
+    line_response = postgres_client.post(
+        f"/api/v1/research/pages/{page_id}/lines", headers=admin_headers,
+        json={"line_number": 1, "baseline": [[10, 50], [200, 50]],
+              "polygon": [[8, 30], [202, 30], [202, 65], [8, 65]]},
+    )
+    assert line_response.status_code == 201
+    line_id = line_response.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=expert_headers, json={"decision": "approve"},
+    ).status_code == 200
+
+    with psycopg.connect(url) as connection:
+        model_id = connection.execute(
+            """INSERT INTO htr_models
+               (model_name, model_version, engine_name, engine_version,
+                artifact_sha256, artifact_license, status, created_by,
+                validated_by, validated_at, validation_note, artifact_object_key)
+               VALUES ('Synthetic inference model', '0.0.1', 'kraken', '7.3.0',
+                       %s, 'Synthetic test-only license', 'validated', %s,
+                       %s, NOW(), 'Synthetic test fixture validation', 'test-model.safetensors')
+               RETURNING id""",
+            ("a" * 64, int(login.json()["user"]["id"]), int(login.json()["user"]["id"])),
+        ).fetchone()[0]
+
+    denied = postgres_client.post(
+        "/api/v1/expert/htr/inference-jobs", headers=expert_headers,
+        json={"page_id": page_id, "model_id": model_id},
+    )
+    assert denied.status_code == 403
+
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE licenses SET allows_processing = TRUE WHERE id = %s", (license_id,)
+        )
+    allowed = postgres_client.post(
+        "/api/v1/expert/htr/inference-jobs", headers=expert_headers,
+        json={"page_id": page_id, "model_id": model_id},
+    )
+    assert allowed.status_code == 202
+    assert allowed.json()["status"] == "queued"
+    assert allowed.json()["page_id"] == page_id
+    assert allowed.json()["model_id"] == model_id
+
+    with psycopg.connect(url) as connection:
+        state = connection.execute(
+            "SELECT status FROM htr_inference_jobs WHERE id = %s",
+            (allowed.json()["id"],),
+        ).fetchone()[0]
+        connection.execute(
+            "UPDATE htr_inference_jobs SET status = 'running' WHERE id = %s",
+            (allowed.json()["id"],),
+        )
+    assert state == "queued"
+
+    from app.htr_inference import _complete_job
+    _complete_job(
+        {"id": allowed.json()["id"], "page_id": page_id,
+         "model_id": model_id, "requested_by": int(login.json()["user"]["id"])},
+        [{"line_id": line_id, "text": "ܫܠܡܐ", "confidence": 0.87}],
+    )
+    with psycopg.connect(url) as connection:
+        job_state, revision_ids = connection.execute(
+            "SELECT status, result_revision_ids FROM htr_inference_jobs WHERE id = %s",
+            (allowed.json()["id"],),
+        ).fetchone()
+        revision = connection.execute(
+            """SELECT origin, review_status, htr_model_id, htr_confidence
+               FROM transcription_revisions WHERE id = %s""",
+            (revision_ids[0],),
+        ).fetchone()
+    assert job_state == "completed"
+    assert revision[:3] == ("htr", "unreviewed", model_id)
+    assert float(revision[3]) == 0.87
+    public_text = postgres_client.get(
+        f"/api/v1/manuscript-pages/{page_id}/transcriptions"
+    )
+    assert public_text.status_code == 200
+    assert public_text.json() == []
