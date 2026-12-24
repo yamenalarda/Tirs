@@ -70,7 +70,7 @@ def list_displayable_pages(limit: int = Query(default=50, ge=1, le=100),
                            offset: int = Query(default=0, ge=0)) -> list[dict[str, Any]]:
     return _fetch_all(
         """SELECT id, source_id, page_label, media_type, width_px, height_px,
-                  license_id, created_at
+                  license_id, storage_backend, created_at
            FROM displayable_manuscript_pages ORDER BY id LIMIT %s OFFSET %s""",
         (limit, offset))
 
