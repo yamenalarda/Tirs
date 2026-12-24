@@ -108,7 +108,7 @@ def list_reviewed_page_transcriptions(page_id: int,
            FROM page_lines AS pl
            JOIN displayable_manuscript_pages AS dp ON dp.id = pl.page_id
            JOIN transcription_revisions AS tr ON tr.page_line_id = pl.id
-           WHERE pl.page_id = %s AND tr.review_status = 'reviewed'
+           WHERE pl.page_id = %s AND pl.review_status IN ('legacy', 'reviewed') AND tr.review_status = 'reviewed'
            ORDER BY pl.line_number, tr.revision_number DESC, tr.id
            LIMIT %s OFFSET %s""", (page_id, limit, offset))
 
@@ -124,7 +124,7 @@ def list_reviewed_transcription_annotations(revision_id: int,
            JOIN transcription_revisions AS tr ON tr.id = ta.revision_id
            JOIN page_lines AS pl ON pl.id = tr.page_line_id
            JOIN displayable_manuscript_pages AS dp ON dp.id = pl.page_id
-           WHERE ta.revision_id = %s AND tr.review_status = 'reviewed'
+           WHERE ta.revision_id = %s AND pl.review_status IN ('legacy', 'reviewed') AND tr.review_status = 'reviewed'
            ORDER BY ta.start_offset, ta.id LIMIT %s OFFSET %s""",
         (revision_id, limit, offset))
 
