@@ -72,7 +72,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [datasetForm, setDatasetForm] = useState({ dataset_name: "cpa-htr", dataset_version: "0.1.0" });
-  const [trainingForm, setTrainingForm] = useState({ dataset_export_id: "", model_name: "CPA recognition", model_version: "0.1.0", artifact_license: "Private research use; no redistribution", architecture: "vgsl", epochs: "24", batch_size: "8", seed: "42" });
+  const [trainingForm, setTrainingForm] = useState({ dataset_export_id: "", model_name: "Tirs recognition model", model_version: "0.1.0", artifact_license: "", architecture: "vgsl", epochs: "24", batch_size: "8", seed: "42" });
   const [modelForm, setModelForm] = useState({ model_name: "", model_version: "0.1.0", engine_version: "7.3.0", artifact_license: "", training_export_id: "", artifact_sha256: "" });
   const [artifactFile, setArtifactFile] = useState<File | null>(null);
   const [evaluationForm, setEvaluationForm] = useState({ model_id: "", evaluation_export_id: "", cer: "", wer: "", line_count: "", character_count: "", word_count: "", report_sha256: "", unicode_normalization: "none", whitespace_policy: "Unicode whitespace tokenization", evaluation_method: "Kraken ketos test" });
