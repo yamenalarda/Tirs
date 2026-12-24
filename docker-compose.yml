@@ -22,10 +22,13 @@ services:
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tirs}:${POSTGRES_PASSWORD:-tirs-local-only}@db:5432/${POSTGRES_DB:-tirs}
+      TIRS_STORAGE_BACKEND: local
+      TIRS_STORAGE_ROOT: /var/lib/tirs/objects
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
       - ./backend:/app
+      - tirs_media:/var/lib/tirs/objects
     depends_on:
       db:
         condition: service_healthy
@@ -45,5 +48,6 @@ services:
       - backend
 
 volumes:
+  tirs_media:
   postgres_data:
   frontend_node_modules:
