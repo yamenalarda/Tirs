@@ -428,6 +428,12 @@ def create_htr_training_job(
             ).fetchone()["item_count"]
             if eligible != dataset["item_count"]:
                 raise HTTPException(status_code=403, detail="Dataset contains lines whose training rights are no longer valid")
+            existing_model = cursor.execute(
+                "SELECT id FROM htr_models WHERE model_name = %s AND model_version = %s",
+                (payload.model_name, payload.model_version),
+            ).fetchone()
+            if existing_model:
+                raise HTTPException(status_code=409, detail="A model with this name and version is already registered")
             try:
                 job = cursor.execute(
                     """INSERT INTO htr_training_jobs
