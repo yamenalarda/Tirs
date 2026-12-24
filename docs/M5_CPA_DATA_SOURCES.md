@@ -41,7 +41,48 @@ metadata, manuscript-image rights, transcription rights, and AI/HTR permissions.
 - Cite the LOC credit line: "Library of Congress Collection of Manuscripts in
   St. Catherine's Monastery, Mt. Sinai".
 
-## 3. Vat. sir. 19
+## 3. Sinai New Finds CPA manuscript objects (UCLA / St. Catherine's data portal)
+
+The Sinai Manuscripts Data Portal provides structured, scholarly descriptions of
+several distinct manuscript objects and their CPA undertext layers. These are
+valuable for identifying real CPA folios and keeping manuscript-level splits
+separate, but the catalogue records alone are not image downloads or image licenses.
+
+### Sinai CPA NF frag 5
+
+- Record: https://d-w-sinaidataportal01.library.ucla.edu/manuscripts/z14m95mw
+- Ark: `ark:/21198/z14m95mw`
+- Four folios; parchment bifolio/fragments; 9th–10th-century overtext.
+- CPA undertexts include Isaiah (f. 1), Daniel (f. 2), and unidentified text
+  (ff. 1bis, 2bis), with undertext origin described as early 6th–7th century.
+- Treat this as one manuscript object, not multiple independent manuscripts.
+
+### Sinai Georgian NF M 19
+
+- Record: https://d-w-sinaidataportal01.library.ucla.edu/manuscripts/z16d68k3
+- Ark: `ark:/21198/z16d68k3`
+- Georgian codex dated 980 CE; the portal describes numerous CPA undertexts,
+  including Matthew, a lectionary, Cyril of Jerusalem's Catecheses, Dormition
+  of the Virgin, Jeremiah, and other fragments.
+- The undertext folios belong to one physical codex and must remain in one
+  manuscript-level split.
+
+### Sinai Georgian NF M 55
+
+- Record: https://d-w-sinaidataportal01.library.ucla.edu/manuscripts/z1d50wzn
+- Ark: `ark:/21198/z1d50wzn`
+- Georgian codex dated to the 10th century; the portal identifies CPA undertext
+  fragments including Mark (ff. 19–20) and an unidentified text.
+- Treat it as a distinct manuscript object from NF M 19 and NF frag 5, subject
+  to expert confirmation of the relevant folio identities.
+
+The portal's metadata is useful for page/layer identification, but does not by
+itself grant access to, or rights in, manuscript images. Before adding image bytes,
+attach the actual repository permission or applicable image license and record
+whether it explicitly permits processing, display, redistribution, and AI/HTR
+training separately.
+
+## 4. Vat. sir. 19
 
 - Syri.ac catalogue record: https://www.syri.ac/vat-sir-19
 - Digital Vatican Library collection: https://digi.vatlib.it/mss/Vat.sir
@@ -51,7 +92,7 @@ metadata, manuscript-image rights, transcription rights, and AI/HTR permissions.
 - Do not ingest or process its images under an assumed public-domain license.
   Attach the relevant written permission or a verified license record first.
 
-## 4. Vat. sir. 628
+## 5. Vat. sir. 628
 
 - Syri.ac catalogue record: https://www.syri.ac/vat-sir-628
 - Syri.ac identifies it as a CPA fragment of the Life of Abraham Qidunaya,
@@ -59,7 +100,7 @@ metadata, manuscript-image rights, transcription rights, and AI/HTR permissions.
 - A digitized-manuscript link is not supplied in the Syri.ac record. Do not invent
   an image URL or treat catalogue metadata as image access.
 
-## 5. Sinai Syr. 243
+## 6. Sinai Syr. 243
 
 - Syri.ac catalogue record: https://www.syri.ac/sinai-syr-243
 - Syri.ac identifies it as a mixed CPA/Syriac Pentecostarion, approximately 1300 CE.
