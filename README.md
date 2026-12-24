@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="assets/tirs-logo.svg" alt="TIRS — Christian Palestinian Aramaic Heritage" width="720" />
+  <img src="assets/tirs-logo.svg" alt="TIRS — Christian Palestinian Aramaic Manuscript Heritage" width="720" />
   <br />
   <strong>A digital workspace for reading, preserving, and studying Christian Palestinian Aramaic heritage.</strong>
   <br /><br />
