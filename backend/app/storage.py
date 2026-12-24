@@ -36,7 +36,8 @@ class LocalFilesystemStorage:
 
     def __init__(self, root: str | Path) -> None:
         self.root = Path(root).expanduser().resolve()
-        self.root.mkdir(parents=True, exist_ok=True)
+        self.root.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.root.chmod(0o700)
 
     def _path_for(self, object_key: str, *, must_exist: bool = False) -> Path:
         if not object_key or "\\" in object_key:
@@ -58,12 +59,14 @@ class LocalFilesystemStorage:
         if not content_type or len(content_type) > 128:
             raise ValueError("A valid content type is required")
         destination = self._path_for(object_key)
-        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        destination.parent.chmod(0o700)
         # Re-resolve after creating directories to detect pre-existing symlinks.
         destination = self._path_for(object_key)
         temporary = destination.with_name(destination.name + ".uploading")
         try:
-            with temporary.open("xb") as stream:
+            descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(descriptor, "wb") as stream:
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
