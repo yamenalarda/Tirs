@@ -1,34 +1,30 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
-  <title id="title">TIRS — Christian Palestinian Aramaic Heritage</title>
-  <desc id="desc">TIRS wordmark with Syriac-inspired calligraphic strokes and an open manuscript motif.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 360" role="img" aria-labelledby="title desc">
+  <title id="title">TIRS — Aramaic Manuscript Heritage</title>
+  <desc id="desc">An antiquarian manuscript seal with a Syriac inscription and TIRS wordmark.</desc>
   <defs>
-    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f2d28a"/>
-      <stop offset=".52" stop-color="#c99b4a"/>
-      <stop offset="1" stop-color="#9d6c2e"/>
+    <linearGradient id="parchment" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6edda"/><stop offset="1" stop-color="#dfcba5"/>
     </linearGradient>
-    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#18314b"/>
-      <stop offset="1" stop-color="#0b1b2b"/>
+    <linearGradient id="bronze" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#b88d50"/><stop offset=".5" stop-color="#80603a"/><stop offset="1" stop-color="#c6a36b"/>
     </linearGradient>
   </defs>
-  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M215 318 Q365 355 600 355 Q835 355 985 318" stroke="#c99b4a" stroke-width="5" opacity=".85"/>
-    <path d="M245 320 Q410 255 600 345 Q790 255 955 320" stroke="url(#gold)" stroke-width="12"/>
-    <path d="M600 345 L600 372" stroke="url(#gold)" stroke-width="5"/>
+  <g transform="translate(174 178)">
+    <circle r="137" fill="#f4eddf" stroke="#80603a" stroke-width="5"/>
+    <circle r="124" fill="none" stroke="#b18a54" stroke-width="1.8"/>
+    <circle r="113" fill="none" stroke="#b18a54" stroke-width="1" stroke-dasharray="2 7"/>
+    <path d="M-75 47 Q-78 6 -70 -55 Q-18 -72 0 -48 Q18 -72 70 -55 Q78 6 75 47 Q25 28 0 63 Q-25 28 -75 47Z" fill="url(#parchment)" stroke="#80603a" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M0 -48 V63 M-61 -39 Q-28 -46 -12 -28 M12 -28 Q28 -46 61 -39 M-58 -12 Q-27 -19 -12 -5 M12 -5 Q27 -19 58 -12 M-54 14 Q-27 7 -12 21 M12 21 Q27 7 54 14" fill="none" stroke="#987448" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M-43 -83 Q0 -108 43 -83" fill="none" stroke="#80603a" stroke-width="2"/>
+    <text x="0" y="-88" text-anchor="middle" font-family="serif" font-size="26" fill="#765735">ܛܪܣ</text>
+    <path d="M-8 91 L0 100 L8 91 M-92 0 L-101 0 M92 0 L101 0" fill="none" stroke="#a9824d" stroke-width="2.5"/>
+    <circle cx="0" cy="0" r="4" fill="#a9824d"/>
   </g>
-  <text x="600" y="260" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="224" font-weight="700" letter-spacing="8" fill="url(#ink)">TIRS</text>
-  <g fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M185 115 C320 34 440 62 560 118 C690 178 820 170 1010 88"/>
-    <path d="M190 120 C275 145 340 150 420 128"/>
-    <path d="M1010 88 C960 133 930 147 875 151"/>
-    <path d="M450 292 C510 260 540 225 570 180 C595 142 630 130 662 145"/>
+  <g transform="translate(365 0)">
+    <text x="0" y="190" font-family="Georgia, 'Times New Roman', serif" font-size="142" letter-spacing="12" fill="#292b27">TIRS</text>
+    <path d="M5 220 H550" stroke="#a9824d" stroke-width="2"/>
+    <path d="M5 229 H550" stroke="#d7c5a3" stroke-width="1"/>
+    <text x="7" y="272" font-family="Georgia, 'Times New Roman', serif" font-size="22" letter-spacing="5" fill="#796346">CHRISTIAN PALESTINIAN ARAMAIC</text>
+    <text x="7" y="306" font-family="Georgia, 'Times New Roman', serif" font-size="18" letter-spacing="6" fill="#9a8566">MANUSCRIPT HERITAGE · DIGITAL ARCHIVE</text>
   </g>
-  <text x="600" y="58" text-anchor="middle" font-family="serif" font-size="42" fill="#c99b4a" letter-spacing="8">ܛܪܣ</text>
-  <g fill="#c99b4a">
-    <path d="M600 62 l15 15 -15 15 -15 -15z"/>
-    <circle cx="185" cy="115" r="7"/>
-    <circle cx="1010" cy="88" r="7"/>
-  </g>
-  <text x="600" y="405" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" letter-spacing="6" fill="#526477">CHRISTIAN PALESTINIAN ARAMAIC HERITAGE</text>
 </svg>
