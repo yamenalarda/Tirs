@@ -240,7 +240,7 @@ def test_public_transcriptions_require_review_and_display_permission(postgres_cl
             INSERT INTO transcription_revisions
                 (page_line_id, revision_number, text_syriac, origin,
                  review_status, created_by)
-            VALUES (%s, 1, 'ܒܝܬܐ', 'htr', 'unreviewed', 'system')
+            VALUES (%s, 2, 'ܒܝܬܐ', 'htr', 'unreviewed', 'system')
             """,
             (line_ids[display_page],),
         )
