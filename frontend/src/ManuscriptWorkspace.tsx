@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import type { FormEvent } from "react";
 
 type Language = "en" | "ar";
 type Institution = { id: number; name: string; country_code?: string | null };
@@ -123,7 +124,7 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
     } finally { setBusy(false); }
   }
 
-  async function uploadPage(event: React.FormEvent<HTMLFormElement>) {
+  async function uploadPage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!imageFile || !selectedManuscript) return;
     setBusy(true); setMessage("");
