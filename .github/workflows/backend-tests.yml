@@ -38,6 +38,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements-dev.txt
+      - name: Compile all backend modules
+        working-directory: backend
+        run: python -m compileall -q app
       - name: Run backend and PostgreSQL integration tests
         working-directory: backend
         env:
