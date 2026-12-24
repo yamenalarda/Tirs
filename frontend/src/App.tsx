@@ -120,7 +120,191 @@ export default function App() {
 
   useEffect(() => {
     const timer = window.setInterval(() => setHeroSlide((current) => (current + 1) % 3), 7200);
-    const heroSlides = [
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem("tirs-language", language);
+    document.documentElement.lang = language;
+    document.documentElement.dir = direction;
+  }, [language, direction]);
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError("");
+    const request = tab === "sources"
+      ? api<Source[]>("/api/v1/sources").then((data) => active && setSources(data))
+      : tab === "bibliography"
+        ? api<BibliographyItem[]>("/api/v1/bibliography").then((data) => active && setBibliography(data))
+      : tab === "pages"
+        ? Promise.all([
+            api<Page[]>("/api/v1/manuscript-pages"),
+            api<Source[]>("/api/v1/sources"),
+          ]).then(([pageData, sourceData]) => {
+            if (active) { setPages(pageData); setSources(sourceData); }
+          })
+        : Promise.resolve();
+    request.catch(() => active && setError(t.error)).finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [tab, t.error]);
+
+  useEffect(() => {
+    if (!selectedPage) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    Promise.all([
+      api<Line[]>(`/api/v1/manuscript-pages/${selectedPage.id}/lines`),
+      api<Transcription[]>(`/api/v1/manuscript-pages/${selectedPage.id}/transcriptions`),
+    ]).then(([lineData, textData]) => {
+      if (active) { setLines(lineData); setTranscriptions(textData); }
+    }).catch(() => active && setError(t.error)).finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [selectedPage, t.error]);
+
+  const sourceById = useMemo(() => new Map(sources.map((source) => [source.id, source])), [sources]);
+
+  async function refreshAdminData() {
+    const [users, events] = await Promise.all([
+      api<AdminUser[]>("/api/v1/admin/users"),
+      api<AuditEvent[]>("/api/v1/admin/audit-events"),
+    ]);
+    setAdminUsers(users); setAuditEvents(events);
+  }
+
+  useEffect(() => {
+    if (authUser?.role !== "admin") return;
+    refreshAdminData().catch(() => setAuthError(t.authError));
+  }, [authUser, t.authError]);
+
+  async function refreshDictionaryWorkflow() {
+    const isAdmin = authUser?.role === "admin";
+    const [sourcesData, licensesData, entriesData, rightsData] = await Promise.all([
+      api<DictionarySource[]>(isAdmin ? "/api/v1/admin/dictionary/sources" : "/api/v1/expert/dictionary/sources"),
+      api<EligibleLicense[]>("/api/v1/dictionary/licenses/eligible"),
+      api<Entry[]>("/api/v1/expert/dictionary/entries"),
+      isAdmin ? api<RightsRecord[]>("/api/v1/admin/licenses") : Promise.resolve([] as RightsRecord[]),
+    ]);
+    setDictionarySources(sourcesData); setEligibleLicenses(licensesData);
+    setPendingEntries(entriesData); setRightsRecords(rightsData);
+  }
+
+  useEffect(() => {
+    if (authUser?.role !== "admin" && authUser?.role !== "expert") return;
+    refreshDictionaryWorkflow().catch(() => setWorkflowMessage(t.authError));
+  }, [authUser, t.authError]);
+
+  async function createRightsRecord(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setWorkflowMessage("");
+    try {
+      await api("/api/v1/admin/licenses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(licenseForm) });
+      setLicenseForm({ license_code: "", name: "", rights_holder: "", license_uri: "", terms_note: "" });
+      setWorkflowMessage(t.create); await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function decideRights(licenseId: number, decision: "verify" | "reject") {
+    const note = window.prompt(t.reviewNote, decision === "verify" ? "Rights evidence checked; display permitted." : "Rights could not be verified.");
+    if (!note || note.trim().length < 5) return;
+    try {
+      await api(`/api/v1/admin/licenses/${licenseId}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, allows_display: decision === "verify", allows_download: false, allows_redistribution: false, allows_training: false, attribution_required: true, reviewed_note: note.trim() }) });
+      await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function createDictionarySource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await api("/api/v1/admin/dictionary/sources", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...sourceForm, license_id: Number(sourceForm.license_id) }) });
+      setSourceForm({ title: "", bibliographic_citation: "", source_uri: "", license_id: "", language_scope: "unknown", source_type: "bibliographic" });
+      await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function submitCpaEntry(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      await api("/api/v1/expert/dictionary/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+        source_id: Number(entryForm.source_id), license_id: Number(entryForm.license_id),
+        lemma: entryForm.lemma, normalized_lemma: entryForm.normalized_lemma,
+        language_code: entryForm.language_code, dialect_code: "CPA",
+        grammatical_note: entryForm.grammatical_note || null,
+        senses: [{ sense_number: 1, gloss: entryForm.gloss, gloss_language: entryForm.gloss_language, definition: entryForm.definition || null, evidence_note: entryForm.evidence_note || null, license_id: Number(entryForm.sense_license_id) }],
+      }) });
+      setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
+      setWorkflowMessage(t.pendingReview); await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function decideEntry(entryId: number, decision: "approve" | "reject") {
+    try {
+      await api(`/api/v1/expert/dictionary/entries/${entryId}/review?decision=${decision}`, { method: "POST" });
+      await refreshDictionaryWorkflow();
+    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function changeAccountStatus(userId: number, accountStatus: "active" | "suspended") {
+    setAuthError("");
+    try {
+      await api<AdminUser>(`/api/v1/admin/users/${userId}/status`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ account_status: accountStatus }),
+      });
+      await refreshAdminData();
+    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function submitInvitation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setAuthError(""); setInvitationToken("");
+    try {
+      const result = await api<{ invitation_token: string }>("/api/v1/admin/invitations", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: inviteEmail, role: inviteRole, expires_in_hours: 72 }),
+      });
+      setInvitationToken(result.invitation_token); setInviteEmail(""); await refreshAdminData();
+    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError(""); setAuthMessage("");
+    try {
+      const response = await fetch(`/api/v1/auth/${authMode === "login" ? "login" : "register"}`, {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email: authEmail, password: authPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail ?? t.authError);
+      setAuthPassword("");
+      if (authMode === "register") { setAuthMessage(t.pending); }
+      else { sessionToken = data.access_token; setAuthUser(data.user as AuthUser); setAuthMessage(""); }
+    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function signOut() {
+    try { await api<void>("/api/v1/auth/logout", { method: "POST" }); } catch { /* Clear the local session even if the server is unavailable. */ }
+    sessionToken = null; setAuthUser(null); setAuthMessage(""); setTab("sources"); setSelectedPage(null);
+  }
+
+  async function searchDictionary(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!query.trim()) return;
+    setLoading(true);
+    setError("");
+    try { setEntries(await api<Entry[]>(`/api/v1/dictionary/entries?q=${encodeURIComponent(query.trim())}&match=${searchMode}`)); }
+    catch { setError(t.error); }
+    finally { setLoading(false); }
+  }
+
+  const tabs: { id: Tab; label: string }[] = [
+    { id: "sources", label: t.sources }, { id: "pages", label: t.pages }, { id: "dictionary", label: t.dictionary }, { id: "bibliography", label: t.bibliography },
+  ];
+  if (authUser?.role === "expert" || authUser?.role === "admin") {
+    tabs.push({ id: "htr", label: t.htr });
+  }
+
+  const heroSlides = [
     { src:"https://upload.wikimedia.org/wikipedia/commons/b/b4/Rabbula_Gospels_Folio_13v_Ascension.jpg", alt:"Rabbula Gospels folio 13v, sixth-century illuminated Syriac manuscript" },
     { src:"https://upload.wikimedia.org/wikipedia/commons/2/27/Papyrus_Berlin_13488_%28plate_A%29_%28recto%29.jpg", alt:"Aramaic Elephantine papyrus, Berlin Papyrus Collection 13488" },
     { src:"https://upload.wikimedia.org/wikipedia/commons/f/fd/4q246-manuscript.jpg", alt:"Qumran manuscript 4Q246, Aramaic text" },
