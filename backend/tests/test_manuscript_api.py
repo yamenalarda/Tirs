@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from app import main, manuscripts
 from app.auth import current_user
-from app.storage import CloudflareR2StorageBackend, LocalStorageBackend
+from app.storage import BackblazeB2StorageBackend, LocalStorageBackend
 
 
 def test_local_storage_writes_and_resolves_opaque_object_keys(tmp_path):
@@ -34,7 +34,7 @@ def test_local_storage_rejects_unapproved_suffix(tmp_path):
 
 
 
-class FakeR2Client:
+class FakeB2Client:
     def __init__(self):
         self.objects = {}
 
@@ -50,33 +50,35 @@ class FakeR2Client:
         self.objects.pop((Bucket, Key), None)
 
 
-def test_r2_storage_round_trips_private_objects_and_deletes(monkeypatch):
-    monkeypatch.setenv("TIRS_R2_ACCOUNT_ID", "account-id")
-    monkeypatch.setenv("TIRS_R2_ACCESS_KEY_ID", "access-key")
-    monkeypatch.setenv("TIRS_R2_SECRET_ACCESS_KEY", "secret-key")
-    monkeypatch.setenv("TIRS_R2_BUCKET", "tirs-private")
+def test_b2_storage_round_trips_private_objects_and_deletes(monkeypatch):
+    monkeypatch.setenv("TIRS_B2_ENDPOINT_URL", "https://s3.eu-central-003.backblazeb2.com")
+    monkeypatch.setenv("TIRS_B2_REGION", "eu-central-003")
+    monkeypatch.setenv("TIRS_B2_ACCESS_KEY_ID", "access-key")
+    monkeypatch.setenv("TIRS_B2_SECRET_ACCESS_KEY", "secret-key")
+    monkeypatch.setenv("TIRS_B2_BUCKET", "tirs-private")
     client = FakeR2Client()
-    storage = CloudflareR2StorageBackend(client=client)
+    storage = BackblazeB2StorageBackend(client=client)
 
-    key = storage.put(b"r2-manuscript-image", ".png")
+    key = storage.put(b"b2-manuscript-image", ".png")
 
-    assert storage.backend_name == "r2"
+    assert storage.backend_name == "b2"
     assert storage.read(key) == b"r2-manuscript-image"
     storage.delete(key)
     assert (storage.bucket, key) not in client.objects
 
 
-def test_r2_storage_requires_complete_configuration(monkeypatch):
+def test_b2_storage_requires_complete_configuration(monkeypatch):
     monkeypatch.setenv("TIRS_R2_ACCOUNT_ID", "account-id")
     monkeypatch.delenv("TIRS_R2_ACCESS_KEY_ID", raising=False)
     monkeypatch.setenv("TIRS_R2_SECRET_ACCESS_KEY", "secret-key")
     monkeypatch.setenv("TIRS_R2_BUCKET", "tirs-private")
 
-    with pytest.raises(RuntimeError, match="R2 storage requires"):
+    monkeypatch.setenv("TIRS_B2_REGION", "eu-central-003")
+    with pytest.raises(RuntimeError, match="B2 storage requires"):
         CloudflareR2StorageBackend()
 
 
-def test_r2_storage_rejects_traversal_keys(monkeypatch):
+def test_b2_storage_rejects_traversal_keys(monkeypatch):
     monkeypatch.setenv("TIRS_R2_ACCOUNT_ID", "account-id")
     monkeypatch.setenv("TIRS_R2_ACCESS_KEY_ID", "access-key")
     monkeypatch.setenv("TIRS_R2_SECRET_ACCESS_KEY", "secret-key")
@@ -132,7 +134,7 @@ def test_download_uses_the_storage_backend_recorded_for_the_page(monkeypatch):
                     return {
                         "id": 7,
                         "image_object_key": "manuscripts/page.png",
-                        "storage_backend": "r2",
+                        "storage_backend": "b2",
                         "media_type": "image/png",
                         "allows_download": True,
                     }
@@ -148,7 +150,7 @@ def test_download_uses_the_storage_backend_recorded_for_the_page(monkeypatch):
         @staticmethod
         def read(key):
             assert key == "manuscripts/page.png"
-            return b"private-r2-image"
+            return b"private-b2-image"
 
     def fake_get_storage_backend(backend_name=None):
         requested_backends.append(backend_name)
@@ -159,6 +161,6 @@ def test_download_uses_the_storage_backend_recorded_for_the_page(monkeypatch):
 
     response = manuscripts.download_manuscript_page_image(7)
 
-    assert requested_backends == ["r2"]
+    assert requested_backends == ["b2"]
     assert response.body == b"private-r2-image"
     assert response.headers["Cache-Control"] == "private, no-store"
