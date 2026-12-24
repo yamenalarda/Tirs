@@ -62,3 +62,35 @@ def test_single_page_not_found_when_not_displayable(monkeypatch) -> None:
     assert response.status_code == 404
     assert response.json() == {"detail": "Manuscript page not found"}
     assert calls[0][1] == (42,)
+
+
+def test_list_endpoints_apply_bounded_pagination(monkeypatch) -> None:
+    calls = []
+
+    def fake_fetch_all(query, params=()):
+        calls.append((query, params))
+        return []
+
+    monkeypatch.setattr(main, "_fetch_all", fake_fetch_all)
+
+    response = client.get("/api/v1/sources?limit=25&offset=50")
+
+    assert response.status_code == 200
+    assert response.json() == []
+    assert calls[0][1] == (25, 50)
+    assert "LIMIT %s OFFSET %s" in calls[0][0]
+
+
+def test_list_endpoints_reject_unbounded_page_sizes() -> None:
+    response = client.get("/api/v1/licenses?limit=101")
+
+    assert response.status_code == 422
+
+
+def test_database_configuration_error_is_reported_as_service_unavailable(monkeypatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+
+    response = client.get("/api/v1/licenses")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Database is not configured"}
