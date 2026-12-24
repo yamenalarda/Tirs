@@ -122,6 +122,7 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                JOIN training_eligible_revisions eligible
                  ON eligible.revision_id = i.revision_id
                 AND eligible.approval_id = i.training_approval_id
+                AND eligible.transcription_license_id = i.transcription_license_id
                JOIN transcription_revisions tr ON tr.id = i.revision_id
                JOIN page_lines pl ON pl.id = tr.page_line_id
                JOIN manuscript_pages p ON p.id = i.page_id AND p.id = pl.page_id
