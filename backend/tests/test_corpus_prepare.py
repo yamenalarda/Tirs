@@ -93,6 +93,7 @@ def test_path_traversal_is_rejected(tmp_path: Path):
 def test_inconsistent_page_image_mapping_is_rejected(tmp_path: Path):
     first = _record(tmp_path, record_id="r1", line_id="l1")
     second = _record(tmp_path, record_id="r2", line_id="l2", image_path="other.png")
+    second["line_number"] = 2
     manifest = tmp_path / "input.jsonl"
     _write_manifest(manifest, [first, second])
     with pytest.raises(CorpusValidationError, match="inconsistent image metadata"):
