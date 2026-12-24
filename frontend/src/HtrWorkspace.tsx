@@ -14,7 +14,7 @@ const text = {
     title: "HTR workspace",
     intro: "Manage licensed Kraken models, evaluate them on held-out manuscripts, and queue recognition only where processing rights are verified.",
     datasets: "Dataset snapshots", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
-    modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", registering: "Registering…",
+    modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", uploadArtifact: "Retry artifact upload", registering: "Registering…",
     models: "Model registry", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
     evaluation: "Record held-out evaluation", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
     validate: "Validate model", validationNote: "Validation rationale",
@@ -27,7 +27,7 @@ const text = {
     title: "مساحة عمل HTR",
     intro: "إدارة نماذج Kraken المرخّصة وتقييمها على مخطوطات مستقلة، وتشغيل التعرّف فقط عندما يكون إذن المعالجة موثّقاً.",
     datasets: "لقطات مجموعات البيانات", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
-    modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", registering: "جارٍ التسجيل…",
+    modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", uploadArtifact: "إعادة رفع ملف النموذج", registering: "جارٍ التسجيل…",
     models: "سجل النماذج", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
     evaluation: "تسجيل تقييم مستقل", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
     validate: "اعتماد النموذج", validationNote: "مبررات الاعتماد",
@@ -132,6 +132,20 @@ export default function HtrWorkspace({ token, language, userRole }: {
     } finally { setBusy(false); }
   }
 
+  async function retryArtifactUpload(model: Model, file: File) {
+    if (!token) return;
+    if (file.size > 512 * 1024 * 1024) { setError(t.fileTooLarge); return; }
+    setBusy(true); setError(""); setMessage("");
+    try {
+      const hash = sha256Hex(await crypto.subtle.digest("SHA-256", await file.arrayBuffer()));
+      if (hash !== model.artifact_sha256) throw new Error("SHA-256 does not match the registered model checksum");
+      const data = new FormData(); data.append("file", file);
+      await request(token, `/api/v1/expert/htr/models/${model.id}/artifact`, { method: "POST", body: data });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
   async function recordEvaluation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
@@ -218,6 +232,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
         <h3>{t.models}</h3>
         {models.length ? <div className="htr-list">{models.map((model) => <article className="htr-row htr-model" key={model.id}>
           <div><strong>{model.model_name} · {model.model_version}</strong><span>#{model.id} · {model.engine_name} {model.engine_version} · {model.status} · {model.evaluation_count} {t.evaluations}</span><span>{model.artifact_uploaded ? t.uploaded : t.missingArtifact} · SHA-256 {model.artifact_sha256.slice(0, 16)}…</span></div>
+          {model.status === "candidate" && !model.artifact_uploaded && <label className="htr-file">{t.uploadArtifact}<input type="file" accept=".safetensors" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (file) void retryArtifactUpload(model, file); e.currentTarget.value = ""; }} /></label>}
           {userRole === "admin" && model.status === "candidate" && model.artifact_uploaded && model.evaluation_count > 0 && <button type="button" className="secondary-action" disabled={busy} onClick={() => void validateModel(model.id)}>{t.validate}</button>}
         </article>)}</div> : <p className="muted">{t.noModels}</p>}
       </section>
