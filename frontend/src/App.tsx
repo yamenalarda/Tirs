@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import ManuscriptWorkspace from "./ManuscriptWorkspace";
 import HtrWorkspace from "./HtrWorkspace";
+import DictionaryImportWorkspace from "./DictionaryImportWorkspace";
 
 type Language = "en" | "ar";
 type Tab = "sources" | "pages" | "dictionary" | "bibliography" | "htr";
@@ -30,7 +31,7 @@ const copy = {
     dictionaryIntro: "Search licensed lexicon entries. Results are shown only when both the entry and its source permit display.",
     bibliographyIntro: "Open-access research on Christian Palestinian Aramaic, with license and attribution details.",
     loading: "Loading records…", empty: "No records are available yet.", error: "The research API could not be reached.",
-    search: "Search Syriac lemma", searchButton: "Search", institution: "Institution", collection: "Collection",
+    search: "Search Syriac lemma", searchButton: "Search", searchExact: "Exact", searchPrefix: "Starts with", searchContains: "Contains", institution: "Institution", collection: "Collection",
     shelfmark: "Shelfmark", catalog: "Catalogue", open: "View page details", back: "Back to pages",
     lines: "Lines", reviewedText: "Reviewed transcription", noText: "No expert-reviewed transcription is available for this page.",
     noLines: "No line geometry is available for this page.", noEntries: "No licensed entries match this search.",
@@ -50,7 +51,7 @@ const copy = {
     dictionaryIntro: "ابحث في مداخل القاموس المرخصة. لا تظهر النتائج إلا إذا سمح ترخيص المدخل ومصدره بالعرض.",
     bibliographyIntro: "مراجع وأبحاث مفتوحة الوصول حول الآرامية الفلسطينية المسيحية، مع تفاصيل الترخيص والإسناد العلمي.",
     loading: "جارٍ تحميل السجلات…", empty: "لا توجد سجلات متاحة حالياً.", error: "تعذر الاتصال بواجهة البحث.",
-    search: "ابحث عن مدخل سرياني", searchButton: "بحث", institution: "المؤسسة", collection: "المجموعة",
+    search: "ابحث عن مدخل سرياني", searchButton: "بحث", searchExact: "مطابقة تامة", searchPrefix: "يبدأ بـ", searchContains: "يحتوي على", institution: "المؤسسة", collection: "المجموعة",
     shelfmark: "رقم الحفظ", catalog: "الفهرس", open: "عرض تفاصيل الصفحة", back: "العودة للصفحات",
     lines: "الأسطر", reviewedText: "النص المحقق", noText: "لا توجد قراءة راجعها خبير لهذه الصفحة بعد.",
     noLines: "لا تتوفر هندسة للأسطر في هذه الصفحة.", noEntries: "لا توجد مداخل مرخصة تطابق البحث.",
@@ -87,6 +88,7 @@ export default function App() {
   const [lines, setLines] = useState<Line[]>([]);
   const [transcriptions, setTranscriptions] = useState<Transcription[]>([]);
   const [query, setQuery] = useState("");
+  const [searchMode, setSearchMode] = useState<"exact" | "prefix" | "contains">("contains");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
@@ -280,7 +282,7 @@ export default function App() {
     if (!query.trim()) return;
     setLoading(true);
     setError("");
-    try { setEntries(await api<Entry[]>(`/api/v1/dictionary/entries?q=${encodeURIComponent(query.trim())}`)); }
+    try { setEntries(await api<Entry[]>(`/api/v1/dictionary/entries?q=${encodeURIComponent(query.trim())}&match=${searchMode}`)); }
     catch { setError(t.error); }
     finally { setLoading(false); }
   }
@@ -360,6 +362,7 @@ export default function App() {
           {workflowMessage && <p className="account-message" role="status">{workflowMessage}</p>}
           {authUser.role === "admin" && <>
             <p className="section-description">{t.rightsIntro}</p>
+            <DictionaryImportWorkspace token={sessionToken} language={language} sources={dictionarySources} licenses={eligibleLicenses} onImported={refreshDictionaryWorkflow} />
             <div className="admin-columns">
               <section><h3>{t.newLicense}</h3><form className="workflow-form" onSubmit={createRightsRecord}>
                 <input required value={licenseForm.license_code} placeholder={t.licenseCode} onChange={e=>setLicenseForm({...licenseForm,license_code:e.target.value})}/>
@@ -455,6 +458,7 @@ export default function App() {
 
               {tab === "dictionary" && <form className="search-form" onSubmit={searchDictionary}>
                 <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t.search} aria-label={t.search} />
+                <select value={searchMode} onChange={(event) => setSearchMode(event.target.value as "exact" | "prefix" | "contains")} aria-label="Search match mode"><option value="contains">{t.searchContains}</option><option value="prefix">{t.searchPrefix}</option><option value="exact">{t.searchExact}</option></select>
                 <button type="submit">{t.searchButton}</button>
               </form>}
 

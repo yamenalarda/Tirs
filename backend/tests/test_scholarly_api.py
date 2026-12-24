@@ -155,10 +155,11 @@ def test_dictionary_search_requires_verified_display_license(monkeypatch) -> Non
     monkeypatch.setattr(dictionary, "_connect", lambda: FakeConnection())
     response = client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
     assert response.status_code == 200
-    assert calls[0][1] == ("CPA", "%ܫܠܡܐ%", 25, 0)
+    assert calls[0][1] == ("CPA", "%ܫܠܡܐ%", "ܫܠܡܐ", "ܫܠܡܐ%", 25, 0)
     assert "de.entry_status = 'reviewed'" in calls[0][0]
     assert "el.review_status = 'verified'" in calls[0][0]
     assert "el.allows_display = TRUE" in calls[0][0]
+    assert "CASE WHEN de.normalized_lemma = %s THEN 0" in calls[0][0]
 
 
 def test_dictionary_search_validates_query_length() -> None:
@@ -195,3 +196,36 @@ def test_bibliography_endpoint_returns_only_verified_display_licensed_items(monk
 
 def test_bibliography_pagination_is_bounded() -> None:
     assert client.get("/api/v1/bibliography?limit=101").status_code == 422
+
+
+def test_dictionary_search_supports_exact_and_prefix_modes(monkeypatch):
+    from app import dictionary
+
+    calls = []
+
+    class FakeResult:
+        def fetchall(self):
+            return []
+
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, traceback):
+            return False
+
+        def execute(self, query, params=()):
+            calls.append((query, params))
+            return FakeResult()
+
+    monkeypatch.setattr(dictionary, "_connect", lambda: FakeConnection())
+    exact = client.get("/api/v1/dictionary/entries?q= ܫܠܡܐ &match=exact")
+    assert exact.status_code == 200
+    assert calls[-1][1] == ("CPA", "ܫܠܡܐ", "ܫܠܡܐ", "ܫܠܡܐ%", 25, 0)
+    prefix = client.get("/api/v1/dictionary/entries?q=ܫܠ&match=prefix")
+    assert prefix.status_code == 200
+    assert calls[-1][1] == ("CPA", "ܫܠ%", "ܫܠ", "ܫܠ%", 25, 0)
+
+
+def test_dictionary_search_rejects_unknown_match_mode():
+    assert client.get("/api/v1/dictionary/entries?q=ܫܠ&match=regex").status_code == 422

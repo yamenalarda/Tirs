@@ -241,3 +241,13 @@ CER/WER from Kraken predictions against the exact reviewed PAGE XML Unicode
 without implicit normalization. The private JSON report is SHA-256 protected.
 Manual metric submission is disabled for model validation; only a server-run
 evaluation can satisfy the validation gate.
+
+
+## Migration 015 — M7 dictionary CSV imports
+
+`015_m7_dictionary_csv_import.sql` records each committed dictionary CSV
+batch with its source, separate entry and sense licenses, SHA-256, row/entry/
+sense counts, importing administrator, and timestamp. Imported entries retain
+a reference to their batch. Unique source/checksum pairs prevent accidental
+re-imports. The migration also adds focused lookup indexes. It creates no
+lexical entries or sample corpus data.

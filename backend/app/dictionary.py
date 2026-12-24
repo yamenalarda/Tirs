@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from typing import Any
+import unicodedata
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -232,6 +233,8 @@ def list_pending_entries(
     expert: dict[str, Any] = Depends(require_roles("expert", "admin")),
 ) -> list[dict[str, Any]]:
     """List pending CPA entries for independent expert review."""
+    normalized_query = unicodedata.normalize("NFC", q.strip())
+    pattern = normalized_query if match == "exact" else (f"{normalized_query}%" if match == "prefix" else f"%{normalized_query}%")
     with _connect() as connection:
         rows = connection.execute(
             """
@@ -272,10 +275,11 @@ def list_pending_entries(
 def search_entries(
     q: str = Query(min_length=1, max_length=100),
     dialect: str = Query(default="CPA", min_length=2, max_length=80),
+    match: str = Query(default="contains", pattern="^(exact|prefix|contains)$"),
     limit: int = Query(default=25, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
 ) -> list[dict[str, Any]]:
-    """Return reviewed CPA entries only when entry and source display rights are verified."""
+    """Return reviewed CPA entries with explicit match mode and verified display rights."""
     with _connect() as connection:
         rows = connection.execute(
             """
@@ -307,10 +311,12 @@ def search_entries(
               AND (s.id IS NULL OR (sel.review_status = 'verified' AND sel.allows_display = TRUE))
               AND de.normalized_lemma ILIKE %s
             GROUP BY de.id, ds.id
-            ORDER BY de.normalized_lemma, de.id
+            ORDER BY CASE WHEN de.normalized_lemma = %s THEN 0
+                          WHEN de.normalized_lemma ILIKE %s THEN 1 ELSE 2 END,
+                     de.normalized_lemma, de.id
             LIMIT %s OFFSET %s
             """,
-            (dialect, f"%{q}%", limit, offset),
+            (dialect, pattern, normalized_query, f"{normalized_query}%", limit, offset),
         ).fetchall()
     return [dict(row) for row in rows]
 
