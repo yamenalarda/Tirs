@@ -117,3 +117,47 @@ def test_page_lines_are_scoped_to_displayable_pages(monkeypatch) -> None:
 def test_page_lines_reject_excessive_page_sizes() -> None:
     response = client.get("/api/v1/manuscript-pages/12/lines?limit=501")
     assert response.status_code == 422
+
+
+def test_transcriptions_are_limited_to_reviewed_text_and_displayable_pages(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(
+        main, "_fetch_all",
+        lambda query, params=(): calls.append((query, params)) or [],
+    )
+    response = client.get("/api/v1/manuscript-pages/9/transcriptions?limit=20&offset=4")
+    assert response.status_code == 200
+    assert calls[0][1] == (9, 20, 4)
+    assert "JOIN displayable_manuscript_pages" in calls[0][0]
+    assert "tr.review_status = 'reviewed'" in calls[0][0]
+
+
+def test_dictionary_search_requires_verified_display_license(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(
+        main, "_fetch_all",
+        lambda query, params=(): calls.append((query, params)) or [],
+    )
+    response = client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
+    assert response.status_code == 200
+    assert calls[0][1] == ("%ܫܠܡܐ%", 25, 0)
+    assert "l.review_status = 'verified'" in calls[0][0]
+    assert "l.allows_display = TRUE" in calls[0][0]
+
+
+def test_dictionary_search_validates_query_length() -> None:
+    assert client.get("/api/v1/dictionary/entries?q=").status_code == 422
+    assert client.get("/api/v1/dictionary/entries?q=" + "x" * 101).status_code == 422
+
+
+def test_annotations_are_scoped_to_reviewed_displayable_text(monkeypatch) -> None:
+    calls = []
+    monkeypatch.setattr(
+        main, "_fetch_all",
+        lambda query, params=(): calls.append((query, params)) or [],
+    )
+    response = client.get("/api/v1/transcription-revisions/4/annotations")
+    assert response.status_code == 200
+    assert calls[0][1] == (4, 100, 0)
+    assert "JOIN displayable_manuscript_pages" in calls[0][0]
+    assert "tr.review_status = 'reviewed'" in calls[0][0]
