@@ -228,3 +228,12 @@ or change rights; rights remain managed through the reviewed license workflow.
 confidence values and character-cut geometry separately from the mean confidence
 summary. These values are not calibrated probabilities and are not automatically
 mapped to Unicode code points. They must not be interpreted as scholarly certainty.
+
+
+## Migration 013 — private HTR recognition training jobs
+
+`013_m5_htr_training_jobs.sql` adds a durable training queue tied to an exported
+dataset snapshot. Revoking the source snapshot revokes queued/running jobs. The
+trainer checks current training eligibility before and after training, uses only
+train/validation splits for fitting, and registers any resulting model as a
+private candidate requiring independent evaluation and validation.
