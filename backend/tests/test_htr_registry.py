@@ -3,7 +3,7 @@ import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from app.htr_registry import EvaluationJobInput, ModelEvaluationInput, ModelRegistrationInput, record_htr_model_evaluation
+from app.htr_registry import EvaluationJobInput, ModelEvaluationInput, ModelRegistrationInput, ProcessingPermissionInput, record_htr_model_evaluation
 
 
 def test_model_registration_requires_sha256_and_artifact_license():
@@ -80,3 +80,13 @@ def test_manual_metric_submission_is_disabled():
     with pytest.raises(HTTPException) as error:
         record_htr_model_evaluation(1, payload)
     assert error.value.status_code == 410
+
+
+def test_processing_permission_requires_a_recorded_reason():
+    with pytest.raises(ValidationError):
+        ProcessingPermissionInput(allows_processing=True, review_note="ok")
+    permission = ProcessingPermissionInput(
+        allows_processing=True,
+        review_note="Rights holder explicitly authorized private model processing.",
+    )
+    assert permission.allows_processing is True
