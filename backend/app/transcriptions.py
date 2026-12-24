@@ -155,6 +155,34 @@ def create_transcription_annotation(
     return _row(annotation)
 
 
+@router.get("/research/transcriptions/{revision_id}/annotations")
+def list_research_annotations(
+    revision_id: int,
+    user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES)),
+):
+    with _connect() as connection:
+        revision = connection.execute(
+            """SELECT tr.id, tr.created_by, m.created_by AS manuscript_owner
+               FROM transcription_revisions tr
+               JOIN page_lines pl ON pl.id = tr.page_line_id
+               JOIN manuscript_pages p ON p.id = pl.page_id
+               JOIN manuscripts m ON m.id = p.manuscript_id
+               WHERE tr.id = %s
+                 AND (m.created_by = %s OR tr.created_by = %s OR %s IN ('expert','admin'))""",
+            (revision_id, user["id"], str(user["id"]), user["role"]),
+        ).fetchone()
+        if revision is None:
+            raise HTTPException(status_code=404, detail="Transcription revision not found")
+        rows = connection.execute(
+            """SELECT id, revision_id, start_offset, end_offset, segment_text,
+                      reading_status, note, created_at
+               FROM transcription_annotations WHERE revision_id = %s
+               ORDER BY start_offset, end_offset, id""",
+            (revision_id,),
+        ).fetchall()
+    return [_row(item) for item in rows]
+
+
 @router.post("/expert/transcriptions/{revision_id}/review")
 def review_transcription(
     revision_id: int,
