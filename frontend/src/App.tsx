@@ -63,6 +63,8 @@ const copy = {
   },
 };
 
+const landingCopy = {"ar":{"nav":["الخدمات","المخطوطات","من نحن","تواصل معنا"],"request":"اطلب ترجمة","login":"حساب الباحث","tag":"ذاكرة اللغة · إرث المخطوطات","title":"نُحيي الكلمة الآرامية","sub":"نقرأ أثرها في المخطوطات، ونصون معناها، ونصل النص بشواهده ومصادره.","services":"من أثر المخطوط إلى وضوح المعنى","serviceIntro":"مسارات بحثية تجمع قراءة النص، ودراسة مفرداته، وتوثيق الشواهد التي تسند فهمه.","servicesList":[["قراءة المخطوطات","فهرسة الصفحات، وتتبع الأسطر، ودراسة النصوص السريانية والآرامية في سياقها."],["الترجمة الموثّقة","بناء ترجمة قابلة للمراجعة تربط المقاطع بالشواهد المعجمية والقراءات والمراجع."],["الدراسة المعجمية","تنظيم المفردات والمعاني والإحالات العلمية مع احترام شروط عرض المصادر."]],"process":"خطوات واضحة، وقراءة أمينة","steps":[["استلام الصورة","تحديد المخطوط والصفحة واللغة المستهدفة."],["قراءة النص","تفريغ الأسطر ومراجعة مواضع الالتباس."],["مقابلة الشواهد","ربط المفردات والقراءات بالمصادر ذات الصلة."],["مراجعة المعنى","عرض المقترحات مع توضيح مواضع اليقين والاحتمال."]],"samples":"شواهد من مخطوطات حقيقية","sampleNote":"الصور شواهد تاريخية موثّقة. النصوص المقابلة مؤقتة وليست تفريغاً أو ترجمة.","sampleTitles":["مخطوطة قمران · 4Q246","بردية إلفنتين · برلين 13488","أناجيل ربولا"],"sampleMeta":["نص آرامي · القرن الأول ق.م.","وثيقة آرامية · 400 ق.م.","مخطوطة سريانية مزخرفة · القرن السادس"],"placeholder":"نص مؤقت للعرض — لا يمثل قراءة أصلية.","placeholder2":"موضع الترجمة المؤقتة — لا توجد ترجمة موثقة هنا.","about":"المخطوط أولاً، والدليل دائماً","aboutText":"طِرْس منصة بحثية رقمية تُعنى بالتراث الآرامي الفلسطيني المسيحي. تجمع فهرسة المصادر وصفحات المخطوطات، والتفريغ والمراجعة، والمواد المعجمية والسياق العلمي في مساحة واحدة قابلة للتتبع.","aboutText2":"لا تُعرض القراءة غير المحققة بوصفها حقيقة، ولا تُقدَّم الترجمة بمعزل عن الشواهد التي تسندها.","requestTitle":"أرسل صورة النص","requestIntro":"هذه واجهة أولية لنموذج الطلب. يمكنك اختيار صورة لمعاينتها محلياً؛ إرسال الملفات واستقبال الطلبات لم يُفعّل بعد.","fields":["الاسم","البريد الإلكتروني","لغة الترجمة المطلوبة","ملاحظات عن المخطوط أو النص"],"upload":"اختر صورة المخطوط","noFile":"لم يتم اختيار ملف","disabled":"استقبال الطلبات غير مفعّل حالياً","research":"مساحة البحث","researchIntro":"الأرشيف والفهرس والقاموس ومساحات العمل المحمية للباحثين والخبراء.","credits":"مصادر الصور وتراخيصها","creditsIntro":"صور المخطوطات من Wikimedia Commons؛ راجع صفحة كل ملف للمصدر والترخيص.","footer":"طِرْس · منصة بحثية لصون التراث الآرامي الفلسطيني المسيحي."},"en":{"nav":["Services","Manuscripts","About","Contact"],"request":"Request a translation","login":"Research account","tag":"Language memory · Manuscript heritage","title":"The Aramaic word, brought to life","sub":"Reading its traces in manuscripts, preserving its meaning, and connecting every text to its sources.","services":"From manuscript trace to meaning","serviceIntro":"Research pathways bringing together textual reading, lexical study, and documented evidence.","servicesList":[["Manuscript reading","Catalogue pages, follow line structures, and study Syriac and Aramaic texts in context."],["Evidence-led translation","Prepare reviewable translation work connected to lexical evidence, readings, and references."],["Lexical research","Organize lemmas, senses, and scholarly references while respecting source display conditions."]],"process":"A careful process, made clear","steps":[["Receive the image","Identify the manuscript, folio, and target language."],["Read the text","Transcribe the lines and preserve uncertain readings."],["Compare evidence","Connect words and readings to relevant scholarly sources."],["Review meaning","Present proposals with clear distinctions between certainty and uncertainty."]],"samples":"Witnesses from real manuscripts","sampleNote":"These are documented historical manuscript images. Paired text panels are placeholders, not transcriptions or translations.","sampleTitles":["Qumran manuscript · 4Q246","Elephantine papyrus · Berlin 13488","Rabbula Gospels"],"sampleMeta":["Aramaic text · 1st century BCE","Aramaic document · 400 BCE","Illuminated Syriac manuscript · 6th century"],"placeholder":"Temporary sample text — not an original reading.","placeholder2":"Translation placeholder — no verified translation is shown here.","about":"Manuscripts first. Evidence always.","aboutText":"Tirs is a digital research platform dedicated to Christian Palestinian Aramaic heritage. It brings archival cataloguing, manuscript pages, transcription and review, lexical material, and scholarly context into one traceable workspace.","aboutText2":"Unreviewed readings are not presented as fact, and translation work is never separated from its supporting evidence.","requestTitle":"Share an image of the text","requestIntro":"This is an initial request-form design. You can choose an image for local preview; file submission and request intake are not enabled yet.","fields":["Name","Email address","Target language","Notes about the manuscript or text"],"upload":"Choose manuscript image","noFile":"No file selected","disabled":"Request intake is not enabled yet","research":"Research workspace","researchIntro":"The archive, catalogue, dictionary, and protected workspaces for researchers and experts.","credits":"Image sources & licences","creditsIntro":"The manuscript images below are from Wikimedia Commons; each file page records source and licence details.","footer":"Tirs · A research platform for Christian Palestinian Aramaic heritage."}};
+
 let sessionToken: string | null = null;
 
 async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -77,7 +79,7 @@ async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
 export default function App() {
   const [language, setLanguage] = useState<Language>(() => {
     const saved = localStorage.getItem("tirs-language");
-    return saved === "ar" ? "ar" : "en";
+    return saved === "en" ? "en" : "ar";
   });
   const [tab, setTab] = useState<Tab>("sources");
   const [sources, setSources] = useState<Source[]>([]);
@@ -112,217 +114,71 @@ export default function App() {
   const [workflowMessage, setWorkflowMessage] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
+  const landing = landingCopy[language];
+  const [heroSlide, setHeroSlide] = useState(0);
+  const [requestFileName, setRequestFileName] = useState("");
 
   useEffect(() => {
-    localStorage.setItem("tirs-language", language);
-    document.documentElement.lang = language;
-    document.documentElement.dir = direction;
-  }, [language, direction]);
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setError("");
-    const request = tab === "sources"
-      ? api<Source[]>("/api/v1/sources").then((data) => active && setSources(data))
-      : tab === "bibliography"
-        ? api<BibliographyItem[]>("/api/v1/bibliography").then((data) => active && setBibliography(data))
-      : tab === "pages"
-        ? Promise.all([
-            api<Page[]>("/api/v1/manuscript-pages"),
-            api<Source[]>("/api/v1/sources"),
-          ]).then(([pageData, sourceData]) => {
-            if (active) { setPages(pageData); setSources(sourceData); }
-          })
-        : Promise.resolve();
-    request.catch(() => active && setError(t.error)).finally(() => active && setLoading(false));
-    return () => { active = false; };
-  }, [tab, t.error]);
-
-  useEffect(() => {
-    if (!selectedPage) return;
-    let active = true;
-    setLoading(true);
-    setError("");
-    Promise.all([
-      api<Line[]>(`/api/v1/manuscript-pages/${selectedPage.id}/lines`),
-      api<Transcription[]>(`/api/v1/manuscript-pages/${selectedPage.id}/transcriptions`),
-    ]).then(([lineData, textData]) => {
-      if (active) { setLines(lineData); setTranscriptions(textData); }
-    }).catch(() => active && setError(t.error)).finally(() => active && setLoading(false));
-    return () => { active = false; };
-  }, [selectedPage, t.error]);
-
-  const sourceById = useMemo(() => new Map(sources.map((source) => [source.id, source])), [sources]);
-
-  async function refreshAdminData() {
-    const [users, events] = await Promise.all([
-      api<AdminUser[]>("/api/v1/admin/users"),
-      api<AuditEvent[]>("/api/v1/admin/audit-events"),
-    ]);
-    setAdminUsers(users); setAuditEvents(events);
-  }
-
-  useEffect(() => {
-    if (authUser?.role !== "admin") return;
-    refreshAdminData().catch(() => setAuthError(t.authError));
-  }, [authUser, t.authError]);
-
-  async function refreshDictionaryWorkflow() {
-    const isAdmin = authUser?.role === "admin";
-    const [sourcesData, licensesData, entriesData, rightsData] = await Promise.all([
-      api<DictionarySource[]>(isAdmin ? "/api/v1/admin/dictionary/sources" : "/api/v1/expert/dictionary/sources"),
-      api<EligibleLicense[]>("/api/v1/dictionary/licenses/eligible"),
-      api<Entry[]>("/api/v1/expert/dictionary/entries"),
-      isAdmin ? api<RightsRecord[]>("/api/v1/admin/licenses") : Promise.resolve([] as RightsRecord[]),
-    ]);
-    setDictionarySources(sourcesData); setEligibleLicenses(licensesData);
-    setPendingEntries(entriesData); setRightsRecords(rightsData);
-  }
-
-  useEffect(() => {
-    if (authUser?.role !== "admin" && authUser?.role !== "expert") return;
-    refreshDictionaryWorkflow().catch(() => setWorkflowMessage(t.authError));
-  }, [authUser, t.authError]);
-
-  async function createRightsRecord(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setWorkflowMessage("");
-    try {
-      await api("/api/v1/admin/licenses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(licenseForm) });
-      setLicenseForm({ license_code: "", name: "", rights_holder: "", license_uri: "", terms_note: "" });
-      setWorkflowMessage(t.create); await refreshDictionaryWorkflow();
-    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function decideRights(licenseId: number, decision: "verify" | "reject") {
-    const note = window.prompt(t.reviewNote, decision === "verify" ? "Rights evidence checked; display permitted." : "Rights could not be verified.");
-    if (!note || note.trim().length < 5) return;
-    try {
-      await api(`/api/v1/admin/licenses/${licenseId}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision, allows_display: decision === "verify", allows_download: false, allows_redistribution: false, allows_training: false, attribution_required: true, reviewed_note: note.trim() }) });
-      await refreshDictionaryWorkflow();
-    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function createDictionarySource(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      await api("/api/v1/admin/dictionary/sources", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...sourceForm, license_id: Number(sourceForm.license_id) }) });
-      setSourceForm({ title: "", bibliographic_citation: "", source_uri: "", license_id: "", language_scope: "unknown", source_type: "bibliographic" });
-      await refreshDictionaryWorkflow();
-    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function submitCpaEntry(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    try {
-      await api("/api/v1/expert/dictionary/entries", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-        source_id: Number(entryForm.source_id), license_id: Number(entryForm.license_id),
-        lemma: entryForm.lemma, normalized_lemma: entryForm.normalized_lemma,
-        language_code: entryForm.language_code, dialect_code: "CPA",
-        grammatical_note: entryForm.grammatical_note || null,
-        senses: [{ sense_number: 1, gloss: entryForm.gloss, gloss_language: entryForm.gloss_language, definition: entryForm.definition || null, evidence_note: entryForm.evidence_note || null, license_id: Number(entryForm.sense_license_id) }],
-      }) });
-      setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
-      setWorkflowMessage(t.pendingReview); await refreshDictionaryWorkflow();
-    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function decideEntry(entryId: number, decision: "approve" | "reject") {
-    try {
-      await api(`/api/v1/expert/dictionary/entries/${entryId}/review?decision=${decision}`, { method: "POST" });
-      await refreshDictionaryWorkflow();
-    } catch (cause) { setWorkflowMessage(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function changeAccountStatus(userId: number, accountStatus: "active" | "suspended") {
-    setAuthError("");
-    try {
-      await api<AdminUser>(`/api/v1/admin/users/${userId}/status`, {
-        method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ account_status: accountStatus }),
-      });
-      await refreshAdminData();
-    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function submitInvitation(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); setAuthError(""); setInvitationToken("");
-    try {
-      const result = await api<{ invitation_token: string }>("/api/v1/admin/invitations", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: inviteEmail, role: inviteRole, expires_in_hours: 72 }),
-      });
-      setInvitationToken(result.invitation_token); setInviteEmail(""); await refreshAdminData();
-    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function submitAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setAuthError(""); setAuthMessage("");
-    try {
-      const response = await fetch(`/api/v1/auth/${authMode === "login" ? "login" : "register"}`, {
-        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ email: authEmail, password: authPassword }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.detail ?? t.authError);
-      setAuthPassword("");
-      if (authMode === "register") { setAuthMessage(t.pending); }
-      else { sessionToken = data.access_token; setAuthUser(data.user as AuthUser); setAuthMessage(""); }
-    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
-  }
-
-  async function signOut() {
-    try { await api<void>("/api/v1/auth/logout", { method: "POST" }); } catch { /* Clear the local session even if the server is unavailable. */ }
-    sessionToken = null; setAuthUser(null); setAuthMessage(""); setTab("sources"); setSelectedPage(null);
-  }
-
-  async function searchDictionary(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!query.trim()) return;
-    setLoading(true);
-    setError("");
-    try { setEntries(await api<Entry[]>(`/api/v1/dictionary/entries?q=${encodeURIComponent(query.trim())}&match=${searchMode}`)); }
-    catch { setError(t.error); }
-    finally { setLoading(false); }
-  }
-
-  const tabs: { id: Tab; label: string }[] = [
-    { id: "sources", label: t.sources }, { id: "pages", label: t.pages }, { id: "dictionary", label: t.dictionary }, { id: "bibliography", label: t.bibliography },
+    const timer = window.setInterval(() => setHeroSlide((current) => (current + 1) % 3), 7200);
+    const heroSlides = [
+    { src:"https://upload.wikimedia.org/wikipedia/commons/b/b4/Rabbula_Gospels_Folio_13v_Ascension.jpg", alt:"Rabbula Gospels folio 13v, sixth-century illuminated Syriac manuscript" },
+    { src:"https://upload.wikimedia.org/wikipedia/commons/2/27/Papyrus_Berlin_13488_%28plate_A%29_%28recto%29.jpg", alt:"Aramaic Elephantine papyrus, Berlin Papyrus Collection 13488" },
+    { src:"https://upload.wikimedia.org/wikipedia/commons/f/fd/4q246-manuscript.jpg", alt:"Qumran manuscript 4Q246, Aramaic text" },
   ];
-  if (authUser?.role === "expert" || authUser?.role === "admin") {
-    tabs.push({ id: "htr", label: t.htr });
-  }
-
   return (
     <div className="app-shell" dir={direction}>
-      <header className="topbar">
-        <a className="brand" href="#" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
-          <img className="brand-mark" src="/tirs-logo.svg" alt="Tirs — Christian Palestinian Aramaic Manuscript Heritage" />
-        </a>
-        <div className="topbar-right">
-          <span className="topbar-note">SCHOLARLY ARCHIVE</span>
-          <button className="topbar-login" type="button" onClick={() => document.getElementById("account-panel")?.scrollIntoView({ behavior: "smooth", block: "center" })}>
-            <span className="login-dot" aria-hidden="true" />{authUser ? t.account : t.signIn}
-          </button>
-          <label className="language-switch">
-            <span className="sr-only">Interface language</span>
-            <select value={language} onChange={(event) => setLanguage(event.target.value as Language)} aria-label="Interface language">
-              <option value="en">English</option><option value="ar">العربية</option>
-            </select>
-          </label>
-        </div>
-      </header>
-
       <main>
-        <section className="hero">
-          <p className="eyebrow">{t.eyebrow}</p>
-          <div className="hero-row">
-            <div><h1>{t.title}<span className="title-dot">.</span></h1><p className="hero-subtitle">{t.subtitle}</p></div>
-            <figure className="hero-image"><img className="hero-manuscript" src="/tirs-manuscript.png" alt="Syriac manuscript page with Syriac writing and illumination" /></figure>
-          </div>
-          <div className="hero-rule"><span /></div>
+        <section className="hero-stage" id="home">
+          <div className="hero-slides" aria-hidden="true">{heroSlides.map((slide,i)=><img key={slide.src} className={i===heroSlide?"hero-slide active":"hero-slide"} src={slide.src} alt="" fetchPriority={i===0?"high":"auto"}/>)}</div>
+          <div className="hero-shade"/>
+          <header className="museum-header">
+            <a className="museum-wordmark" href="#home"><span>TIRS</span><small>طِرْس · ARAMAIC MANUSCRIPT HERITAGE</small></a>
+            <nav className="museum-nav" aria-label="Main navigation">
+              <a href="#services">{landing.nav[0]}</a><a href="#research-workspace">{landing.nav[1]}</a><a href="#about">{landing.nav[2]}</a><a href="#request">{landing.nav[3]}</a>
+              <button className="nav-search" type="button" aria-label={language==="ar"?"بحث":"Search"} onClick={()=>{setSelectedPage(null);setTab("dictionary");document.getElementById("research-workspace")?.scrollIntoView({behavior:"smooth"});}}><span className="search-glyph"/></button>
+            </nav>
+            <div className="museum-actions">
+              <button className="request-cta" type="button" onClick={()=>document.getElementById("request")?.scrollIntoView({behavior:"smooth"})}>{landing.request}</button>
+              <button className="account-shortcut" type="button" onClick={()=>document.getElementById("account-panel")?.scrollIntoView({behavior:"smooth",block:"center"})}>{authUser?landing.login:t.signIn}</button>
+              <label className="language-switch museum-language"><span className="sr-only">Interface language</span><select value={language} onChange={e=>setLanguage(e.target.value as Language)} aria-label="Interface language"><option value="ar">العربية</option><option value="en">English</option></select></label>
+            </div>
+          </header>
+          <div className="hero-progress">{heroSlides.map((slide,i)=><button key={slide.src} type="button" className={i===heroSlide?"progress-item active":"progress-item"} onClick={()=>setHeroSlide(i)} aria-label={`Show image ${i+1}`} aria-pressed={i===heroSlide}><span/></button>)}</div>
+          <div className="hero-copy"><div className="hero-arch"><p className="hero-kicker">{landing.tag}</p><h1>{landing.title}</h1><p className="hero-description">{landing.sub}</p><a className="hero-discover" href="#services">{landing.nav[0]} <span>↙</span></a></div></div>
+          <span className="hero-credit">Wikimedia Commons · {heroSlide+1}/3</span>
         </section>
+
+        <section className="editorial-section" id="services"><div className="editorial-heading"><p className="section-kicker">{language==="ar"?"ما نقدّمه":"What we do"}</p><h2>{landing.services}</h2><p>{landing.serviceIntro}</p></div><div className="service-grid">{landing.servicesList.map((item,i)=><article className="service-item" key={item[0]}><span className="service-index">0{i+1}</span><h3>{item[0]}</h3><p>{item[1]}</p></article>)}</div></section>
+
+        <section className="process-section"><div className="editorial-heading light-heading"><p className="section-kicker">{language==="ar"?"منهج العمل":"Our method"}</p><h2>{landing.process}</h2></div><div className="process-grid">{landing.steps.map((item,i)=><article key={item[0]}><span>0{i+1}</span><h3>{item[0]}</h3><p>{item[1]}</p></article>)}</div></section>
+
+        <section className="editorial-section samples-section"><div className="editorial-heading"><p className="section-kicker">{language==="ar"?"من الذاكرة المكتوبة":"From the written record"}</p><h2>{landing.samples}</h2><p>{landing.sampleNote}</p></div>
+          <div className="sample-grid">
+            <article className="sample-card"><figure><img src="https://upload.wikimedia.org/wikipedia/commons/f/fd/4q246-manuscript.jpg" alt={landing.sampleTitles[0]} loading="lazy"/></figure><div className="sample-caption"><p>{landing.sampleMeta[0]}</p><h3>{landing.sampleTitles[0]}</h3><div className="sample-text" lang="arc" dir="rtl">{landing.placeholder}</div><div className="sample-translation">{landing.placeholder2}</div></div></article>
+            <article className="sample-card"><figure><img src="https://upload.wikimedia.org/wikipedia/commons/2/27/Papyrus_Berlin_13488_%28plate_A%29_%28recto%29.jpg" alt={landing.sampleTitles[1]} loading="lazy"/></figure><div className="sample-caption"><p>{landing.sampleMeta[1]}</p><h3>{landing.sampleTitles[1]}</h3><div className="sample-text" lang="arc" dir="rtl">{landing.placeholder}</div><div className="sample-translation">{landing.placeholder2}</div></div></article>
+            <article className="sample-card"><figure><img src="https://upload.wikimedia.org/wikipedia/commons/b/b4/Rabbula_Gospels_Folio_13v_Ascension.jpg" alt={landing.sampleTitles[2]} loading="lazy"/></figure><div className="sample-caption"><p>{landing.sampleMeta[2]}</p><h3>{landing.sampleTitles[2]}</h3><div className="sample-text" lang="syc" dir="rtl">{landing.placeholder}</div><div className="sample-translation">{landing.placeholder2}</div></div></article>
+          </div>
+        </section>
+
+        <section className="about-section" id="about"><div className="about-seal" aria-hidden="true">ܛ</div><div><p className="section-kicker">{language==="ar"?"عن طِرْس":"About Tirs"}</p><h2>{landing.about}</h2><p>{landing.aboutText}</p><p>{landing.aboutText2}</p></div></section>
+
+        <section className="request-section" id="request"><div className="request-intro"><p className="section-kicker">{language==="ar"?"ابدأ من مخطوطتك":"Begin with your manuscript"}</p><h2>{landing.requestTitle}</h2><p>{landing.requestIntro}</p></div>
+          <form className="translation-request-form" onSubmit={e=>e.preventDefault()}><div className="request-fields">
+            <label>{landing.fields[0]}<input name="name" autoComplete="name"/></label><label>{landing.fields[1]}<input type="email" name="email" autoComplete="email"/></label>
+            <label>{landing.fields[2]}<select name="target"><option value="">{language==="ar"?"اختر اللغة":"Choose a language"}</option><option>العربية / Arabic</option><option>English</option></select></label>
+            <label className="request-notes">{landing.fields[3]}<textarea name="notes" rows={3}/></label></div>
+            <label className="upload-drop"><span className="upload-mark">＋</span><span>{landing.upload}</span><input type="file" accept="image/*" onChange={e=>setRequestFileName(e.target.files?.[0]?.name??"")}/><small>{requestFileName||landing.noFile}</small></label>
+            <button className="request-submit" type="button" disabled>{landing.disabled}</button>
+          </form>
+        </section>
+
+        <section className="image-credits"><p className="section-kicker">{landing.credits}</p><p>{landing.creditsIntro}</p><ul>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Rabbula_Gospels_Folio_13v_Ascension.jpg" target="_blank" rel="noreferrer">Rabbula Gospels, folio 13v — Public Domain Mark</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:Papyrus_Berlin_13488_(plate_A)_(recto).jpg" target="_blank" rel="noreferrer">Papyrus Berlin 13488 — Public Domain Mark</a></li>
+          <li><a href="https://commons.wikimedia.org/wiki/File:4q246-manuscript.jpg" target="_blank" rel="noreferrer">Qumran 4Q246 — Public Domain Mark</a></li>
+        </ul></section>
+
+        <section className="research-shell" id="research-workspace"><div className="research-heading"><p className="section-kicker">TIRS · DIGITAL SCHOLARSHIP</p><h2>{landing.research}</h2><p>{landing.researchIntro}</p></div>
 
         <section className="account-panel" id="account-panel" aria-label={t.account}>
           <div className="account-heading"><strong>{t.account}</strong>{authUser && <span>{t.signedInAs}: {authUser.email} · {authUser.role}</span>}</div>
@@ -504,8 +360,9 @@ export default function App() {
         </section>
 
         <aside className="integrity-note"><span className="integrity-icon">✳</span><div><strong>{t.researchNote}</strong><p>{t.integrity}</p></div></aside>
+        </section>
       </main>
-      <footer className="footer"><span>ܛ TIRS</span><p>{t.footer}</p><span>CPA · DIGITAL HUMANITIES</span></footer>
+      <footer className="footer"><span>ܛ TIRS</span><p>{landing.footer}</p><span>CPA · DIGITAL HUMANITIES</span></footer>
     </div>
   );
 }
