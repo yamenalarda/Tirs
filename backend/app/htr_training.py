@@ -43,6 +43,13 @@ def _sha256(path: Path) -> str:
 def _claim_job() -> dict[str, Any] | None:
     with _connect() as connection:
         with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE htr_training_jobs
+                   SET status = 'failed', error_code = 'worker_lease_expired',
+                       completed_at = NOW(), updated_at = NOW()
+                   WHERE status = 'running'
+                     AND started_at < NOW() - INTERVAL '72 hours'"""
+            )
             row = cursor.execute(
                 """SELECT id FROM htr_training_jobs
                    WHERE status = 'queued'
