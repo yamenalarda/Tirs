@@ -18,7 +18,7 @@ const text = {
     datasets: "Dataset snapshots", createDataset: "Create snapshot from eligible reviewed lines", datasetName: "Dataset name", datasetVersion: "Version", snapshot: "Create snapshot", exportCommand: "Private export command", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
     modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", uploadArtifact: "Retry artifact upload", registering: "Registering…",
     models: "Model registry", training: "Recognition training", createTraining: "Queue training job", architecture: "Architecture", epochs: "Epochs", batchSize: "Batch size", seed: "Random seed", trainingJobs: "Training jobs", noTrainingJobs: "No training jobs yet.", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
-    evaluation: "Verified held-out evaluation", evaluationJobs: "Evaluation jobs", queueEvaluation: "Queue server evaluation", noEvaluationJobs: "No evaluation jobs yet.", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
+    evaluation: "Verified held-out evaluation", evaluationJobs: "Evaluation jobs", downloadReport: "Download report", queueEvaluation: "Queue server evaluation", noEvaluationJobs: "No evaluation jobs yet.", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
     validate: "Validate model", revoke: "Revoke model", validationNote: "Validation rationale",
     inference: "Queue inference", page: "Processing-authorized manuscript page", model: "Validated model", queue: "Queue recognition", jobs: "Inference jobs", noJobs: "No inference jobs yet.", refresh: "Refresh", status: "Status", resultRevisions: "Draft revisions", rawConfidence: "Raw decoder confidence (uncalibrated)", confidenceUnavailable: "Raw confidence unavailable", errorCode: "Error code",
     noPages: "No published page currently has verified processing permission.", rightsNote: "Processing permission is independent of display, download, redistribution, and training permission. Predictions remain unreviewed drafts and are not public scholarly text.", noEligibleModel: "No validated model with a private artifact is available.", select: "Select…",
@@ -31,7 +31,7 @@ const text = {
     datasets: "لقطات مجموعات البيانات", createDataset: "إنشاء لقطة من الأسطر المراجعة والمؤهلة", datasetName: "اسم مجموعة البيانات", datasetVersion: "الإصدار", snapshot: "إنشاء لقطة", exportCommand: "أمر التصدير الخاص", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
     modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", uploadArtifact: "إعادة رفع ملف النموذج", registering: "جارٍ التسجيل…",
     models: "سجل النماذج", training: "تدريب التعرّف", createTraining: "إضافة مهمة تدريب", architecture: "البنية", epochs: "عدد العصور التدريبية", batchSize: "حجم الدفعة", seed: "البذرة العشوائية", trainingJobs: "مهام التدريب", noTrainingJobs: "لا توجد مهام تدريب بعد.", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
-    evaluation: "تقييم مستقل موثّق", evaluationJobs: "مهام التقييم", queueEvaluation: "إضافة مهمة تقييم آلية", noEvaluationJobs: "لا توجد مهام تقييم بعد.", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
+    evaluation: "تقييم مستقل موثّق", evaluationJobs: "مهام التقييم", downloadReport: "تنزيل التقرير", queueEvaluation: "إضافة مهمة تقييم آلية", noEvaluationJobs: "لا توجد مهام تقييم بعد.", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
     validate: "اعتماد النموذج", revoke: "سحب النموذج", validationNote: "مبررات الاعتماد",
     inference: "تشغيل التعرّف", page: "صفحة لديها إذن معالجة موثّق", model: "نموذج معتمد", queue: "إضافة مهمة تعرّف", jobs: "مهام التعرّف", noJobs: "لا توجد مهام بعد.", refresh: "تحديث", status: "الحالة", resultRevisions: "مسودات القراءة", rawConfidence: "ثقة المرمّز الخام (غير معايرة)", confidenceUnavailable: "قيم الثقة الخام غير متاحة", errorCode: "رمز الخطأ",
     noPages: "لا توجد حالياً صفحة منشورة تملك إذن معالجة موثّقاً.", noEligibleModel: "لا يوجد نموذج معتمد وملفه محفوظ بشكل خاص.", rightsNote: "إذن المعالجة مستقل عن العرض والتنزيل وإعادة التوزيع والتدريب. تبقى النتائج مسودات غير مراجعة ولا تُعرض كنص علمي عام.", select: "اختر…",
@@ -201,6 +201,26 @@ export default function HtrWorkspace({ token, language, userRole }: {
     finally { setBusy(false); }
   }
 
+  async function downloadEvaluationReport(jobId: number) {
+    if (!token) return;
+    setBusy(true); setError("");
+    try {
+      const response = await fetch(`/api/v1/expert/htr/evaluation-jobs/${jobId}/report`, {
+        headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { detail?: string } | null;
+        throw new Error(body?.detail ?? `Request failed (${response.status})`);
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = `tirs-htr-evaluation-${jobId}.json`;
+      anchor.click(); URL.revokeObjectURL(url);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
   async function validateModel(modelId: number) {
     if (!token || userRole !== "admin") return;
     const validation_note = window.prompt(t.validationNote);
@@ -334,6 +354,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
             {job.cer != null && <span>{t.cer}: {Number(job.cer).toFixed(5)} · {t.wer}: {Number(job.wer).toFixed(5)}</span>}
             {job.metrics?.line_count != null && <span>{t.lineCount}: {job.metrics.line_count} · {job.metrics.test_manuscript_count ?? "—"} manuscripts</span>}
             {job.report_sha256 && <span>{t.checksum}: {job.report_sha256}</span>}
+            {job.status === "completed" && <button type="button" className="secondary-action" disabled={busy} onClick={() => void downloadEvaluationReport(job.id)}>{t.downloadReport}</button>}
             {job.error_code && <span>{t.errorCode}: {job.error_code}</span>}
           </div>
         </article>) : <p className="muted">{t.noEvaluationJobs}</p>}</div>
