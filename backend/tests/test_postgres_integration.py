@@ -1129,6 +1129,16 @@ def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapsh
                RETURNING id"""
         ).fetchone()[0]
 
+    with psycopg.connect(url) as connection:
+        transcription_license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_training,
+                review_status, reviewed_by, reviewed_at)
+               VALUES ('M5-TRANSCRIPTION-TRAINING', 'Synthetic transcription training rights',
+                       TRUE, TRUE, 'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
     image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M5 synthetic image fixture"
     uploaded = postgres_client.post(
         f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
@@ -1158,7 +1168,8 @@ def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapsh
 
     draft = postgres_client.post(
         f"/api/v1/research/lines/{line_id}/transcriptions",
-        headers=admin_headers, json={"text_syriac": "ܫܠܡܐ"},
+        headers=admin_headers,
+        json={"text_syriac": "ܫܠܡܐ", "transcription_license_id": transcription_license_id},
     )
     assert draft.status_code == 201
     revision_id = draft.json()["id"]
