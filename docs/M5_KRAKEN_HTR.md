@@ -17,7 +17,7 @@ A line enters a supervised dataset only if all conditions hold at snapshot time 
 again at export time:
 
 1. The manuscript page is published.
-2. The page license is verified and explicitly grants model-training permission.
+2. Both the manuscript image license and the transcription-text license are verified and explicitly grant model-training permission.
 3. The line geometry has an explicit independent expert review in M4.
 4. The transcription revision is independently reviewed.
 5. A separate authenticated expert explicitly approves that exact revision for HTR.
@@ -38,13 +38,13 @@ rights administration, the database marks affected exports/models revoked; run
 
 An expert/admin creates a named, versioned dataset snapshot through:
 
-- `POST /api/v1/expert/transcriptions/{revision_id}/training-approval`
+- `GET /api/v1/expert/htr/training-licenses`\n- `POST /api/v1/expert/transcriptions/{revision_id}/training-approval`
 - `POST /api/v1/expert/htr/datasets`
 - `GET /api/v1/expert/htr/datasets/{export_id}`
 
 An admin can revoke a snapshot. Training approvals can be revoked by experts/admins.
 
-The snapshot records the exact revision, page, license, image SHA-256, and split for
+The snapshot records the exact revision, page-image license, transcription-text license, training approval, image SHA-256, and split for
 each line. Splits are assigned deterministically by manuscript identity (80/10/10
 buckets), never by individual line, to prevent pages from the same manuscript from
 leaking across train, validation, and test partitions. For a small corpus, some splits
