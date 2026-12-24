@@ -58,6 +58,14 @@ A guarded administrator-only endpoint is temporarily enabled for the one-time st
 
 It creates a synthetic 1×1 PNG, uploads it, reads it back, verifies anonymous access is denied, and deletes it. It does not create manuscript records or use manuscript images.
 
+After the first administrator is active, run the repository PowerShell helper from the project root:
+
+```powershell
+.\scripts\test-b2-storage.ps1
+```
+
+The helper prompts for the administrator email and password without echoing the password, keeps the access token in memory, calls the diagnostic endpoint, and prints only the diagnostic result. It does not save credentials.
+
 M14 remains open until all four response checks are true:
 
 - `upload`
@@ -71,15 +79,16 @@ After a successful test, remove `TIRS_ENABLE_STORAGE_DIAGNOSTICS` from the Rende
 
 Researcher registration creates a pending researcher account. It does not create an administrator.
 
-The first administrator is bootstrapped from a trusted server-side terminal using the existing CLI:
+The first administrator is bootstrapped through the repository's **Bootstrap first administrator** GitHub Actions workflow. This is compatible with the free Render web-service tier, which does not provide Shell access.
 
-```bash
-python -m app.admin_cli create-first-admin <email>
-```
+1. Add a temporary repository Actions secret named `TIRS_FIRST_ADMIN_PASSWORD` containing a new password of 12–256 characters.
+2. Keep the existing `TIRS_DIRECT_DATABASE_URL` repository secret available to Actions.
+3. After this workflow is merged to `main`, open **Actions → Bootstrap first administrator → Run workflow** and enter the email of the existing researcher account.
+4. Confirm that the workflow succeeds, then immediately delete the temporary `TIRS_FIRST_ADMIN_PASSWORD` secret from repository settings.
 
-The CLI prompts for the password without echoing it, requires at least 12 characters, and refuses to create a second first administrator. Do not put the password in command-line arguments, environment files, GitHub, or chat.
+The workflow prompts for no password and never writes the secret to logs or source files. If the supplied email belongs to an existing pending researcher account, the CLI promotes that account, activates it, marks its email as verified, and replaces its password with the secret value. If no account exists, it creates the first administrator. The CLI uses a database advisory lock and refuses to run if an administrator already exists.
 
-The Render service's administrative terminal/bootstrap step has not yet been verified. Until it is completed, the administrator-only M14 diagnostic cannot be called with a valid admin session.
+Until bootstrap succeeds and the user can log in as an administrator, the administrator-only M14 diagnostic cannot be called.
 
 ## Corpus and HTR boundary
 

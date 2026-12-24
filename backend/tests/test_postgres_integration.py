@@ -6,6 +6,7 @@ Each test run gets an isolated schema; the database itself is never dropped.
 from __future__ import annotations
 
 import os
+import sys
 import uuid
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
 
-from app import main
+from app import admin_cli, main
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
 TEST_DATABASE_URL = os.environ.get("TIRS_TEST_DATABASE_URL")
@@ -1436,3 +1437,40 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
     )
     assert public_text.status_code == 200
     assert public_text.json() == []
+
+
+def test_first_admin_bootstrap_promotes_existing_pending_researcher(postgres_client, monkeypatch):
+    email = "first-admin-existing@tirs.example.org"
+    registered = postgres_client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "InitialResearcherPassword123!"},
+    )
+    assert registered.status_code == 201
+    assert registered.json()["status"] == "pending_approval"
+
+    admin_password = "FirstAdminBootstrapPassword123!"
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("TIRS_FIRST_ADMIN_PASSWORD", admin_password)
+    monkeypatch.setattr(sys, "argv", ["admin_cli", "create-first-admin", email, "--password-from-env"])
+    assert admin_cli.main() == 0
+
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        user = connection.execute(
+            "SELECT id, role, account_status, email_verified_at FROM users WHERE lower(email) = %s",
+            (email,),
+        ).fetchone()
+        event = connection.execute(
+            "SELECT event_type FROM audit_events WHERE target_user_id = %s ORDER BY id DESC LIMIT 1",
+            (user[0],),
+        ).fetchone()
+    assert user[1] == "admin"
+    assert user[2] == "active"
+    assert user[3] is not None
+    assert event[0] == "admin.first_account_promoted"
+
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": admin_password},
+    )
+    assert login.status_code == 200
+    assert login.json()["user"]["role"] == "admin"

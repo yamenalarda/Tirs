@@ -1,0 +1,44 @@
+name: Bootstrap first administrator
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: Email of the existing researcher account to promote
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Promote existing account or create first administrator
+        working-directory: backend
+        env:
+          DIRECT_DATABASE_URL: ${{ secrets.TIRS_DIRECT_DATABASE_URL }}
+          TIRS_FIRST_ADMIN_PASSWORD: ${{ secrets.TIRS_FIRST_ADMIN_PASSWORD }}
+          ADMIN_EMAIL: ${{ inputs.email }}
+        run: |
+          test -n "$DIRECT_DATABASE_URL" || { echo "Missing TIRS_DIRECT_DATABASE_URL repository secret."; exit 1; }
+          test -n "$TIRS_FIRST_ADMIN_PASSWORD" || { echo "Missing TIRS_FIRST_ADMIN_PASSWORD repository secret."; exit 1; }
+          python -m app.admin_cli create-first-admin "$ADMIN_EMAIL" --password-from-env
