@@ -12,10 +12,11 @@ from typing import Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from app.auth import _audit, _connect, require_roles
-from app.htr_storage import resolve_model_key
+from app.htr_storage import resolve_evaluation_key, resolve_model_key
 
 router = APIRouter(prefix="/api/v1", tags=["HTR model registry"])
 EXPERT_ROLES = ("expert", "admin")
@@ -405,6 +406,28 @@ def get_htr_evaluation_job(
     if row is None:
         raise HTTPException(status_code=404, detail="HTR evaluation job not found")
     return dict(row)
+
+
+@router.get("/expert/htr/evaluation-jobs/{job_id}/report")
+def download_htr_evaluation_report(
+    job_id: int,
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        row = connection.execute(
+            """SELECT status, report_object_key, report_sha256
+               FROM htr_model_evaluation_jobs WHERE id = %s""",
+            (job_id,),
+        ).fetchone()
+    if row is None:
+        raise HTTPException(status_code=404, detail="HTR evaluation job not found")
+    if row["status"] != "completed" or not row["report_object_key"] or not row["report_sha256"]:
+        raise HTTPException(status_code=409, detail="A completed evaluation report is not available")
+    path = resolve_evaluation_key(row["report_object_key"])
+    if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != row["report_sha256"]:
+        raise HTTPException(status_code=409, detail="Private evaluation report integrity check failed")
+    return FileResponse(path, media_type="application/json",
+                        filename=f"tirs-htr-evaluation-{job_id}.json")
 
 
 class InferenceJobInput(BaseModel):
