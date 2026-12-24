@@ -27,7 +27,12 @@ again at export time:
 
 Display, download, redistribution, and training are separate permissions. A dataset
 export is a private training copy, not a public download or redistribution grant.
-Training approvals can be revoked. Dataset export rechecks current eligibility.
+Training approvals can be revoked. Revocation invalidates dependent dataset snapshots
+and marks models trained from those snapshots as revoked. When an approval is revoked
+through the API, the corresponding private export directory is purged immediately when
+the shared HTR volume is available. If license rights are withdrawn directly through
+rights administration, the database marks affected exports/models revoked; run
+`purge-revoked` to remove their files. Dataset export rechecks current eligibility.
 
 ## Dataset construction
 
@@ -53,10 +58,22 @@ pip install -r requirements-htr.txt
 python -m app.htr_dataset export <export_id> --output /secure/private/path/cpa-htr-v1
 ```
 
+The exporter runs in the optional Docker Compose `htr` profile, which shares the
+private manuscript volume read-only and writes dataset copies to a separate private
+HTR volume. Build and run it with:
+
+```bash
+docker compose --profile htr build htr
+docker compose --profile htr run --rm htr export <export_id>
+docker compose --profile htr run --rm htr purge-revoked
+```
+
 The exporter produces PAGE XML 2019-07-15 files and source page images in separate
 train/validation/test folders, plus a manifest and SHA-256 digest. It verifies source
 image hashes, validates geometry against image bounds, and checks eligibility again.
-If permissions changed after snapshot creation, export fails closed.
+If permissions changed after snapshot creation, export fails closed. Export directories
+are constrained to the private HTR volume; their relative storage keys are recorded
+privately, never returned by the API.
 
 The exporter preserves the reviewed Syriac Unicode text exactly. It does not silently
 normalize, transliterate, expand abbreviations, or infer restored characters.
