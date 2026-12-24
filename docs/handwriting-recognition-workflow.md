@@ -129,12 +129,12 @@ the test split is empty or if the corpus is too small to support a meaningful es
 
 ## Current limitations
 
-- No real CPA training corpus has yet been authorized or exported.
+- No real CPA corpus has yet been ingested, exported, or used for a training run.
 - No pretrained Syriac model is assumed to be suitable for CPA.
-- Inference, model artifact registration APIs, confidence calibration, and full CER/WER
-  evaluation automation are later M5 work.
-- HTR predictions must enter Tirs as unreviewed suggestions; they do not become
-  scholarly transcriptions until a human expert reviews them.
+- Confidence calibration remains future research work: raw Kraken decoder scores are
+  uncalibrated and must not be interpreted as scholarly certainty.
+- HTR predictions enter Tirs as unreviewed suggestions; they do not become scholarly
+  transcriptions until a human expert reviews them.
 
 
 ## M5 phase 2 — model registry and held-out evaluation
@@ -169,8 +169,9 @@ equivalent to declaring a generally accurate CPA model. A revoked training
 snapshot continues to revoke dependent model records through the migration
 009 trigger.
 
-The API does not yet perform inference, train models, host model artifacts, or
-publish predictions. These remain later M5 work.
+This phase established model registration and held-out evaluation metadata. The later
+phases below add private artifact handling, inference, isolated training, and automated
+evaluation workers. Their implementation does not mean that real CPA training has run.
 
 
 ## M5 phase 3 — private inference jobs
@@ -202,8 +203,7 @@ docker compose --profile htr run --rm htr-worker
 ```
 
 No model or manuscript content is seeded. No real inference has been run in
-this phase because no CPA model and processing-authorized manuscript corpus
-have been supplied.
+this phase because no CPA model or manuscript images have been supplied.
 
 
 Inference outputs are also subject to the transcription's own display rights.
@@ -258,10 +258,10 @@ Run the worker with:
 docker compose --profile htr run --rm htr-trainer
 ```
 
-No training job has been run because there is not yet an eligible, rights-cleared
-CPA corpus with all three manuscript-level splits. Kraken 7.3 documentation
-specifies PAGE XML compilation, binary manifests, recognition training, and a
-separate held-out `ketos test` step.
+No training job has been run because no reviewed CPA corpus with all three
+manuscript-level splits has been supplied. Kraken 7.3 documentation specifies
+PAGE XML compilation, binary manifests, recognition training, and a separate
+held-out `ketos test` step.
 
 
 ## M5 phase 7 — verified held-out evaluation
