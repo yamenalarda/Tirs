@@ -130,9 +130,15 @@ def _predict(image_path, model_path, lines):
             getattr(record, "confidences", None)
         )
         cuts = getattr(record, "cuts", None) or []
+        normalized_cuts = []
+        for cut in cuts:
+            if isinstance(cut, (list, tuple)):
+                normalized_cuts.append([int(value) for value in cut])
+            else:
+                normalized_cuts.append(int(cut))
         output.append({
             "line_id": line["id"], "text": prediction, "confidence": confidence,
-            "raw_confidences": raw_confidences, "cuts": cuts,
+            "raw_confidences": raw_confidences, "cuts": normalized_cuts,
             "confidence_method": confidence_method,
         })
     return output
