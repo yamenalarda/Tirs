@@ -70,6 +70,24 @@ services:
       db:
         condition: service_healthy
 
+  htr-trainer:
+    profiles: ["htr"]
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.htr
+    entrypoint: ["python", "-m", "app.htr_training"]
+    command: ["worker", "--poll-seconds", "10"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-tirs}:${POSTGRES_PASSWORD:-tirs-local-only}@db:5432/${POSTGRES_DB:-tirs}
+      TIRS_HTR_EXPORT_ROOT: /var/lib/tirs/htr/exports
+      TIRS_HTR_MODEL_ROOT: /var/lib/tirs/htr/models
+      TIRS_HTR_TRAINING_ROOT: /var/lib/tirs/htr/training
+    volumes:
+      - htr_data:/var/lib/tirs/htr
+    depends_on:
+      db:
+        condition: service_healthy
+
   frontend:
     build:
       context: ./frontend
