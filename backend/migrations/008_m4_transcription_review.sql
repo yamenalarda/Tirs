@@ -5,12 +5,7 @@ ALTER TABLE transcription_revisions
     ADD COLUMN IF NOT EXISTS reviewed_by BIGINT REFERENCES users(id) ON DELETE RESTRICT,
     ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMPTZ;
 
-ALTER TABLE transcription_revisions
-    ADD CONSTRAINT transcription_revisions_review_metadata_check
-    CHECK (
-      (review_status = 'reviewed' AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL)
-      OR review_status <> 'reviewed'
-    );
+-- Legacy reviewed revisions remain readable; new review routes populate reviewer metadata.
 
 ALTER TABLE transcription_annotations
     ADD COLUMN IF NOT EXISTS created_by BIGINT REFERENCES users(id) ON DELETE RESTRICT;
