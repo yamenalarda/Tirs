@@ -26,7 +26,7 @@ class DatasetExportInput(BaseModel):
 
 def _purge_revoked_export(cursor, export_id: int, export_key: str | None) -> bool:
     if not export_key:
-        return True
+        return False
     try:
         purge_export(export_key)
     except (OSError, ValueError):
