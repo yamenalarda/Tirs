@@ -1387,7 +1387,8 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
             (revision_ids[0],),
         ).fetchone()
     assert job_state == "completed"
-    assert revision == ("htr", "unreviewed", model_id, 0.87)
+    assert revision[:3] == ("htr", "unreviewed", model_id)
+    assert float(revision[3]) == 0.87
     public_text = postgres_client.get(
         f"/api/v1/manuscript-pages/{page_id}/transcriptions"
     )
