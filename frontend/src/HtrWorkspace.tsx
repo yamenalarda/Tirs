@@ -6,6 +6,7 @@ type Role = "researcher" | "expert" | "admin";
 type Dataset = { id: number; dataset_name: string; dataset_version: string; status: string; item_count: number; manifest_sha256?: string | null; created_at: string; exported_at?: string | null };
 type Model = { id: number; model_name: string; model_version: string; engine_name: string; engine_version: string; artifact_sha256: string; artifact_license: string; training_export_id: number; status: string; artifact_uploaded: boolean; evaluation_count: number; validated_by?: number | null; validated_at?: string | null };
 type Page = { id: number; page_label: string; folio_label?: string | null; media_type: string; width_px?: number | null; height_px?: number | null; license_id: number; manuscript_id: number; shelfmark: string; title: string };
+type TrainingJob = { id: number; dataset_export_id: number; model_name: string; model_version: string; architecture: string; epochs: number; batch_size: number; status: string; model_id?: number | null; error_code?: string | null; created_at: string };
 type Job = { id: number; page_id: number; model_id: number; status: string; result_revision_ids: number[]; result_revisions?: { id: number; page_line_id: number; text_syriac: string; review_status: string; htr_confidence?: number | null; htr_raw_confidences?: number[]; htr_confidence_method?: string | null }[]; error_code?: string | null; created_at: string; completed_at?: string | null };
 
 const text = {
@@ -15,7 +16,7 @@ const text = {
     intro: "Manage licensed Kraken models, evaluate them on held-out manuscripts, and queue recognition only where processing rights are verified.",
     datasets: "Dataset snapshots", createDataset: "Create snapshot from eligible reviewed lines", datasetName: "Dataset name", datasetVersion: "Version", snapshot: "Create snapshot", exportCommand: "Private export command", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
     modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", uploadArtifact: "Retry artifact upload", registering: "Registering…",
-    models: "Model registry", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
+    models: "Model registry", training: "Recognition training", createTraining: "Queue training job", architecture: "Architecture", epochs: "Epochs", batchSize: "Batch size", seed: "Random seed", trainingJobs: "Training jobs", noTrainingJobs: "No training jobs yet.", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
     evaluation: "Record held-out evaluation", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
     validate: "Validate model", validationNote: "Validation rationale",
     inference: "Queue inference", page: "Processing-authorized manuscript page", model: "Validated model", queue: "Queue recognition", jobs: "Inference jobs", noJobs: "No inference jobs yet.", refresh: "Refresh", status: "Status", resultRevisions: "Draft revisions", rawConfidence: "Raw decoder confidence (uncalibrated)", confidenceUnavailable: "Raw confidence unavailable", errorCode: "Error code",
@@ -28,7 +29,7 @@ const text = {
     intro: "إدارة نماذج Kraken المرخّصة وتقييمها على مخطوطات مستقلة، وتشغيل التعرّف فقط عندما يكون إذن المعالجة موثّقاً.",
     datasets: "لقطات مجموعات البيانات", createDataset: "إنشاء لقطة من الأسطر المراجعة والمؤهلة", datasetName: "اسم مجموعة البيانات", datasetVersion: "الإصدار", snapshot: "إنشاء لقطة", exportCommand: "أمر التصدير الخاص", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
     modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", uploadArtifact: "إعادة رفع ملف النموذج", registering: "جارٍ التسجيل…",
-    models: "سجل النماذج", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
+    models: "سجل النماذج", training: "تدريب التعرّف", createTraining: "إضافة مهمة تدريب", architecture: "البنية", epochs: "عدد العصور التدريبية", batchSize: "حجم الدفعة", seed: "البذرة العشوائية", trainingJobs: "مهام التدريب", noTrainingJobs: "لا توجد مهام تدريب بعد.", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
     evaluation: "تسجيل تقييم مستقل", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
     validate: "اعتماد النموذج", validationNote: "مبررات الاعتماد",
     inference: "تشغيل التعرّف", page: "صفحة لديها إذن معالجة موثّق", model: "نموذج معتمد", queue: "إضافة مهمة تعرّف", jobs: "مهام التعرّف", noJobs: "لا توجد مهام بعد.", refresh: "تحديث", status: "الحالة", resultRevisions: "مسودات القراءة", rawConfidence: "ثقة المرمّز الخام (غير معايرة)", confidenceUnavailable: "قيم الثقة الخام غير متاحة", errorCode: "رمز الخطأ",
@@ -65,11 +66,13 @@ export default function HtrWorkspace({ token, language, userRole }: {
   const [models, setModels] = useState<Model[]>([]);
   const [pages, setPages] = useState<Page[]>([]);
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [trainingJobs, setTrainingJobs] = useState<TrainingJob[]>([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [datasetForm, setDatasetForm] = useState({ dataset_name: "cpa-htr", dataset_version: "0.1.0" });
+  const [trainingForm, setTrainingForm] = useState({ dataset_export_id: "", model_name: "CPA recognition", model_version: "0.1.0", artifact_license: "Private research use; no redistribution", architecture: "vgsl", epochs: "24", batch_size: "8", seed: "42" });
   const [modelForm, setModelForm] = useState({ model_name: "", model_version: "0.1.0", engine_version: "7.3.0", artifact_license: "", training_export_id: "", artifact_sha256: "" });
   const [artifactFile, setArtifactFile] = useState<File | null>(null);
   const [evaluationForm, setEvaluationForm] = useState({ model_id: "", evaluation_export_id: "", cer: "", wer: "", line_count: "", character_count: "", word_count: "", report_sha256: "", unicode_normalization: "none", whitespace_policy: "Unicode whitespace tokenization", evaluation_method: "Kraken ketos test" });
@@ -85,8 +88,9 @@ export default function HtrWorkspace({ token, language, userRole }: {
         request<Model[]>(token, "/api/v1/expert/htr/models"),
         request<Page[]>(token, "/api/v1/expert/htr/processable-pages"),
         request<Job[]>(token, "/api/v1/expert/htr/inference-jobs"),
+        request<TrainingJob[]>(token, "/api/v1/expert/htr/training-jobs"),
       ]);
-      setDatasets(datasetRows); setModels(modelRows); setPages(pageRows); setJobs(jobRows);
+      setDatasets(datasetRows); setModels(modelRows); setPages(pageRows); setJobs(jobRows); setTrainingJobs(trainingRows);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t.loadError);
     } finally {
@@ -105,6 +109,26 @@ export default function HtrWorkspace({ token, language, userRole }: {
     try {
       await request(token, "/api/v1/expert/htr/datasets", {
         method: "POST", body: JSON.stringify(datasetForm),
+      });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
+  async function queueTraining(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, "/api/v1/expert/htr/training-jobs", {
+        method: "POST",
+        body: JSON.stringify({
+          ...trainingForm,
+          dataset_export_id: Number(trainingForm.dataset_export_id),
+          epochs: Number(trainingForm.epochs),
+          batch_size: Number(trainingForm.batch_size),
+          seed: Number(trainingForm.seed),
+        }),
       });
       setMessage(t.saved); await refresh();
     } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
@@ -231,6 +255,31 @@ export default function HtrWorkspace({ token, language, userRole }: {
           </div>
           {dataset.manifest_sha256 && <code>{dataset.manifest_sha256.slice(0, 16)}…</code>}
         </article>)}</div> : <p className="muted">{t.noDatasets}</p>}
+      </section>
+
+      <section className="htr-block">
+        <h3>{t.training}</h3>
+        <form className={input + " workflow-grid"} onSubmit={queueTraining}>
+          <select required value={trainingForm.dataset_export_id} onChange={(e) => setTrainingForm({ ...trainingForm, dataset_export_id: e.target.value })}>
+            <option value="">{t.dataset}</option>{datasets.filter((d) => d.status === "exported").map((d) => <option key={d.id} value={d.id}>{d.dataset_name} · {d.dataset_version} · #{d.id}</option>)}
+          </select>
+          <input required minLength={3} maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._ -]*" value={trainingForm.model_name} placeholder={t.modelName} onChange={(e) => setTrainingForm({ ...trainingForm, model_name: e.target.value })} />
+          <input required value={trainingForm.model_version} placeholder={t.modelVersion} onChange={(e) => setTrainingForm({ ...trainingForm, model_version: e.target.value })} />
+          <input required minLength={3} maxLength={2000} value={trainingForm.artifact_license} placeholder={t.artifactLicense} onChange={(e) => setTrainingForm({ ...trainingForm, artifact_license: e.target.value })} />
+          <select value={trainingForm.architecture} onChange={(e) => setTrainingForm({ ...trainingForm, architecture: e.target.value })}><option value="vgsl">VGSL</option><option value="ppocrv6">PP-OCRv6</option></select>
+          <input required type="number" min="1" max="200" value={trainingForm.epochs} placeholder={t.epochs} onChange={(e) => setTrainingForm({ ...trainingForm, epochs: e.target.value })} />
+          <input required type="number" min="1" max="64" value={trainingForm.batch_size} placeholder={t.batchSize} onChange={(e) => setTrainingForm({ ...trainingForm, batch_size: e.target.value })} />
+          <input required type="number" min="0" max="2147483647" value={trainingForm.seed} placeholder={t.seed} onChange={(e) => setTrainingForm({ ...trainingForm, seed: e.target.value })} />
+          <button type="submit" disabled={busy || !datasets.some((d) => d.id === Number(trainingForm.dataset_export_id) && d.status === "exported")}>{t.createTraining}</button>
+        </form>
+        <p className="muted htr-help">The worker uses only train and validation splits for fitting. The held-out test split is used only after training.</p>
+        <div className="htr-list">{trainingJobs.length ? trainingJobs.map((job) => <article className="htr-row" key={job.id}>
+          <div><strong>Training #{job.id} · {job.model_name} {job.model_version}</strong><span>Dataset #{job.dataset_export_id} · {job.architecture} · {job.epochs} epochs · {job.batch_size} batch · {job.status}</span>
+            {job.model_id && <span>Candidate model #{job.model_id}</span>}
+            {job.error_code && <span>{t.errorCode}: {job.error_code}</span>}
+          </div>
+        </article>) : <p className="muted">{t.noTrainingJobs}</p>}</div>
+        <p className="muted htr-help">Run the private trainer with: <code>docker compose --profile htr run --rm htr-trainer</code></p>
       </section>
 
       <section className="htr-block">
