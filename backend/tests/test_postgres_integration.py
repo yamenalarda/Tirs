@@ -1358,6 +1358,11 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
     assert allowed.json()["status"] == "queued"
     assert allowed.json()["page_id"] == page_id
     assert allowed.json()["model_id"] == model_id
+    processable = postgres_client.get(
+        "/api/v1/expert/htr/processable-pages", headers=expert_headers
+    )
+    assert processable.status_code == 200
+    assert [item["id"] for item in processable.json()] == [page_id]
 
     with psycopg.connect(url) as connection:
         state = connection.execute(
