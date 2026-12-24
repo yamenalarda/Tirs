@@ -2,7 +2,7 @@ name: Backend tests
 
 on:
   push:
-    branches: ["main", "m1/data-foundation"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit"]
   pull_request:
     branches: ["main"]
 
