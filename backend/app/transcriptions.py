@@ -48,7 +48,7 @@ def create_transcription(
                    FROM page_lines pl
                    JOIN displayable_manuscript_pages p ON p.id = pl.page_id
                    JOIN manuscripts m ON m.id = p.manuscript_id
-                   WHERE pl.id = %s""",
+                   WHERE pl.id = %s AND pl.review_status IN ('legacy', 'reviewed')""",
                 (line_id,),
             ).fetchone()
             if line is None or (
@@ -193,14 +193,17 @@ def review_transcription(
     with _connect() as connection:
         with connection.cursor() as cursor:
             revision = cursor.execute(
-                """UPDATE transcription_revisions
+                """UPDATE transcription_revisions tr
                    SET review_status = %s,
                        reviewed_by = CASE WHEN %s = 'reviewed' THEN %s ELSE NULL END,
                        reviewed_at = CASE WHEN %s = 'reviewed' THEN NOW() ELSE NULL END
-                   WHERE id = %s AND review_status IN ('draft', 'unreviewed')
-                     AND created_by IS DISTINCT FROM %s
-                   RETURNING id, page_line_id, revision_number, review_status,
-                             reviewed_by, reviewed_at""",
+                   FROM page_lines pl
+                   WHERE tr.id = %s AND pl.id = tr.page_line_id
+                     AND pl.review_status IN ('legacy', 'reviewed')
+                     AND tr.review_status IN ('draft', 'unreviewed')
+                     AND tr.created_by IS DISTINCT FROM %s
+                   RETURNING tr.id, tr.page_line_id, tr.revision_number, tr.review_status,
+                             tr.reviewed_by, tr.reviewed_at""",
                 (status, status, user["id"], status, revision_id, str(user["id"])),
             ).fetchone()
             if revision is None:
