@@ -80,6 +80,6 @@ jobs:
         run: docker build -f backend/Dockerfile.htr -t tirs-htr-ci:latest backend
       - name: Verify Kraken runtime and CLI entry points
         run: |
-          docker run --rm --entrypoint python tirs-htr-ci:latest -c "import importlib.metadata; import kraken; assert importlib.metadata.version('kraken') == '7.3.0'; print('Kraken', importlib.metadata.version('kraken'))"
+          docker run --rm --entrypoint python tirs-htr-ci:latest -c "import importlib.metadata; import kraken; assert importlib.metadata.version('kraken') in ('7.3', '7.3.0'); print('Kraken', importlib.metadata.version('kraken'))"
           docker run --rm --entrypoint ketos tirs-htr-ci:latest train --help
           docker run --rm --entrypoint ketos tirs-htr-ci:latest test --help
