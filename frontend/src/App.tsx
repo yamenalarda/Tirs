@@ -343,8 +343,8 @@ export default function App() {
         <section className="hero hero-museum" aria-label="مقدمة طِرس">
           <div className="hero-slides">
             <img className={activeSlide===0?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/f/fd/4q246-manuscript.jpg" alt="مخطوطة قمران 4Q246" />
-            <img className={activeSlide===1?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/c/c0/Amyrtaios_aramaic_papyrus_Sachau.png" alt="بردية آرامية من إلفنتين" />
-            <img className={activeSlide===2?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Rabbula_Gospel_page.jpg" alt="صفحة من إنجيل رابولا" />
+            <img className={activeSlide===1?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/2/27/Papyrus_Berlin_13488_%28plate_A%29_%28recto%29.jpg" alt="بردية آرامية من إلفنتين محفوظة في مجموعة برلين" />
+            <img className={activeSlide===2?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/8/80/RabulaGospelsFolio09vMatthewJohn.jpg" alt="صفحة من إنجيل رابولا" />
             <div className="hero-image-overlay"></div>
           </div>
           <div className="hero-copy">
@@ -566,7 +566,7 @@ export default function App() {
         <aside className="integrity-note"><span className="integrity-icon">✳</span><div><strong>{t.researchNote}</strong><p>{t.integrity}</p></div></aside>
       </main>
       <footer className="museum-footer" id="faq">
-        <div className="footer-columns"><div><img src="/tirs-logo.svg" alt="TIRS" /><p>منصة بحثية لصون التراث الآرامي الفلسطيني المسيحي.</p></div><div><h3>روابط الموقع</h3><a href="#services">الخدمات</a><a href="#manuscripts">المخطوطات</a><a href="#about">من نحن</a><a href="#research-workspace">الأرشيف البحثي</a></div><div><h3>التواصل</h3><a href="#contact">تواصل معنا</a><a href="#translation-request">اطلب ترجمة</a><a href="#account-panel">حساب الباحث</a></div><div><h3>المصادر البصرية</h3><a href="https://commons.wikimedia.org/wiki/File:4q246-manuscript.jpg" target="_blank" rel="noreferrer">مخطوطة 4Q246 · Public Domain</a><a href="https://commons.wikimedia.org/wiki/File:Amyrtaios_aramaic_papyrus_Sachau.png" target="_blank" rel="noreferrer">بردية إلفنتين · Public Domain</a><a href="https://commons.wikimedia.org/wiki/File:Rabbula_Gospel_page.jpg" target="_blank" rel="noreferrer">إنجيل رابولا · Public Domain</a></div></div>
+        <div className="footer-columns"><div><img src="/tirs-logo.svg" alt="TIRS" /><p>منصة بحثية لصون التراث الآرامي الفلسطيني المسيحي.</p></div><div><h3>روابط الموقع</h3><a href="#services">الخدمات</a><a href="#manuscripts">المخطوطات</a><a href="#about">من نحن</a><a href="#research-workspace">الأرشيف البحثي</a></div><div><h3>التواصل</h3><a href="#contact">تواصل معنا</a><a href="#translation-request">اطلب ترجمة</a><a href="#account-panel">حساب الباحث</a></div><div><h3>المصادر البصرية</h3><a href="https://commons.wikimedia.org/wiki/File:4q246-manuscript.jpg" target="_blank" rel="noreferrer">مخطوطة 4Q246 · Public Domain</a><a href="https://commons.wikimedia.org/wiki/File:Papyrus_Berlin_13488_(plate_A)_(recto).jpg" target="_blank" rel="noreferrer">بردية إلفنتين · Public Domain</a><a href="https://commons.wikimedia.org/wiki/File:RabulaGospelsFolio09vMatthewJohn.jpg" target="_blank" rel="noreferrer">إنجيل رابولا · Public Domain</a></div></div>
         <div className="footer-bottom" id="privacy"><span>© TIRS · منصة بحثية</span><span>CPA · DIGITAL HUMANITIES</span><a href="#home">العودة إلى الأعلى ↑</a></div>
       </footer>
     </div>
