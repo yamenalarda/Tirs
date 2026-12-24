@@ -1,9 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 390" role="img" aria-labelledby="title desc">
-  <title id="title">Tirs — Christian Palestinian Aramaic Manuscript Heritage</title>
-  <desc id="desc">Selected Syriac manuscript folio paired with an ink-inspired Tirs wordmark.</desc>
-  <image href="tirs-manuscript.png" x="28" y="40" width="500" height="250" preserveAspectRatio="xMidYMid slice"/>
-  <text x="570" y="190" font-family="Georgia,Times New Roman,serif" font-size="150" font-style="italic" fill="#403326">Tirs</text>
-  <path d="M575 225 H1060" stroke="#9b8058" stroke-width="2"/>
-  <text x="578" y="272" font-family="Georgia,serif" font-size="22" letter-spacing="2" fill="#725b3e">CHRISTIAN PALESTINIAN ARAMAIC</text>
-  <text x="578" y="309" font-family="Georgia,serif" font-size="17" letter-spacing="3" fill="#988365">MANUSCRIPT HERITAGE</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 180" role="img" aria-labelledby="title desc">
+<title id="title">TIRS</title><desc id="desc">TIRS — Christian Palestinian Aramaic manuscript heritage</desc>
+<rect x="1" y="1" width="638" height="178" fill="none" stroke="#F5EFE3" stroke-width="1.5"/>
+<path d="M22 22h44M22 22v44M618 22h-44M618 22v44M22 158h44M22 158v-44M618 158h-44M618 158v-44" fill="none" stroke="#C49A00" stroke-width="1.5"/>
+<text x="320" y="102" text-anchor="middle" fill="#F5EFE3" font-family="EB Garamond, Georgia, serif" font-size="82" letter-spacing="15">TIRS</text>
+<path d="M185 123H455" stroke="#C49A00" stroke-width="1"/>
+<text x="320" y="148" text-anchor="middle" fill="#F5EFE3" font-family="Georgia,serif" font-size="12" letter-spacing="3">ARAMAIC MANUSCRIPT HERITAGE</text>
 </svg>
