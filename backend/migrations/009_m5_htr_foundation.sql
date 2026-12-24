@@ -23,6 +23,7 @@ SELECT
     pp.image_object_key,
     pp.image_sha256,
     pp.license_id,
+    eta.id AS approval_id,
     eta.expert_identifier,
     eta.approved_by_user_id,
     eta.approved_at
@@ -63,6 +64,7 @@ CREATE TABLE htr_dataset_export_items (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     export_id BIGINT NOT NULL REFERENCES htr_dataset_exports(id) ON DELETE RESTRICT,
     revision_id BIGINT NOT NULL REFERENCES transcription_revisions(id) ON DELETE RESTRICT,
+    training_approval_id BIGINT NOT NULL REFERENCES expert_training_approvals(id) ON DELETE RESTRICT,
     page_id BIGINT NOT NULL REFERENCES manuscript_pages(id) ON DELETE RESTRICT,
     license_id BIGINT NOT NULL REFERENCES licenses(id) ON DELETE RESTRICT,
     image_sha256 CHAR(64) NOT NULL CHECK (image_sha256 ~ '^[0-9a-f]{64}$'),
