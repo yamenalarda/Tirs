@@ -39,15 +39,31 @@ def _purge_revoked_export(cursor, export_id: int, export_key: str | None) -> boo
     return True
 
 
-def _split_for_manuscript(manuscript_id: int) -> str:
-    # Stable manuscript-level splits prevent lines from the same codex leaking
-    # across train/validation/test sets.
-    bucket = int(hashlib.sha256(f"tirs-m5:{manuscript_id}".encode()).hexdigest()[:8], 16) % 100
-    if bucket < 80:
-        return "train"
-    if bucket < 90:
-        return "validation"
-    return "test"
+def _assign_manuscript_splits(manuscript_ids: list[int]) -> dict[int, str]:
+    """Assign stable hash-ranked manuscript groups with all three splits populated."""
+    ordered = sorted(
+        set(manuscript_ids),
+        key=lambda manuscript_id: hashlib.sha256(
+            f"tirs-m5:{manuscript_id}".encode()
+        ).digest(),
+    )
+    count = len(ordered)
+    if count < 3:
+        raise ValueError("At least three distinct manuscripts are required for train/validation/test separation")
+    train_count = max(1, int(count * 0.8))
+    validation_count = max(1, int(count * 0.1))
+    if train_count + validation_count >= count:
+        train_count = count - 2
+        validation_count = 1
+    result = {}
+    for index, manuscript_id in enumerate(ordered):
+        if index < train_count:
+            result[manuscript_id] = "train"
+        elif index < train_count + validation_count:
+            result[manuscript_id] = "validation"
+        else:
+            result[manuscript_id] = "test"
+    return result
 
 
 
@@ -197,6 +213,12 @@ def create_htr_dataset_snapshot(
             if not eligible:
                 raise HTTPException(status_code=409, detail="No fully reviewed, explicitly training-authorized lines are currently eligible")
             try:
+                manuscript_splits = _assign_manuscript_splits(
+                    [item["manuscript_id"] for item in eligible]
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            try:
                 export = cursor.execute(
                     """INSERT INTO htr_dataset_exports
                        (dataset_name, dataset_version, created_by, item_count,
@@ -206,7 +228,7 @@ def create_htr_dataset_snapshot(
                                  item_count, created_at""",
                     (payload.dataset_name, payload.dataset_version, user["id"],
                      len(eligible),
-                     '{"engine":"kraken","format":"PAGE XML","split_strategy":"stable manuscript-level 80/10/10","unicode_normalization":"preserve source text"}'),
+                     '{"engine":"kraken","format":"PAGE XML","split_strategy":"stable hash-ranked manuscript-level 80/10/10; all three splits populated","unicode_normalization":"preserve source text"}'),
                 ).fetchone()
             except Exception as exc:
                 # Keep uniqueness conflicts explicit without leaking SQL details.
@@ -220,7 +242,7 @@ def create_htr_dataset_snapshot(
                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
                     (export["id"], item["revision_id"], item["approval_id"], item["page_id"],
                      item["license_id"], item["transcription_license_id"], item["image_sha256"],
-                     _split_for_manuscript(item["manuscript_id"])),
+                     manuscript_splits[item["manuscript_id"]]),
                 )
             _audit(cursor, user["id"], "htr.dataset_snapshot_created", None,
                    {"dataset_export_id": export["id"], "item_count": len(eligible),
