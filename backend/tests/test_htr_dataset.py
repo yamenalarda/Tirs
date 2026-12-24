@@ -16,10 +16,6 @@ def test_three_manuscripts_always_populate_each_split():
     assert sorted(result.values()) == ["test", "train", "validation"]
 
 
-def test_manuscript_split_assignment_rejects_fewer_than_three_manuscripts():
-    try:
-        _assign_manuscript_splits([1, 2, 2])
-    except ValueError as error:
-        assert "three distinct manuscripts" in str(error)
-    else:
-        raise AssertionError("Expected split assignment to reject fewer than three manuscripts")
+def test_small_corpora_remain_draft_only_until_three_splits_exist():
+    result = _assign_manuscript_splits([1, 2, 2])
+    assert result == {1: "train", 2: "train"}
