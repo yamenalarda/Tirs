@@ -19,7 +19,7 @@ const text = {
     modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", uploadArtifact: "Retry artifact upload", registering: "Registering…",
     models: "Model registry", training: "Recognition training", createTraining: "Queue training job", architecture: "Architecture", epochs: "Epochs", batchSize: "Batch size", seed: "Random seed", trainingJobs: "Training jobs", noTrainingJobs: "No training jobs yet.", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
     evaluation: "Verified held-out evaluation", evaluationJobs: "Evaluation jobs", queueEvaluation: "Queue server evaluation", noEvaluationJobs: "No evaluation jobs yet.", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
-    validate: "Validate model", validationNote: "Validation rationale",
+    validate: "Validate model", revoke: "Revoke model", validationNote: "Validation rationale",
     inference: "Queue inference", page: "Processing-authorized manuscript page", model: "Validated model", queue: "Queue recognition", jobs: "Inference jobs", noJobs: "No inference jobs yet.", refresh: "Refresh", status: "Status", resultRevisions: "Draft revisions", rawConfidence: "Raw decoder confidence (uncalibrated)", confidenceUnavailable: "Raw confidence unavailable", errorCode: "Error code",
     noPages: "No published page currently has verified processing permission.", rightsNote: "Processing permission is independent of display, download, redistribution, and training permission. Predictions remain unreviewed drafts and are not public scholarly text.", noEligibleModel: "No validated model with a private artifact is available.", select: "Select…",
     loadError: "Could not load HTR data.", saved: "Saved.", failed: "Request failed.", fileTooLarge: "The model file exceeds 512 MiB.", hashError: "Could not calculate the file checksum.", artifactMissing: "Select a .safetensors file first.", noExportedDataset: "The selected dataset must be exported and contain the required split.", reportHashHelp: "The isolated Kraken evaluator computes CER/WER from the held-out test split. Manual metric submission is disabled.",
@@ -32,7 +32,7 @@ const text = {
     modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", uploadArtifact: "إعادة رفع ملف النموذج", registering: "جارٍ التسجيل…",
     models: "سجل النماذج", training: "تدريب التعرّف", createTraining: "إضافة مهمة تدريب", architecture: "البنية", epochs: "عدد العصور التدريبية", batchSize: "حجم الدفعة", seed: "البذرة العشوائية", trainingJobs: "مهام التدريب", noTrainingJobs: "لا توجد مهام تدريب بعد.", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
     evaluation: "تقييم مستقل موثّق", evaluationJobs: "مهام التقييم", queueEvaluation: "إضافة مهمة تقييم آلية", noEvaluationJobs: "لا توجد مهام تقييم بعد.", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
-    validate: "اعتماد النموذج", validationNote: "مبررات الاعتماد",
+    validate: "اعتماد النموذج", revoke: "سحب النموذج", validationNote: "مبررات الاعتماد",
     inference: "تشغيل التعرّف", page: "صفحة لديها إذن معالجة موثّق", model: "نموذج معتمد", queue: "إضافة مهمة تعرّف", jobs: "مهام التعرّف", noJobs: "لا توجد مهام بعد.", refresh: "تحديث", status: "الحالة", resultRevisions: "مسودات القراءة", rawConfidence: "ثقة المرمّز الخام (غير معايرة)", confidenceUnavailable: "قيم الثقة الخام غير متاحة", errorCode: "رمز الخطأ",
     noPages: "لا توجد حالياً صفحة منشورة تملك إذن معالجة موثّقاً.", noEligibleModel: "لا يوجد نموذج معتمد وملفه محفوظ بشكل خاص.", rightsNote: "إذن المعالجة مستقل عن العرض والتنزيل وإعادة التوزيع والتدريب. تبقى النتائج مسودات غير مراجعة ولا تُعرض كنص علمي عام.", select: "اختر…",
     loadError: "تعذر تحميل بيانات HTR.", saved: "تم الحفظ.", failed: "فشل الطلب.", fileTooLarge: "حجم ملف النموذج يتجاوز 512 ميغابايت.", hashError: "تعذر حساب بصمة الملف.", artifactMissing: "اختر ملف .safetensors أولاً.", noExportedDataset: "يجب تصدير مجموعة البيانات المختارة وأن تحتوي على التقسيم المطلوب.", reportHashHelp: "عامل Kraken المعزول يحسب CER/WER من مجموعة الاختبار المستقلة. إدخال المقاييس يدوياً معطّل.",
@@ -215,6 +215,17 @@ export default function HtrWorkspace({ token, language, userRole }: {
     finally { setBusy(false); }
   }
 
+  async function revokeModel(modelId: number) {
+    if (!token || userRole !== "admin") return;
+    if (!window.confirm(language === "ar" ? "سيُسحب النموذج وتُبطل مهام التعرّف المرتبطة به. هل تريد المتابعة؟" : "Revoke this model and invalidate its pending inference/evaluation jobs?")) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, `/api/v1/admin/htr/models/${modelId}/revoke`, { method: "POST" });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
+
   async function queueInference(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!token) return;
@@ -300,6 +311,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
           <div><strong>{model.model_name} · {model.model_version}</strong><span>#{model.id} · {model.engine_name} {model.engine_version} · {model.status} · {model.evaluation_count} {t.evaluations}</span><span>{model.artifact_uploaded ? t.uploaded : t.missingArtifact} · SHA-256 {model.artifact_sha256.slice(0, 16)}…</span></div>
           {model.status === "candidate" && !model.artifact_uploaded && <label className="htr-file">{t.uploadArtifact}<input type="file" accept=".safetensors" disabled={busy} onChange={(e) => { const file = e.target.files?.[0]; if (file) void retryArtifactUpload(model, file); e.currentTarget.value = ""; }} /></label>}
           {userRole === "admin" && model.status === "candidate" && model.artifact_uploaded && model.evaluation_count > 0 && <button type="button" className="secondary-action" disabled={busy} onClick={() => void validateModel(model.id)}>{t.validate}</button>}
+          {userRole === "admin" && model.status !== "revoked" && <button type="button" className="secondary-action" disabled={busy} onClick={() => void revokeModel(model.id)}>{t.revoke}</button>}
         </article>)}</div> : <p className="muted">{t.noModels}</p>}
       </section>
 
