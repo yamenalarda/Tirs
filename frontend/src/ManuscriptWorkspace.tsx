@@ -418,10 +418,12 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
               <div className="admin-list">{revisionRows.length ? revisionRows.map(revision=><article className="audit-row" key={revision.id}>
                 <button type="button" className="secondary-action" onClick={()=>setSelectedRevisionId(String(revision.id))}>{t.revision} {revision.revision_number} · {revision.review_status}</button>
                 <p className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</p>
-                {revision.origin === "htr" && <p className="htr-confidence-meta">
+                {revision.origin === "htr" && <>
+                <p className="htr-confidence-meta">
                   {t.htrModel} #{revision.htr_model_id ?? "—"} · {revision.htr_confidence == null ? t.confidenceUnavailable : `${t.rawConfidence}: ${Number(revision.htr_confidence).toFixed(3)}`}
                   {revision.htr_raw_confidences?.length ? ` · [${revision.htr_raw_confidences.map(value => Number(value).toFixed(2)).join(", ")}]` : ""}
-                </p><small className="htr-confidence-meta">{t.confidenceUnitsNote}</small>}
+                </p><small className="htr-confidence-meta">{t.confidenceUnitsNote}</small>
+                </>}
                 {revision.transliteration_ar && <p dir="rtl">{revision.transliteration_ar}</p>}
                 {revision.transliteration_latn && <p>{revision.transliteration_latn}</p>}
                 {(userRole==="expert" || userRole==="admin") && ["draft","unreviewed"].includes(revision.review_status) && <div className="workflow-actions"><button type="button" onClick={()=>decideTranscription(revision.id,"approve")}>{t.review}</button><button type="button" className="secondary-action" onClick={()=>decideTranscription(revision.id,"reject")}>{t.reject}</button></div>}
