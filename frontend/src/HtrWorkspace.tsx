@@ -393,7 +393,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
           <div><strong>Job #{job.id} · {t.status}: {job.status}</strong><span>Page #{job.page_id} · Model #{job.model_id} · {new Date(job.created_at).toLocaleString()}</span>
             {job.result_revision_ids?.length > 0 && <span>{t.resultRevisions}: {job.result_revision_ids.map((id) => `#${id}`).join(", ")}</span>}
             {job.result_revisions?.map((revision) => <div className="htr-result" key={revision.id}>
-              <span className="syriac-text" lang="syc" dir="rtl">{revision.text_syriac}</span>
+              <span className="syriac-text" lang="arc" dir="rtl">{revision.text_syriac}</span>
               <span>{t.status}: {revision.review_status} · {revision.htr_confidence == null ? t.confidenceUnavailable : `${t.rawConfidence}: ${Number(revision.htr_confidence).toFixed(3)}`}</span>
               {revision.htr_raw_confidences?.length ? <code>{revision.htr_raw_confidences.map(value => Number(value).toFixed(2)).join(", ")}</code> : null}
               {revision.htr_cuts?.length ? <span>{t.cuts}: <code>{JSON.stringify(revision.htr_cuts)}</code></span> : null}
