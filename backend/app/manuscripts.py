@@ -518,6 +518,40 @@ def create_page_line(
     return _dict(row)
 
 
+@router.put("/research/pages/{page_id}/lines/{line_id}")
+def update_page_line(
+    page_id: int,
+    line_id: int,
+    payload: LineGeometryInput,
+    user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES)),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            row = cursor.execute(
+                """UPDATE page_lines pl
+                   SET line_number = %s, baseline = %s::jsonb, polygon = %s::jsonb,
+                       review_status = 'draft', reviewed_by = NULL, reviewed_at = NULL
+                   FROM manuscript_pages p
+                   JOIN manuscripts m ON m.id = p.manuscript_id
+                   WHERE pl.id = %s AND pl.page_id = %s AND p.id = pl.page_id
+                     AND p.record_status = 'published'
+                     AND (pl.review_status IN ('draft', 'rejected'))
+                     AND (pl.submitted_by = %s OR %s IN ('expert', 'admin'))
+                     AND (m.created_by = %s OR %s IN ('expert', 'admin'))
+                   RETURNING pl.id, pl.page_id, pl.line_number, pl.baseline,
+                             pl.polygon, pl.review_status, pl.submitted_by""",
+                (payload.line_number, json.dumps(payload.baseline),
+                 json.dumps(payload.polygon), line_id, page_id, user["id"],
+                 user["role"], user["id"], user["role"]),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Editable draft line geometry not found")
+            _audit(cursor, user["id"], "manuscript.line_geometry_updated", None,
+                   {"page_id": page_id, "line_id": line_id,
+                    "review_status": "draft"})
+    return _dict(row)
+
+
 @router.post("/expert/pages/{page_id}/lines/{line_id}/review")
 def review_page_line(
     page_id: int,
