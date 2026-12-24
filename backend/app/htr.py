@@ -228,6 +228,20 @@ def create_htr_dataset_snapshot(
     return dict(export)
 
 
+@router.get("/expert/htr/datasets")
+def list_htr_dataset_snapshots(
+    user: dict[str, Any] = Depends(require_roles(*EXPERT_ROLES)),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT id, dataset_name, dataset_version, status, created_by,
+                      item_count, manifest_sha256, created_at, exported_at
+               FROM htr_dataset_exports
+               ORDER BY created_at DESC, id DESC"""
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 @router.get("/expert/htr/datasets/{export_id}")
 def get_htr_dataset_snapshot(
     export_id: int,
