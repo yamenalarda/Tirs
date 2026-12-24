@@ -151,18 +151,20 @@ def test_training_view_requires_review_and_expert_approval(postgres_client):
         ).fetchall()
         assert before_approval == []
 
+        # A legacy approval without an authenticated reviewer is deliberately
+        # held by the M5 gate. It must be re-confirmed through the expert API.
         connection.execute(
             """
             INSERT INTO expert_training_approvals (revision_id, expert_identifier)
-            VALUES (%s, 'approved-expert')
+            VALUES (%s, 'legacy-approval-without-user')
             """,
             (revision_id,),
         )
-        after_approval = connection.execute(
+        after_legacy_approval = connection.execute(
             "SELECT revision_id FROM training_eligible_revisions"
         ).fetchall()
 
-    assert after_approval == [(revision_id,)]
+    assert after_legacy_approval == []
 
 
 def test_line_geometry_is_visible_only_for_displayable_pages(postgres_client):
