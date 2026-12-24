@@ -32,7 +32,7 @@ def main() -> int:
             with connection.cursor() as cursor:
                 count = cursor.execute(
                     "SELECT count(*) AS total FROM users WHERE role = 'admin'"
-                ).fetchone()["total"]
+                ).fetchone()[0]
                 if count:
                     print("An administrator already exists; use an admin invitation instead.", file=sys.stderr)
                     return 1
@@ -46,7 +46,7 @@ def main() -> int:
                 cursor.execute(
                     """INSERT INTO audit_events (actor_user_id, event_type, target_user_id, details)
                        VALUES (%s, 'admin.first_account_created', %s, '{}'::jsonb)""",
-                    (user["id"], user["id"]),
+                    (user[0], user["id"]),
                 )
         print(f"Created first administrator account (user id {user['id']}).")
         return 0
