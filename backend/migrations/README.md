@@ -157,16 +157,18 @@ redistribution permission. HTR and model-training pipelines remain outside M4.
 ## Migration 009 — rights-gated HTR datasets and model provenance
 
 `009_m5_htr_foundation.sql` adds authenticated expert training-approval provenance,
-revocation, immutable dataset snapshots and item-level image and transcription license references, image hashes, and training-approval provenance, HTR model
-registry metadata, evaluation metrics, and model/confidence references on generated
-transcription revisions.
+revocation, immutable dataset snapshots with exact revision/page/license/approval
+references and image hashes, HTR model registry metadata, evaluation metrics, and
+model/confidence references on generated transcription revisions. It also adds a
+separate optional license reference to each transcription revision; legacy revisions
+without that text license are not eligible for HTR.
 
-The training eligibility view is deliberately stricter than the earlier foundation:
-the transcription must be reviewed; its line geometry must be legacy-reviewed or
-expert-reviewed; the manuscript page must be published; its license must be verified
-and explicitly allow training; and a current approval linked to an authenticated expert
-must exist. Old approval rows without an authenticated reviewer are held and are not
-eligible until re-approved through the M5 workflow.
+The training eligibility view is deliberately strict: the transcription must be
+reviewed; its line geometry must have an explicit expert review; the manuscript page
+must be published; both the page-image license and the transcription-text license
+must be verified and explicitly allow training; and a current approval linked to an
+authenticated expert must exist. Old approval rows without an authenticated reviewer
+are held and are not eligible until re-approved through the M5 workflow.
 
 M5 dataset snapshots select only the latest revision for each line. Revisions with
 `uncertain` or `restored` reading annotations are excluded from supervised training
