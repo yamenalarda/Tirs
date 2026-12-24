@@ -8,7 +8,6 @@ from __future__ import annotations
 import os
 import uuid
 from pathlib import Path
-from urllib.parse import quote
 
 import psycopg
 import pytest
