@@ -1,8 +1,7 @@
 """Validate and prepare a versioned Tirs corpus package without training a model.
 
 Input is JSONL metadata plus image files rooted in a caller-provided directory.
-The original Syriac transcription is preserved byte-for-byte at the JSON string
-level; an NFC derivative is added for downstream comparison and analysis.
+The original Syriac transcription character sequence is preserved; an NFC derivative is added for downstream comparison and analysis.
 """
 from __future__ import annotations
 
@@ -13,7 +12,8 @@ import math
 import shutil
 import sys
 import tempfile
-from collections import Counter, defaultdict
+import unicodedata
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -92,7 +92,8 @@ def load_records(manifest_path: Path) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     seen_records: set[str] = set()
     seen_lines: set[str] = set()
-    page_images: dict[str, tuple[str, str]] = {}
+    page_images: dict[tuple[str, str], tuple[str, str]] = {}
+    seen_page_lines: set[tuple[str, int]] = set()
     with manifest_path.open("r", encoding="utf-8-sig") as stream:
         for line_number, raw in enumerate(stream, start=1):
             if not raw.strip():
@@ -132,7 +133,11 @@ def load_records(manifest_path: Path) -> list[dict[str, Any]]:
                 raise CorpusValidationError(f"line {line_number}: script_code must be a string")
             if record.get("dialect_code") and not isinstance(record["dialect_code"], str):
                 raise CorpusValidationError(f"line {line_number}: dialect_code must be a string")
-            page_key = record["page_id"]
+            page_key = (record["manuscript_id"], record["page_id"])
+            page_line_key = (record["page_id"], record["line_number"])
+            if page_line_key in seen_page_lines:
+                raise CorpusValidationError(f"line {line_number}: duplicate line_number on page")
+            seen_page_lines.add(page_line_key)
             identity = (record["image_path"], digest.lower())
             if page_key in page_images and page_images[page_key] != identity:
                 raise CorpusValidationError(f"line {line_number}: page_id maps to inconsistent image metadata")
@@ -165,7 +170,7 @@ def validate_records(records: list[dict[str, Any]], asset_root: Path) -> dict[st
         "record_count": len(records),
         "manuscript_count": len(manuscripts),
         "page_count": len(pages),
-        "unique_image_count": len(image_hashes),
+        "unique_image_count": len(set(image_hashes.values())),
         "source_counts": dict(sorted(Counter(r["source_id"] for r in records).items())),
         "dialect_counts": dict(sorted(Counter(r.get("dialect_code") or "unspecified" for r in records).items())),
         "script_counts": dict(sorted(Counter(r.get("script_code") or "unspecified" for r in records).items())),
@@ -193,6 +198,8 @@ def prepare_corpus(manifest_path: Path, asset_root: Path, output_dir: Path, seed
     summary = validate_records(records, asset_root)
     splits = manuscript_splits({record["manuscript_id"] for record in records}, seed)
     output_dir = output_dir.expanduser().resolve()
+    if output_dir.exists() and not output_dir.is_dir():
+        raise FileExistsError("output path exists and is not a directory")
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError("output directory must be new or empty")
     output_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -216,7 +223,7 @@ def prepare_corpus(manifest_path: Path, asset_root: Path, output_dir: Path, seed
             prepared = dict(record)
             prepared["image_path"] = image_targets[image_hash]
             prepared["text_syriac_original"] = record["text_syriac"]
-            prepared["text_syriac_nfc"] = __import__("unicodedata").normalize("NFC", record["text_syriac"])
+            prepared["text_syriac_nfc"] = unicodedata.normalize("NFC", record["text_syriac"])
             prepared["split"] = splits[record["manuscript_id"]]
             output_records.append(prepared)
             split_counts[prepared["split"]] += 1
