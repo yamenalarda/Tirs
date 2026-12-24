@@ -21,7 +21,7 @@
 
 **Tirs (طِرْس)** is a digital research platform for preserving, reading, and studying Christian Palestinian Aramaic heritage. Its purpose is to give manuscript-based scholarship a careful digital home: from cataloguing sources and folios to recording transcriptions, comparing readings, and preparing structured language resources.
 
-The visual identity takes its cue from the manuscript tradition itself: a folio, scribal ruling, a colophon-like seal, and the Syriac name — rather than the visual language of a generic software product.
+The visual identity uses the selected Syriac manuscript folio, paired with the name Tirs in an ink-inspired serif wordmark.
 
 ## Research workspace
 
@@ -74,7 +74,7 @@ The interface defaults to English and supports Arabic with right-to-left layout 
 
 ## Project status
 
-- M0–M11 implementation milestones are merged into `main`.
+- The platform foundation, research catalogue, transcription workspace, language resources, scholarly export, review controls, and deployment preparation are implemented on `main`.
 - Production-shaped Docker build, migration, startup, and smoke-test checks pass in CI.
 - Cloudflare Pages build and same-origin API proxy are implemented and type-checked.
 - Private Cloudflare R2 storage adapter and automated adapter tests are implemented.
@@ -85,6 +85,7 @@ Follow [GitHub Actions](https://github.com/yamenalarda/Tirs/actions) for automat
 
 ## Documentation
 
+- [Project guide and delivery areas](docs/PROJECT_GUIDE.md)
 - [Deployment and public demo readiness](docs/M11_DEPLOYMENT_AND_DEMO.md)
 - [Documentation index](docs/README.md)
 
