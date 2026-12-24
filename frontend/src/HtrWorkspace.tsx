@@ -83,7 +83,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
     setLoading(true);
     setError("");
     try {
-      const [datasetRows, modelRows, pageRows, jobRows] = await Promise.all([
+      const [datasetRows, modelRows, pageRows, jobRows, trainingRows] = await Promise.all([
         request<Dataset[]>(token, "/api/v1/expert/htr/datasets"),
         request<Model[]>(token, "/api/v1/expert/htr/models"),
         request<Page[]>(token, "/api/v1/expert/htr/processable-pages"),
