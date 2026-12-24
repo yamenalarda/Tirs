@@ -1,120 +1,108 @@
-# M11 — Deployment and public demo readiness
+# Deployment and operational guide
 
-## Goal
+## Current production architecture
 
-Provide a repeatable production-shaped deployment for Tirs without exposing PostgreSQL or private manuscript/HTR storage to the public network. This milestone prepares deployment; it does not create a hosted account, DNS name, TLS certificate, or claim that a public demo is online.
+Tirs is deployed as separate frontend, API, database, and private object-storage services.
 
-## Architecture
+| Layer | Provider | Current resource |
+|---|---|---|
+| Frontend | Cloudflare Pages | https://tirs-arc.pages.dev/ |
+| API | Render | https://tirs-api-z3lj.onrender.com/ |
+| Database | Prisma Postgres | Free PostgreSQL service in Frankfurt |
+| Manuscript storage | Backblaze B2 | Private bucket: `tirs-manuscripts-private` |
+| HTR | Isolated Kraken worker | Not part of the API web process |
 
-- Nginx serves the compiled Vite frontend and proxies same-origin `/api/` requests to FastAPI in the Compose deployment. For Cloudflare Pages, `frontend/functions/api/[[path]].ts` provides the same-origin API proxy to a separately hosted FastAPI origin.
-- FastAPI and PostgreSQL are reachable only on the private Compose network.
-- PostgreSQL and HTR artifacts use persistent named volumes in the Compose deployment. Manuscript images can use the local private volume or the Cloudflare R2 object-storage adapter.
-- Only the frontend gateway publishes a host port.
-- The development Compose stack remains unchanged.
+The frontend Pages Function forwards same-origin `/api/*` requests to the Render API origin configured by `TIRS_API_ORIGIN`. The proxy maps `/api/health` to FastAPI `/health` and `/api/health/ready` to FastAPI `/health/ready`; other API paths are forwarded without removing the `/api` prefix.
 
-## Required configuration
+The API service is configured with `TIRS_API_ORIGIN=https://tirs-api-z3lj.onrender.com` on the Pages side. Do not put database or B2 credentials in frontend variables.
 
-Create a private `.env.production` beside `docker-compose.production.yml`:
+## Live health checks
 
-```dotenv
-POSTGRES_DB=tirs
-POSTGRES_USER=tirs
-POSTGRES_PASSWORD=<64-character-hex-secret>
-TIRS_HTTP_PORT=8080
-```
+- Frontend: https://tirs-arc.pages.dev/
+- API process health: https://tirs-arc.pages.dev/api/health
+- API and database readiness: https://tirs-arc.pages.dev/api/health/ready
 
-Generate the password with `openssl rand -hex 32`. Use the hexadecimal output exactly; this avoids reserved URL characters in the PostgreSQL connection URI. Do not commit `.env.production`.
+The readiness endpoint has returned `{"status":"ready","database":"ok"}` during live verification. Recheck it after future infrastructure changes.
 
-## Build and start
+Render's current API service uses the free web-service tier. Free instances can sleep after inactivity and may have cold-start delays and monthly usage limits. Do not upgrade to a paid plan or add a payment method for this project.
+
+## PostgreSQL
+
+The API connects to Prisma Postgres using the Render-side `DATABASE_URL`. Ordered SQL migrations are maintained in `backend/migrations/` and are applied through the repository's migration workflow using a direct database connection secret.
+
+- Keep database credentials in the backend host and GitHub Actions secrets only.
+- Never commit a connection string or paste it into issues or chat.
+- Use the pooled runtime URL for normal API connections and the direct URL for migrations/administrative operations as configured by the deployment.
+- Verify `/api/health/ready` after migrations and deployments.
+
+## Private Backblaze B2 object storage
+
+The backend uses the S3-compatible Backblaze B2 adapter. The bucket `tirs-manuscripts-private` is intended to remain private. The API stores opaque object keys and serves authorized content; browser clients must never receive B2 credentials.
+
+Backend-only Render variables:
+
+- `TIRS_STORAGE_BACKEND=b2`
+- `TIRS_B2_ENDPOINT_URL`
+- `TIRS_B2_REGION`
+- `TIRS_B2_BUCKET`
+- `TIRS_B2_ACCESS_KEY_ID`
+- `TIRS_B2_SECRET_ACCESS_KEY`
+
+The application enforces an 8 GiB aggregate object-storage ceiling and a conservative monthly egress reservation guard. These application safeguards are not a provider billing meter. Monitor provider usage and stop uploads before reaching free-tier limits. Never add a payment method or upgrade the account to continue.
+
+### M14 live diagnostic
+
+A guarded administrator-only endpoint is temporarily enabled for the one-time storage test:
+
+`POST /api/v1/admin/storage/diagnostics`
+
+It creates a synthetic 1×1 PNG, uploads it, reads it back, verifies anonymous access is denied, and deletes it. It does not create manuscript records or use manuscript images.
+
+M14 remains open until all four response checks are true:
+
+- `upload`
+- `read_back_match`
+- `anonymous_access_denied`
+- `delete`
+
+After a successful test, remove `TIRS_ENABLE_STORAGE_DIAGNOSTICS` from the Render service environment and wait for the resulting deployment to become live. The endpoint should then return 404. Do not leave the diagnostic feature flag enabled.
+
+## First administrator and account access
+
+Researcher registration creates a pending researcher account. It does not create an administrator.
+
+The first administrator is bootstrapped from a trusted server-side terminal using the existing CLI:
 
 ```bash
-docker compose --env-file .env.production -f docker-compose.production.yml config --quiet
-docker compose --env-file .env.production -f docker-compose.production.yml build
-docker compose --env-file .env.production -f docker-compose.production.yml up -d --wait
+python -m app.admin_cli create-first-admin <email>
 ```
 
-Check health and the same-origin API proxy:
+The CLI prompts for the password without echoing it, requires at least 12 characters, and refuses to create a second first administrator. Do not put the password in command-line arguments, environment files, GitHub, or chat.
 
-```bash
-docker compose --env-file .env.production -f docker-compose.production.yml ps
-curl --fail http://localhost:8080/healthz
-curl --fail http://localhost:8080/health
-curl --fail http://localhost:8080/api/v1/licenses
-```
+The Render service's administrative terminal/bootstrap step has not yet been verified. Until it is completed, the administrator-only M14 diagnostic cannot be called with a valid admin session.
 
-Apply migrations explicitly:
+## Corpus and HTR boundary
 
-```bash
-docker compose --env-file .env.production -f docker-compose.production.yml exec backend python -m app.migrations
-```
+The web/API deployment does not start Kraken training or inference workers. HTR remains an isolated process.
 
-Bootstrap the first administrator only from a trusted server terminal:
+The repository includes corpus intake validation, image checksum verification, PAGE XML export, manuscript-level split logic, provenance snapshots, a Kraken 7.3.0 training worker, and model evaluation records. These components do not imply that a real CPA training corpus or validated CPA model exists.
 
-```bash
-docker compose --env-file .env.production -f docker-compose.production.yml exec backend python -m app.admin_cli create-first-admin admin@example.org
-```
+A training run requires a non-empty, reviewed corpus with line-level image/transcription alignment and populated train, validation, and held-out test partitions. Training must not begin on synthetic fixtures, generic Syriac text, or unreviewed OCR/transcriptions.
 
-The command prompts for the password without echoing it. No default administrator credentials exist.
+## Operational release checklist
 
-## Cloudflare Pages frontend
+- [x] Cloudflare Pages frontend deployed.
+- [x] Render FastAPI service deployed.
+- [x] Pages same-origin API proxy deployed.
+- [x] PostgreSQL connected and live readiness check passed.
+- [x] Private Backblaze B2 bucket and backend environment variables configured.
+- [x] B2 quota and egress safeguards implemented and covered by automated tests.
+- [ ] First administrator bootstrap and login verified on the production database.
+- [ ] Live B2 synthetic upload/read/private-access/delete diagnostic passes all checks.
+- [ ] Temporary B2 diagnostic feature flag removed and final deployment verified.
+- [ ] Authenticated manuscript upload, retrieval, and persistence verified end to end.
+- [ ] Operational monitoring, backup, and restore procedures exercised.
+- [ ] Real CPA corpus assembled and independently reviewed.
+- [ ] HTR training, held-out evaluation, and model validation completed on real corpus data.
 
-Configure the Pages project with:
-
-- **Root directory:** `frontend`
-- **Build command:** `npm install --no-audit --no-fund && npm run build`
-- **Build output directory:** `dist`
-- **Production and preview variable:** `TIRS_API_ORIGIN`, the HTTPS origin of the separately hosted FastAPI service (for example, `https://api.example.org`, with no path or trailing API prefix).
-
-The Pages Function at `frontend/functions/api/[[path]].ts` forwards API requests, including query strings, request bodies, and bearer authorization headers. It keeps browser requests same-origin. The API service needs its own PostgreSQL database, secrets, HTTPS, backups, and monitoring.
-
-Do not put database credentials or R2 secrets in Pages variables. Configure `TIRS_API_ORIGIN` separately for production and preview environments. This repository prepares the Pages integration; it does not create a Cloudflare project or deploy a public URL.
-
-## Backend and PostgreSQL hosting
-
-Use a separate container-capable backend host and managed PostgreSQL service. The backend must support:
-
-- Docker image deployment from `backend/Dockerfile` (or an equivalent build from `backend`).
-- A private `DATABASE_URL` secret.
-- Backend-only storage secrets and persistent service configuration.
-- HTTPS ingress to FastAPI, with health check path `/health`.
-- One-off migration command: `python -m app.migrations`.
-- A private administrative terminal for `python -m app.admin_cli create-first-admin <email>`.
-
-Keep the backend origin stable; set that origin as `TIRS_API_ORIGIN` in Pages. Do not expose PostgreSQL publicly.
-
-## Cloudflare R2 manuscript storage
-
-Create a private R2 bucket and an API token scoped to that bucket. Configure these **backend-only** variables on the API host:
-
-- `TIRS_STORAGE_BACKEND=r2`
-- `TIRS_R2_ACCOUNT_ID`
-- `TIRS_R2_ACCESS_KEY_ID`
-- `TIRS_R2_SECRET_ACCESS_KEY`
-- `TIRS_R2_BUCKET`
-
-The adapter uses the account endpoint `https://<account-id>.r2.cloudflarestorage.com`, stores objects under opaque server-generated keys, and never exposes the bucket publicly. Keep the bucket private. Image retrieval remains behind the Tirs API.
-
-Before accepting manuscript images, verify upload, image display, permitted download, deletion after failed database writes, and persistence after an API redeploy.
-
-## Public hosting acceptance checklist
-
-- [x] Production frontend and backend images build in CI.
-- [x] Fresh PostgreSQL migrations apply in CI.
-- [x] Cloudflare Pages build settings and same-origin API proxy are implemented and type-checked.
-- [x] Frontend SPA, gateway health, backend health, and same-origin API proxy pass production Compose CI smoke tests.
-- [x] Database and backend are not published on host ports in the production Compose topology.
-- [x] Backend/PostgreSQL tests and isolated Kraken image/CLI checks pass in CI.
-- [ ] Create the Cloudflare Pages project and connect the repository.
-- [ ] Provision the separate backend host and managed PostgreSQL database.
-- [ ] Create the private R2 bucket and backend-only API credentials.
-- [ ] Configure HTTPS, DNS, rate limits, backups, monitoring, and restore testing.
-- [ ] Bootstrap the first administrator securely.
-- [ ] Verify login, role access, manuscript upload, image display, and persistent storage through the final HTTPS URL.
-
-## HTR worker isolation
-
-The production Compose file intentionally does not start Kraken, inference, evaluation, maintenance, or training workers. Deploying the web application does not queue or start training.
-
-## Final release condition
-
-Do not share a URL as the live site until the deployed HTTPS frontend, API proxy, authentication, role access, database persistence, and R2 image lifecycle have passed end-to-end checks.
+Do not describe the system as fully production-qualified or the HTR model as trained/validated until the relevant end-to-end checks above pass.
