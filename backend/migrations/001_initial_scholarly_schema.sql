@@ -194,5 +194,6 @@ JOIN expert_training_approvals AS eta ON eta.revision_id = tr.id
 JOIN page_lines AS pl ON pl.id = tr.page_line_id
 JOIN manuscript_pages AS pp ON pp.id = pl.page_id
 JOIN licenses AS l ON l.id = pp.license_id
-WHERE l.review_status = 'verified'
+WHERE tr.review_status = 'reviewed'
+  AND l.review_status = 'verified'
   AND l.allows_training = TRUE;
