@@ -1023,11 +1023,22 @@ def test_m4_transcription_versions_reading_annotations_and_download_rights(
         headers=expert_headers, json={"decision": "approve"},
     ).status_code == 200
 
+    with psycopg.connect(url) as connection:
+        transcription_license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, allows_training,
+                review_status, reviewed_by, reviewed_at)
+               VALUES ('M4-TRANSCRIPTION-DISPLAY', 'Synthetic transcription display rights',
+                       TRUE, FALSE, 'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
     draft = postgres_client.post(
         f"/api/v1/research/lines/{line_id}/transcriptions",
         headers=admin_headers,
         json={"text_syriac": "ܫܠܡܐ", "transliteration_ar": "شلاما",
-              "transliteration_latn": "shlama"},
+              "transliteration_latn": "shlama",
+              "transcription_license_id": transcription_license_id},
     )
     assert draft.status_code == 201
     revision_id = draft.json()["id"]
