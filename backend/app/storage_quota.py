@@ -1,13 +1,15 @@
 """Conservative Backblaze B2 quota guard.
 
-All counters are updated inside the caller's PostgreSQL transaction. The
-monthly egress ceiling is twice the lowest B2 object-byte total observed in
-that month, below Backblaze's published 3x free-egress allowance. Storage is
-hard-capped at 8 GiB, leaving headroom under the advertised 10 GB free tier.
+The monthly egress ceiling is 2x a conservative lower bound for average
+monthly stored bytes. Since uploads are append-only in the application, the
+lower bound starts when the first object is stored and uses the lowest
+observed byte total since then. The private bucket must not be modified
+outside this API. Storage is hard-capped at 8 GiB.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime, timezone
+import calendar
 
 from fastapi import HTTPException
 
@@ -16,12 +18,16 @@ B2_EGRESS_MULTIPLIER = 2
 _ADVISORY_LOCK_KEY = 140014
 
 
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _month_start(now: datetime) -> date:
+    return now.date().replace(day=1)
+
+
 def _lock(cursor) -> None:
     cursor.execute("SELECT pg_advisory_xact_lock(%s)", (_ADVISORY_LOCK_KEY,))
-
-
-def _month_start() -> date:
-    return date.today().replace(day=1)
 
 
 def _stored_bytes(cursor) -> int:
@@ -46,39 +52,58 @@ def check_upload_capacity(cursor, incoming_bytes: int) -> None:
 def record_storage_snapshot(cursor) -> None:
     """Record the lowest observed stored-byte total for this calendar month."""
     _lock(cursor)
-    month = _month_start()
+    now = _now()
     current = _stored_bytes(cursor)
     cursor.execute(
-        """INSERT INTO storage_quota_monthly (month_start, min_stored_bytes)
-           VALUES (%s, %s)
+        """INSERT INTO storage_quota_monthly
+             (month_start, min_stored_bytes, first_nonzero_at)
+           VALUES (%s, %s, CASE WHEN %s > 0 THEN %s ELSE NULL END)
            ON CONFLICT (month_start) DO UPDATE
              SET min_stored_bytes = LEAST(storage_quota_monthly.min_stored_bytes,
                                            EXCLUDED.min_stored_bytes),
+                 first_nonzero_at = COALESCE(storage_quota_monthly.first_nonzero_at,
+                                              EXCLUDED.first_nonzero_at),
                  updated_at = NOW()""",
-        (month, current),
+        (_month_start(now), current, current, now),
     )
 
 
 def reserve_egress(cursor, response_bytes: int) -> None:
     """Reserve bytes before a B2 read; failed reads remain charged conservatively."""
     _lock(cursor)
-    month = _month_start()
+    now = _now()
+    month = _month_start(now)
     current = _stored_bytes(cursor)
     cursor.execute(
-        """INSERT INTO storage_quota_monthly (month_start, min_stored_bytes)
-           VALUES (%s, %s)
+        """INSERT INTO storage_quota_monthly
+             (month_start, min_stored_bytes, first_nonzero_at)
+           VALUES (%s, %s, CASE WHEN %s > 0 THEN %s ELSE NULL END)
            ON CONFLICT (month_start) DO UPDATE
              SET min_stored_bytes = LEAST(storage_quota_monthly.min_stored_bytes,
                                            EXCLUDED.min_stored_bytes),
+                 first_nonzero_at = COALESCE(storage_quota_monthly.first_nonzero_at,
+                                              EXCLUDED.first_nonzero_at),
                  updated_at = NOW()""",
-        (month, current),
+        (month, current, current, now),
     )
     row = cursor.execute(
-        """SELECT min_stored_bytes, egress_bytes
+        """SELECT min_stored_bytes, first_nonzero_at, egress_bytes
            FROM storage_quota_monthly WHERE month_start = %s FOR UPDATE""",
         (month,),
     ).fetchone()
-    limit = int(row["min_stored_bytes"]) * B2_EGRESS_MULTIPLIER
+
+    average_lower_bound = 0
+    if row["first_nonzero_at"] is not None:
+        month_days = calendar.monthrange(now.year, now.month)[1]
+        month_seconds = month_days * 24 * 60 * 60
+        elapsed_seconds = max(
+            0.0, (now - row["first_nonzero_at"]).total_seconds()
+        )
+        average_lower_bound = int(
+            int(row["min_stored_bytes"]) * min(1.0, elapsed_seconds / month_seconds)
+        )
+
+    limit = average_lower_bound * B2_EGRESS_MULTIPLIER
     if response_bytes < 1 or int(row["egress_bytes"]) + response_bytes > limit:
         raise HTTPException(
             status_code=429,
