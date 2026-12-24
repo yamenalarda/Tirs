@@ -304,10 +304,11 @@ def test_dictionary_search_hides_unverified_or_non_displayable_licenses(postgres
             (source_visible, visible_license, source_hidden, hidden_license),
         )
 
+    # Legacy entries have no CPA dialect or independent expert review/sense records.
+    # Even when one attached license permits display, they remain unpublished.
     response = postgres_client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
     assert response.status_code == 200
-    assert len(response.json()) == 1
-    assert response.json()[0]["gloss"] == "synthetic test gloss"
+    assert response.json() == []
 
 
 def test_dictionary_entry_is_hidden_when_its_source_license_is_not_displayable(postgres_client):
