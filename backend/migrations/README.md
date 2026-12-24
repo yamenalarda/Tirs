@@ -87,8 +87,9 @@ its active sessions. The API does not store bearer tokens in the database.
 Only administrators can manage account status, issue elevated-role invitations,
 or read audit events. Experts do not receive administrator access. Audit events
 cannot be updated, deleted, or truncated through ordinary SQL operations.
-There are no transcription write/review endpoints yet; the role dependency
-helpers are the required authorization boundary for those future endpoints.
+At the M2 milestone, transcription write/review endpoints were not enabled. M4 adds
+versioned manuscript transcription drafts, reading annotations, and independent expert
+review without changing the M2 account and authorization model.
 
 **Operational limitation before public production:** configure HTTPS, an
 edge/API rate limiter for registration and login, monitoring and backups, and
@@ -117,3 +118,37 @@ in its language scope before it can be used to submit a CPA entry. Other
 Aramaic varieties must remain separately identified. Public search is
 read-only; this milestone does not enable bulk imports, scraping, model
 training, or automatic lexical inference.
+
+
+## Migration 006 — manuscript catalogue and private image storage
+
+`006_manuscript_management.sql` adds institutions, repositories, collections,
+structured manuscript records, and page-to-manuscript relationships while retaining
+the legacy catalogue tables. Manuscript pages require a license record and remain
+draft/private until an expert publishes the manuscript after verifying display rights.
+
+The application uses a storage abstraction. The current local adapter stores opaque
+object keys outside the public web root; object storage can be added behind the same
+interface. Uploads validate image signatures, enforce a 25 MiB limit, and store a
+SHA-256 digest. The API does not accept arbitrary filesystem paths or public URLs.
+
+## Migration 007 — private research notes and line review
+
+`007_manuscript_notes_and_line_review.sql` adds private, author-scoped research notes
+and line-geometry review metadata. Existing geometry is retained as legacy; new
+geometry starts as a draft and is not included in public line reads until independently
+reviewed by an expert.
+
+## Migration 008 — transcription review provenance
+
+`008_m4_transcription_review.sql` adds reviewer identity/timestamp to transcription
+revisions and annotation authorship. Researchers can submit versioned human
+transcription drafts and attach character-range annotations with `clear`,
+`uncertain`, or `restored` reading states. Annotation offsets are validated against
+the exact Unicode text. Reviewed revisions are immutable and become publicly
+readable only on pages whose display rights are currently verified.
+
+Image display and image download are separate permissions. The public image route
+requires verified display permission; the download route additionally requires
+verified `allows_download = TRUE`. Neither permission implies training or
+redistribution permission. HTR and model-training pipelines remain outside M4.
