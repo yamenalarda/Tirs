@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 
 from app.auth import _audit, _connect, require_roles
-from app.htr_storage import model_root, resolve_model_key
+from app.htr_storage import resolve_model_key
 
 router = APIRouter(prefix="/api/v1", tags=["HTR model registry"])
 EXPERT_ROLES = ("expert", "admin")
@@ -249,6 +249,12 @@ def validate_htr_model(
                 raise HTTPException(status_code=409, detail="Only candidate models can be validated")
             if model["created_by"] == user["id"]:
                 raise HTTPException(status_code=403, detail="Model validation must be independent of its registrant")
+            artifact = cursor.execute(
+                "SELECT artifact_object_key FROM htr_models WHERE id = %s",
+                (model_id,),
+            ).fetchone()
+            if artifact is None or not artifact["artifact_object_key"]:
+                raise HTTPException(status_code=409, detail="A privately stored, checksum-verified model artifact is required before validation")
             evaluation = cursor.execute(
                 """SELECT ev.id, ev.evaluation_export_id, ev.metrics,
                           e.status AS export_status
@@ -324,7 +330,10 @@ async def upload_htr_model_artifact(
             if header_length < 2 or header_length > min(size - 8, 16 * 1024 * 1024):
                 raise HTTPException(status_code=415, detail="Invalid safetensors header")
             header = stream.read(header_length)
-            if not header.lstrip().startswith(b"{"):
+            try:
+                import json
+                json.loads(header)
+            except (UnicodeDecodeError, ValueError):
                 raise HTTPException(status_code=415, detail="Invalid safetensors metadata")
         os.replace(temp_path, final_path)
         with _connect() as connection:
