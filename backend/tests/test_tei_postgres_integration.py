@@ -231,6 +231,53 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
         assert eligible is not None
         first_event_id = eligible["approval_event_id"]
 
+        export_id = connection.execute(
+            """INSERT INTO htr_dataset_exports
+               (dataset_name, dataset_version, created_by, item_count)
+               VALUES ('m10-synthetic', '1', %s, 1) RETURNING id""",
+            (approver_id,),
+        ).fetchone()["id"]
+        connection.execute(
+            """INSERT INTO htr_dataset_export_items
+               (export_id, revision_id, training_approval_id,
+                training_approval_event_id, approval_snapshot_sha256,
+                page_id, license_id, transcription_license_id, image_sha256, split)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'train')""",
+            (export_id, revision_id, approval_id, first_event_id, digest,
+             page_id, page_license, text_license, "b" * 64),
+        )
+        connection.execute(
+            """INSERT INTO htr_models
+               (model_name, model_version, engine_version, artifact_sha256,
+                artifact_license, training_export_id, created_by)
+               VALUES ('m10-synthetic-model', '0.1', '7.3.0', %s,
+                       'synthetic-only', %s, %s)""",
+            ("d" * 64, export_id, approver_id),
+        )
+        connection.execute(
+            """INSERT INTO htr_training_jobs
+               (dataset_export_id, requested_by, model_name, model_version,
+                artifact_license, architecture, epochs, batch_size, seed)
+               VALUES (%s, %s, 'm10-synthetic-job', '0.1',
+                       'synthetic-only', 'vgsl', 1, 1, 7)""",
+            (export_id, approver_id),
+        )
+
+        # Withdrawing the text license must cascade just like withdrawing the image license.
+        connection.execute(
+            "UPDATE licenses SET allows_training = FALSE WHERE id = %s",
+            (text_license,),
+        )
+        assert connection.execute(
+            "SELECT status FROM htr_dataset_exports WHERE id = %s", (export_id,)
+        ).fetchone()["status"] == "revoked"
+        assert connection.execute(
+            "SELECT status FROM htr_models WHERE training_export_id = %s", (export_id,)
+        ).fetchone()["status"] == "revoked"
+        assert connection.execute(
+            "SELECT status FROM htr_training_jobs WHERE dataset_export_id = %s", (export_id,)
+        ).fetchone()["status"] == "revoked"
+
         connection.execute(
             """UPDATE expert_training_approvals
                SET approval_status = 'revoked', revoked_at = NOW()

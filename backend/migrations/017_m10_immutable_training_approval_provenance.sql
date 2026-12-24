@@ -111,3 +111,22 @@ WHERE tr.review_status = 'reviewed'
   AND eta.approval_snapshot_sha256 IS NOT NULL
   AND current_event.approval_status = 'active'
   AND current_event.approval_snapshot_sha256 = eta.approval_snapshot_sha256;
+
+
+-- A transcription-text license is an independent training gate just like the
+-- page-image license. Revoke every dependent snapshot when either one changes.
+CREATE OR REPLACE FUNCTION revoke_htr_exports_for_license()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF OLD.allows_training = TRUE AND
+       (NEW.allows_training = FALSE OR NEW.review_status <> 'verified') THEN
+        UPDATE htr_dataset_exports e
+        SET status = 'revoked'
+        FROM htr_dataset_export_items i
+        WHERE i.export_id = e.id
+          AND (i.license_id = NEW.id OR i.transcription_license_id = NEW.id)
+          AND e.status IN ('prepared', 'exported');
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
