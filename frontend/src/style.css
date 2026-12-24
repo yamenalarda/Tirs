@@ -71,3 +71,40 @@ main{max-width:1120px;margin:0 auto}.hero{padding:74px 0 35px}.eyebrow{margin:0 
 .review-entry>p{font-size:13px;line-height:1.7;color:#656458}
 .dictionary-sense{padding:2px 0 10px}
 @media(max-width:720px){.dictionary-workflow{padding:18px}.workflow-grid{grid-template-columns:1fr}.workflow-actions{margin-top:8px}.admin-columns{grid-template-columns:1fr}}
+
+
+.manuscript-record-button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid #e8e5dc;
+  border-radius: 6px;
+  background: #fffefa;
+  color: #34372e;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color .2s, transform .2s;
+}
+.manuscript-record-button:hover,
+.manuscript-record-button:focus-visible {
+  border-color: #c9b995;
+  transform: translateY(-2px);
+  outline: none;
+}
+.manuscript-record-button strong {
+  font-family: "Amiri", serif;
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.manuscript-record-button .text-link { margin-top: 2px; }
+.manuscript-detail { margin-top: 20px; }
+.manuscript-catalog .metadata-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+[dir="rtl"] .manuscript-record-button { text-align: start; }
+@media (max-width: 560px) {
+  .manuscript-catalog .metadata-strip { grid-template-columns: 1fr; }
+}
