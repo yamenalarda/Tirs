@@ -41,19 +41,38 @@ def main() -> int:
                 if count:
                     print("An administrator already exists; use an admin invitation instead.", file=sys.stderr)
                     return 1
-                user_id = cursor.execute(
-                    """INSERT INTO users
-                       (email, password_hash, role, account_status, email_verified_at)
-                       VALUES (%s, %s, 'admin', 'active', NOW())
-                       RETURNING id""",
-                    (email, PasswordHash.recommended().hash(password)),
-                ).fetchone()[0]
+                password_hash = PasswordHash.recommended().hash(password)
+                existing = cursor.execute(
+                    "SELECT id FROM users WHERE lower(email) = %s FOR UPDATE",
+                    (email,),
+                ).fetchone()
+                if existing is not None:
+                    user_id = existing["id"]
+                    cursor.execute(
+                        """UPDATE users
+                           SET password_hash = %s, role = 'admin', account_status = 'active',
+                               email_verified_at = COALESCE(email_verified_at, NOW())
+                           WHERE id = %s""",
+                        (password_hash, user_id),
+                    )
+                    action = "admin.first_account_promoted"
+                    message = "Promoted existing account to first administrator"
+                else:
+                    user_id = cursor.execute(
+                        """INSERT INTO users
+                           (email, password_hash, role, account_status, email_verified_at)
+                           VALUES (%s, %s, 'admin', 'active', NOW())
+                           RETURNING id""",
+                        (email, password_hash),
+                    ).fetchone()["id"]
+                    action = "admin.first_account_created"
+                    message = "Created first administrator account"
                 cursor.execute(
                     """INSERT INTO audit_events (actor_user_id, event_type, target_user_id, details)
-                       VALUES (%s, 'admin.first_account_created', %s, '{}'::jsonb)""",
-                    (user_id, user_id),
+                       VALUES (%s, %s, %s, '{}'::jsonb)""",
+                    (user_id, action, user_id),
                 )
-        print(f"Created first administrator account (user id {user_id}).")
+        print(f"{message} (user id {user_id}).")
         return 0
     except psycopg.errors.UniqueViolation:
         print("An account with this email already exists.", file=sys.stderr)
