@@ -94,3 +94,26 @@ def test_database_configuration_error_is_reported_as_service_unavailable(monkeyp
 
     assert response.status_code == 503
     assert response.json() == {"detail": "Database is not configured"}
+
+
+def test_page_lines_are_scoped_to_displayable_pages(monkeypatch) -> None:
+    calls = []
+
+    def fake_fetch_all(query, params=()):
+        calls.append((query, params))
+        return [{"id": 7, "page_id": 12, "line_number": 1,
+                 "baseline": [[0, 10], [100, 10]],
+                 "polygon": [[0, 0], [100, 0], [100, 20], [0, 20]]}]
+
+    monkeypatch.setattr(main, "_fetch_all", fake_fetch_all)
+    response = client.get("/api/v1/manuscript-pages/12/lines?limit=25&offset=5")
+
+    assert response.status_code == 200
+    assert response.json()[0]["id"] == 7
+    assert calls[0][1] == (12, 25, 5)
+    assert "JOIN displayable_manuscript_pages" in calls[0][0]
+
+
+def test_page_lines_reject_excessive_page_sizes() -> None:
+    response = client.get("/api/v1/manuscript-pages/12/lines?limit=501")
+    assert response.status_code == 422
