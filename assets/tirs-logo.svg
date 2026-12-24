@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">TIRS — Christian Palestinian Aramaic Heritage</title>
+  <desc id="desc">TIRS wordmark with Syriac-inspired calligraphic strokes and an open manuscript motif.</desc>
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2d28a"/>
+      <stop offset=".52" stop-color="#c99b4a"/>
+      <stop offset="1" stop-color="#9d6c2e"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#18314b"/>
+      <stop offset="1" stop-color="#0b1b2b"/>
+    </linearGradient>
+  </defs>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M215 318 Q365 355 600 355 Q835 355 985 318" stroke="#c99b4a" stroke-width="5" opacity=".85"/>
+    <path d="M245 320 Q410 255 600 345 Q790 255 955 320" stroke="url(#gold)" stroke-width="12"/>
+    <path d="M600 345 L600 372" stroke="url(#gold)" stroke-width="5"/>
+  </g>
+  <text x="600" y="260" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="224" font-weight="700" letter-spacing="8" fill="url(#ink)">TIRS</text>
+  <g fill="none" stroke="url(#gold)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M185 115 C320 34 440 62 560 118 C690 178 820 170 1010 88"/>
+    <path d="M190 120 C275 145 340 150 420 128"/>
+    <path d="M1010 88 C960 133 930 147 875 151"/>
+    <path d="M450 292 C510 260 540 225 570 180 C595 142 630 130 662 145"/>
+  </g>
+  <g fill="#c99b4a">
+    <path d="M600 62 l15 15 -15 15 -15 -15z"/>
+    <circle cx="185" cy="115" r="7"/>
+    <circle cx="1010" cy="88" r="7"/>
+  </g>
+  <text x="600" y="405" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="25" letter-spacing="6" fill="#526477">CHRISTIAN PALESTINIAN ARAMAIC HERITAGE</text>
+</svg>
