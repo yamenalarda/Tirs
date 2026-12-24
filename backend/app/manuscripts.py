@@ -531,7 +531,7 @@ def update_page_line(
                 """UPDATE page_lines pl
                    SET line_number = %s, baseline = %s::jsonb, polygon = %s::jsonb,
                        review_status = 'draft', reviewed_by = NULL, reviewed_at = NULL
-                   FROM manuscript_pages p
+                   FROM displayable_manuscript_pages p
                    JOIN manuscripts m ON m.id = p.manuscript_id
                    WHERE pl.id = %s AND pl.page_id = %s AND p.id = pl.page_id
                      AND p.record_status = 'published'
