@@ -117,7 +117,7 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                       pl.id AS line_id, pl.line_number, pl.baseline, pl.polygon,
                       p.id AS page_id, p.page_label, p.image_object_key,
                       p.image_sha256, p.media_type, m.id AS manuscript_id,
-                      m.shelfmark, l.id AS license_id
+                      m.shelfmark, l.id AS license_id, tl.id AS transcription_license_id
                FROM htr_dataset_export_items i
                JOIN training_eligible_revisions eligible
                  ON eligible.revision_id = i.revision_id
@@ -127,6 +127,7 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
                JOIN manuscript_pages p ON p.id = i.page_id AND p.id = pl.page_id
                JOIN manuscripts m ON m.id = p.manuscript_id
                JOIN licenses l ON l.id = p.license_id
+               JOIN licenses tl ON tl.id = i.transcription_license_id
                WHERE i.export_id = %s AND i.license_id = l.id
                  AND i.image_sha256 = p.image_sha256
                  AND NOT EXISTS (
@@ -195,6 +196,7 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
             "revision_ids": [line["revision_id"] for line in page["lines"]],
             "training_approval_ids": [line["training_approval_id"] for line in page["lines"]],
             "license_ids": [line["license_id"] for line in page["lines"]],
+            "transcription_license_ids": [line["transcription_license_id"] for line in page["lines"]],
             "image_sha256": page["image_sha256"], "page_xml": rel_xml,
             "page_xml_sha256": hashlib.sha256(xml_bytes).hexdigest(),
         })
