@@ -33,7 +33,10 @@ def validate_grounded_translation_candidate(
     if candidate.get("target_language") != request.get("target_language"):
         reject("target_language_mismatch", "target_language", "Candidate target language does not match the request.")
 
-    source = request.get("input", {}).get("source_text")
+    request_input = request.get("input")
+    if not isinstance(request_input, dict):
+        request_input = {}
+    source = request_input.get("source_text")
     expected_hash = request.get("source_text_sha256")
     supplied_hash = candidate.get("source_text_sha256")
     if not isinstance(source, str):
@@ -54,15 +57,20 @@ def validate_grounded_translation_candidate(
     if not isinstance(uncertainties, list) or any(not isinstance(item, str) for item in uncertainties):
         reject("invalid_uncertainties", "overall_uncertainties", "Overall uncertainties must be an array of strings.")
 
-    input_context = request.get("input", {})
+    dictionary_items = request_input.get("dictionary_candidates", [])
+    annotation_items = request_input.get("reading_annotations", [])
+    if not isinstance(dictionary_items, list):
+        dictionary_items = []
+    if not isinstance(annotation_items, list):
+        annotation_items = []
     dictionary_ids = {
         item.get("dictionary_sense_id")
-        for item in input_context.get("dictionary_candidates", [])
+        for item in dictionary_items
         if isinstance(item, dict) and type(item.get("dictionary_sense_id")) is int
     }
     annotation_ids = {
         item.get("id")
-        for item in input_context.get("reading_annotations", [])
+        for item in annotation_items
         if isinstance(item, dict) and type(item.get("id")) is int
     }
 
@@ -90,11 +98,13 @@ def validate_grounded_translation_candidate(
 
         if not isinstance(segment.get("translation"), str):
             reject("invalid_segment_translation", f"{path}.translation", "Segment translation must be a string.")
-        if not isinstance(segment.get("notes"), str):
+        notes = segment.get("notes")
+        if not isinstance(notes, str):
             reject("invalid_notes", f"{path}.notes", "Notes must be a string.")
-        if segment.get("certainty") not in {"clear", "uncertain"}:
+        certainty = segment.get("certainty")
+        if not isinstance(certainty, str) or certainty not in {"clear", "uncertain"}:
             reject("invalid_certainty", f"{path}.certainty", "Certainty must be clear or uncertain.")
-        elif segment.get("certainty") == "uncertain" and not str(segment.get("notes", "")).strip():
+        elif certainty == "uncertain" and (not isinstance(notes, str) or not notes.strip()):
             reject("uncertainty_without_note", f"{path}.notes", "Uncertain segments must explain the uncertainty.")
 
         refs = segment.get("evidence_refs")
@@ -113,7 +123,7 @@ def validate_grounded_translation_candidate(
                 reject("unknown_evidence_id", ref_path, "Dictionary sense id was not supplied in this request.")
             elif ref_type == "reading_annotation" and ref_id not in annotation_ids:
                 reject("unknown_evidence_id", ref_path, "Reading annotation id was not supplied in this request.")
-            elif ref_type not in {"dictionary_sense", "reading_annotation"}:
+            elif not isinstance(ref_type, str) or ref_type not in {"dictionary_sense", "reading_annotation"}:
                 reject("invalid_evidence_type", f"{ref_path}.type", "Evidence type is not supported.")
 
     return {

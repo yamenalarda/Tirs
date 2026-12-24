@@ -3,9 +3,11 @@ from app.translation_validation import validate_grounded_translation_candidate
 
 
 def request_context():
+    import hashlib
+    source = "ܫܠܡܐ ܥܡܟ"
     return {
-        "revision": {"id": 42, "text_syriac": "ܫܠܡܐ ܥܡܟ"},
-        "source_text_sha256": __import__("hashlib").sha256("ܫܠܡܐ ܥܡܟ".encode("utf-8")).hexdigest(),
+        "revision": {"id": 42, "text_syriac": source},
+        "source_text_sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
         "dictionary_candidates": [{"dictionary_sense_id": 7, "lemma": "ܫܠܡܐ", "gloss": "peace"}],
         "reading_annotations": [{"id": 9, "reading_status": "uncertain"}],
         "generation_performed": False,
@@ -84,3 +86,13 @@ def test_rejects_unexpected_fields_and_wrong_types():
     value["segments"][0]["certainty"] = "maybe"
     codes = {error["code"] for error in validate_grounded_translation_candidate(request, value)["errors"]}
     assert {"unexpected_field", "invalid_certainty"} <= codes
+
+
+def test_malformed_nested_values_return_validation_errors_not_exceptions():
+    request = build_request()
+    value = candidate(request)
+    value["segments"][0]["certainty"] = ["clear"]
+    value["segments"][0]["evidence_refs"] = [{"type": ["dictionary_sense"], "id": 7}]
+    result = validate_grounded_translation_candidate(request, value)
+    assert result["valid"] is False
+    assert {"invalid_certainty", "invalid_evidence_type"} <= {error["code"] for error in result["errors"]}
