@@ -16,12 +16,9 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: TIRS_STORAGE_BACKEND
-        value: r2
-      - key: TIRS_R2_ACCOUNT_ID
+        value: disabled
         sync: false
-      - key: TIRS_R2_ACCESS_KEY_ID
         sync: false
-      - key: TIRS_R2_SECRET_ACCESS_KEY
         sync: false
-      - key: TIRS_R2_BUCKET
         sync: false
+
