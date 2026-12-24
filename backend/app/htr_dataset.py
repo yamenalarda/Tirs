@@ -172,8 +172,7 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
         if _sha256(source) != page["image_sha256"]:
             raise ValueError(f"Stored image integrity check failed for page {page_id}")
         with Image.open(source) as opened:
-            image = opened.convert("RGB")
-            width, height = image.size
+            width, height = opened.size
         for line in page["lines"]:
             for key in ("baseline", "polygon"):
                 for x, y in (line[key] if isinstance(line[key], list) else json.loads(line[key])):
