@@ -559,3 +559,56 @@ def list_research_notes(
             (manuscript_id, user["id"]),
         ).fetchall()
     return [_dict(row) for row in rows]
+
+
+@router.get("/research/pages/{page_id}/lines")
+def list_research_page_lines(
+    page_id: int,
+    user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES)),
+):
+    with _connect() as connection:
+        page = connection.execute(
+            """SELECT p.id, m.created_by FROM displayable_manuscript_pages p
+               JOIN manuscripts m ON m.id = p.manuscript_id WHERE p.id = %s""",
+            (page_id,),
+        ).fetchone()
+        if page is None or (
+            user["role"] == "researcher" and page["created_by"] != user["id"]
+        ):
+            raise HTTPException(status_code=404, detail="Displayable manuscript page not found")
+        if user["role"] == "researcher":
+            rows = connection.execute(
+                """SELECT id, page_id, line_number, baseline, polygon,
+                          review_status, submitted_by, reviewed_by, reviewed_at
+                   FROM page_lines WHERE page_id = %s
+                     AND (submitted_by = %s OR review_status IN ('legacy', 'reviewed'))
+                   ORDER BY line_number, id""",
+                (page_id, user["id"]),
+            ).fetchall()
+        else:
+            rows = connection.execute(
+                """SELECT id, page_id, line_number, baseline, polygon,
+                          review_status, submitted_by, reviewed_by, reviewed_at
+                   FROM page_lines WHERE page_id = %s ORDER BY line_number, id""",
+                (page_id,),
+            ).fetchall()
+    return [_dict(row) for row in rows]
+
+
+@router.get("/expert/manuscripts/{manuscript_id}/pending-lines")
+def list_pending_manuscript_lines(
+    manuscript_id: int,
+    user: dict[str, Any] = Depends(require_roles("expert", "admin")),
+):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT pl.id, pl.page_id, pl.line_number, pl.baseline, pl.polygon,
+                      pl.submitted_by, pl.created_at, p.page_label, m.shelfmark
+               FROM page_lines pl
+               JOIN manuscript_pages p ON p.id = pl.page_id
+               JOIN manuscripts m ON m.id = p.manuscript_id
+               WHERE m.id = %s AND pl.review_status = 'draft'
+               ORDER BY p.sequence_number NULLS LAST, p.id, pl.line_number, pl.id""",
+            (manuscript_id,),
+        ).fetchall()
+    return [_dict(row) for row in rows]
