@@ -20,6 +20,10 @@ def model_root() -> Path:
     return _private_root("TIRS_HTR_MODEL_ROOT", "/var/lib/tirs/htr/models")
 
 
+def training_root() -> Path:
+    return _private_root("TIRS_HTR_TRAINING_ROOT", "/var/lib/tirs/htr/training")
+
+
 def _resolve(root: Path, object_key: str) -> Path:
     if not object_key or Path(object_key).is_absolute():
         raise ValueError("Invalid private HTR object key")
