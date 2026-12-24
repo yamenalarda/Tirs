@@ -315,3 +315,10 @@ after the corresponding private files are removed.
 Worker jobs also expire abandoned running leases: six hours for inference,
 48 hours for evaluation, and 72 hours for training. Expired jobs are marked
 failed and are not silently restarted, preventing duplicate inference/training.
+
+
+Processing permission is administered separately from display, download, redistribution,
+and training rights. The bilingual HTR workspace exposes the license register to
+administrators and records a reason for every grant or revocation. Enabling processing
+is rejected unless the license record is already verified. Revocation invalidates
+queued/running inference jobs through the database trigger.
