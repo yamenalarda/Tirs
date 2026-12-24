@@ -71,3 +71,22 @@ main{max-width:1120px;margin:0 auto}.hero{padding:74px 0 35px}.eyebrow{margin:0 
 .review-entry>p{font-size:13px;line-height:1.7;color:#656458}
 .dictionary-sense{padding:2px 0 10px}
 @media(max-width:720px){.dictionary-workflow{padding:18px}.workflow-grid{grid-template-columns:1fr}.workflow-actions{margin-top:8px}.admin-columns{grid-template-columns:1fr}}
+
+
+/* M4 manuscript research workspace */
+.manuscript-workspace { margin-top: 1.5rem; }
+.manuscript-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.manuscript-workspace .source-registration { min-width: 0; }
+.manuscript-workspace .workflow-form { display: grid; gap: .7rem; }
+.manuscript-workspace .workflow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.manuscript-workspace .workflow-form input,
+.manuscript-workspace .workflow-form select,
+.manuscript-workspace .workflow-form button,
+.manuscript-workspace .upload-field { min-width: 0; }
+.manuscript-workspace .upload-field { display: grid; gap: .45rem; font-size: .85rem; color: var(--muted, #777); }
+.manuscript-workspace .upload-field input { width: 100%; }
+.manuscript-workspace .integrity-note { margin-top: 1rem; }
+@media (max-width: 760px) {
+  .manuscript-steps { grid-template-columns: 1fr; }
+  .manuscript-workspace .workflow-grid { grid-template-columns: 1fr; }
+}
