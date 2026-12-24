@@ -1220,3 +1220,10 @@ def test_m5_htr_training_requires_separate_rights_review_and_reproducible_snapsh
     )
     assert dataset_revoked.status_code == 200
     assert dataset_revoked.json()["status"] == "revoked"
+    with psycopg.connect(url) as connection:
+        status = connection.execute(
+            "SELECT status, export_key, purged_at FROM htr_dataset_exports WHERE id = %s",
+            (export_id,),
+        ).fetchone()
+    assert status[0] == "revoked"
+    assert status[1] is None and status[2] is None
