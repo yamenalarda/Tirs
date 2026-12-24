@@ -66,7 +66,7 @@ Use the local frontend and API addresses printed by Docker Compose.
 
 ### Production-shaped deployment
 
-See [M11 — Deployment and public demo readiness](docs/M11_DEPLOYMENT_AND_DEMO.md) for Cloudflare Pages settings, the API proxy, private R2 configuration, migrations, and operational checks.
+See [Deployment and public demo readiness](docs/deployment-and-public-demo.md) for Cloudflare Pages settings, the API proxy, private R2 configuration, migrations, and operational checks.
 
 ## Language support
 
@@ -86,7 +86,7 @@ Follow [GitHub Actions](https://github.com/yamenalarda/Tirs/actions) for automat
 ## Documentation
 
 - [Project guide and delivery areas](docs/PROJECT_GUIDE.md)
-- [Deployment and public demo readiness](docs/M11_DEPLOYMENT_AND_DEMO.md)
+- [Deployment and public demo readiness](docs/deployment-and-public-demo.md)
 - [Documentation index](docs/README.md)
 
 ## Principles
