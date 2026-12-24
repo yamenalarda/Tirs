@@ -29,7 +29,8 @@ const copy = {
     line: "Line", source: "Source", gloss: "Gloss", language: "Language", citation: "Citation",
     dimensions: "Dimensions", license: "License record", researchNote: "Research integrity",
     integrity: "Unreviewed readings, restricted images, and unverified dictionary material are not presented as scholarly evidence.",
-    footer: "Tirs · Research platform · Metadata and text only; no manuscript images are hosted in this interface.",\n    account: "Research account", signIn: "Sign in", register: "Request researcher access", email: "Email address", password: "Password (12 characters minimum)", signOut: "Sign out", signedInAs: "Signed in as", pending: "Your account request was received. An administrator must approve it before you can sign in.", authError: "Authentication request failed.",
+    footer: "Tirs · Research platform · Metadata and text only; no manuscript images are hosted in this interface.",
+    account: "Research account", signIn: "Sign in", register: "Request researcher access", email: "Email address", password: "Password (12 characters minimum)", signOut: "Sign out", signedInAs: "Signed in as", pending: "Your account request was received. An administrator must approve it before you can sign in.", authError: "Authentication request failed.",
   },
   ar: {
     eyebrow: "بحث رقمي · الآرامية الفلسطينية المسيحية",
@@ -48,12 +49,18 @@ const copy = {
     line: "السطر", source: "المصدر", gloss: "المعنى", language: "اللغة", citation: "الإحالة",
     dimensions: "الأبعاد", license: "سجل الترخيص", researchNote: "النزاهة البحثية",
     integrity: "لا نعرض القراءات غير المراجعة أو الصور المقيدة أو المواد المعجمية غير الموثقة بوصفها أدلة علمية.",
-    footer: "طِرْس · منصة بحثية · بيانات وصفية ونصوص فقط؛ لا تستضيف هذه الواجهة صور المخطوطات.",\n    account: "حساب الباحث", signIn: "تسجيل الدخول", register: "طلب حساب باحث", email: "البريد الإلكتروني", password: "كلمة المرور (12 حرفاً على الأقل)", signOut: "تسجيل الخروج", signedInAs: "تم تسجيل الدخول باسم", pending: "وصل طلب الحساب. يجب أن يوافق عليه المسؤول قبل أن تتمكن من تسجيل الدخول.", authError: "تعذر إتمام طلب المصادقة.",
+    footer: "طِرْس · منصة بحثية · بيانات وصفية ونصوص فقط؛ لا تستضيف هذه الواجهة صور المخطوطات.",
+    account: "حساب الباحث", signIn: "تسجيل الدخول", register: "طلب حساب باحث", email: "البريد الإلكتروني", password: "كلمة المرور (12 حرفاً على الأقل)", signOut: "تسجيل الخروج", signedInAs: "تم تسجيل الدخول باسم", pending: "وصل طلب الحساب. يجب أن يوافق عليه المسؤول قبل أن تتمكن من تسجيل الدخول.", authError: "تعذر إتمام طلب المصادقة.",
   },
 };
 
-async function api<T>(path: string): Promise<T> {
-  const response = await fetch(path, { headers: { Accept: "application/json" } });
+let sessionToken: string | null = null;
+
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Accept", "application/json");
+  if (sessionToken) headers.set("Authorization", `Bearer ${sessionToken}`);
+  const response = await fetch(path, { ...init, headers });
   if (!response.ok) throw new Error(`Request failed (${response.status})`);
   return response.json() as Promise<T>;
 }
@@ -74,6 +81,12 @@ export default function App() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
+  const [authError, setAuthError] = useState("");
   const t = copy[language];
   const direction = language === "ar" ? "rtl" : "ltr";
 
@@ -119,7 +132,28 @@ export default function App() {
 
   const sourceById = useMemo(() => new Map(sources.map((source) => [source.id, source])), [sources]);
 
-  async function submitAuth(event: FormEvent<HTMLFormElement>) {\n    event.preventDefault();\n    setAuthError(""); setAuthMessage("");\n    try {\n      const response = await fetch(`/api/v1/auth/${authMode === "login" ? "login" : "register"}`, {\n        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },\n        body: JSON.stringify({ email: authEmail, password: authPassword }),\n      });\n      const data = await response.json();\n      if (!response.ok) throw new Error(data.detail ?? t.authError);\n      setAuthPassword("");\n      if (authMode === "register") { setAuthMessage(t.pending); }\n      else { sessionToken = data.access_token; setAuthUser(data.user as AuthUser); setAuthMessage(""); }\n    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }\n  }\n\n  async function signOut() {\n    try { await api<void>("/api/v1/auth/logout", { method: "POST" }); } catch { /* Clear the local session even if the server is unavailable. */ }\n    sessionToken = null; setAuthUser(null); setAuthMessage("");\n  }\n\n  async function searchDictionary(event: FormEvent<HTMLFormElement>) {
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAuthError(""); setAuthMessage("");
+    try {
+      const response = await fetch(`/api/v1/auth/${authMode === "login" ? "login" : "register"}`, {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ email: authEmail, password: authPassword }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail ?? t.authError);
+      setAuthPassword("");
+      if (authMode === "register") { setAuthMessage(t.pending); }
+      else { sessionToken = data.access_token; setAuthUser(data.user as AuthUser); setAuthMessage(""); }
+    } catch (cause) { setAuthError(cause instanceof Error ? cause.message : t.authError); }
+  }
+
+  async function signOut() {
+    try { await api<void>("/api/v1/auth/logout", { method: "POST" }); } catch { /* Clear the local session even if the server is unavailable. */ }
+    sessionToken = null; setAuthUser(null); setAuthMessage("");
+  }
+
+  async function searchDictionary(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!query.trim()) return;
     setLoading(true);
@@ -160,7 +194,19 @@ export default function App() {
           <div className="hero-rule"><span /></div>
         </section>
 
-        <section className="account-panel" aria-label={t.account}>\n          <div className="account-heading"><strong>{t.account}</strong>{authUser && <span>{t.signedInAs}: {authUser.email} · {authUser.role}</span>}</div>\n          {authUser ? <button className="account-action" onClick={signOut}>{t.signOut}</button> : <form className="account-form" onSubmit={submitAuth}>\n            <input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder={t.email} aria-label={t.email} />\n            <input type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={authMode === "login" ? 1 : 12} maxLength={256} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder={t.password} aria-label={t.password} />\n            <button type="submit">{authMode === "login" ? t.signIn : t.register}</button>\n            <button type="button" className="account-mode" onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthError(""); setAuthMessage(""); }}>{authMode === "login" ? t.register : t.signIn}</button>\n          </form>}\n          {authMessage && <p className="account-message" role="status">{authMessage}</p>}\n          {authError && <p className="account-error" role="alert">{authError}</p>}\n        </section>\n\n        <section className="workspace">
+        <section className="account-panel" aria-label={t.account}>
+          <div className="account-heading"><strong>{t.account}</strong>{authUser && <span>{t.signedInAs}: {authUser.email} · {authUser.role}</span>}</div>
+          {authUser ? <button className="account-action" onClick={signOut}>{t.signOut}</button> : <form className="account-form" onSubmit={submitAuth}>
+            <input type="email" autoComplete="email" required value={authEmail} onChange={(event) => setAuthEmail(event.target.value)} placeholder={t.email} aria-label={t.email} />
+            <input type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={authMode === "login" ? 1 : 12} maxLength={256} required value={authPassword} onChange={(event) => setAuthPassword(event.target.value)} placeholder={t.password} aria-label={t.password} />
+            <button type="submit">{authMode === "login" ? t.signIn : t.register}</button>
+            <button type="button" className="account-mode" onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthError(""); setAuthMessage(""); }}>{authMode === "login" ? t.register : t.signIn}</button>
+          </form>}
+          {authMessage && <p className="account-message" role="status">{authMessage}</p>}
+          {authError && <p className="account-error" role="alert">{authError}</p>}
+        </section>
+
+        <section className="workspace">
           <nav className="tabs" aria-label="Research sections">
             {tabs.map((item) => <button key={item.id} className={tab === item.id ? "tab active" : "tab"} onClick={() => { setSelectedPage(null); setTab(item.id); }}>{item.label}</button>)}
           </nav>
