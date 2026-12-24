@@ -2,9 +2,9 @@ name: Backend tests
 
 on:
   push:
-    branches: ["main", "m1/data-foundation"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management"]
   pull_request:
-    branches: ["main", "m1/data-foundation"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management"]
 
 permissions:
   contents: read

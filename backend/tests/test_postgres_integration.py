@@ -304,10 +304,11 @@ def test_dictionary_search_hides_unverified_or_non_displayable_licenses(postgres
             (source_visible, visible_license, source_hidden, hidden_license),
         )
 
+    # Legacy entries have no CPA dialect or independent expert review/sense records.
+    # Even when one attached license permits display, they remain unpublished.
     response = postgres_client.get("/api/v1/dictionary/entries?q=ܫܠܡܐ")
     assert response.status_code == 200
-    assert len(response.json()) == 1
-    assert response.json()[0]["gloss"] == "synthetic test gloss"
+    assert response.json() == []
 
 
 def test_dictionary_entry_is_hidden_when_its_source_license_is_not_displayable(postgres_client):
@@ -375,3 +376,546 @@ def test_verified_cpa_catalogue_and_open_bibliography_are_seeded(postgres_client
     )
     assert bibliography[0][1] == "10.30687/979-12-5742-018-5"
     assert bibliography[0][2:] == ("verified", True, False)
+
+
+"""Authentication and RBAC integration tests against isolated PostgreSQL schemas."""
+import os
+
+import psycopg
+import pytest
+from pwdlib import PasswordHash
+
+
+def _create_admin(url: str, email: str = "admin@tirs.example.org") -> tuple[int, str]:
+    password = "Admin-Password-2026!"
+    with psycopg.connect(url) as connection:
+        row = connection.execute(
+            """INSERT INTO users
+               (email, password_hash, role, account_status, email_verified_at)
+               VALUES (%s, %s, 'admin', 'active', NOW()) RETURNING id""",
+            (email, PasswordHash.recommended().hash(password)),
+        ).fetchone()
+        connection.execute(
+            """INSERT INTO audit_events (actor_user_id, event_type, target_user_id)
+               VALUES (%s, 'test.admin_created', %s)""",
+            (row[0], row[0]),
+        )
+    return row[0], password
+
+
+def test_researcher_approval_expert_invitation_and_session_revocation(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    registration = postgres_client.post(
+        "/api/v1/auth/register",
+        json={"email": "Researcher@Tirs.example.org", "password": "Researcher-Pass-2026!"},
+    )
+    assert registration.status_code == 201
+    assert registration.json()["status"] == "pending_approval"
+
+    blocked_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "researcher@tirs.example.org", "password": "Researcher-Pass-2026!"},
+    )
+    assert blocked_login.status_code == 401
+
+    admin_id, admin_password = _create_admin(url)
+    admin_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": admin_password},
+    )
+    assert admin_login.status_code == 200
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    researcher = postgres_client.get("/api/v1/admin/users", headers=admin_headers)
+    researcher_id = next(row["id"] for row in researcher.json()
+                         if row["email"] == "researcher@tirs.example.org")
+    activated = postgres_client.patch(
+        f"/api/v1/admin/users/{researcher_id}/status",
+        headers=admin_headers, json={"account_status": "active"},
+    )
+    assert activated.status_code == 200
+    researcher_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "researcher@tirs.example.org", "password": "Researcher-Pass-2026!"},
+    )
+    assert researcher_login.status_code == 200
+    researcher_headers = {"Authorization": f"Bearer {researcher_login.json()['access_token']}"}
+    forbidden = postgres_client.post(
+        "/api/v1/admin/invitations", headers=researcher_headers,
+        json={"email": "new-expert@tirs.example.org", "role": "expert"},
+    )
+    assert forbidden.status_code == 403
+
+    invitation = postgres_client.post(
+        "/api/v1/admin/invitations", headers=admin_headers,
+        json={"email": "expert@tirs.example.org", "role": "expert", "expires_in_hours": 24},
+    )
+    assert invitation.status_code == 201
+    invite_token = invitation.json()["invitation_token"]
+    accepted = postgres_client.post(
+        "/api/v1/auth/accept-invitation",
+        json={"token": invite_token, "password": "Expert-Password-2026!"},
+    )
+    assert accepted.status_code == 201
+    assert accepted.json()["user"]["role"] == "expert"
+    assert accepted.json()["user"]["email"] == "expert@tirs.example.org"
+
+    expert_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "expert@tirs.example.org", "password": "Expert-Password-2026!"},
+    )
+    assert expert_login.status_code == 200
+    expert_headers = {"Authorization": f"Bearer {expert_login.json()['access_token']}"}
+    assert postgres_client.get("/api/v1/admin/users", headers=expert_headers).status_code == 403
+    assert postgres_client.get("/api/v1/auth/me", headers=expert_headers).json()["role"] == "expert"
+
+    suspended = postgres_client.patch(
+        f"/api/v1/admin/users/{accepted.json()['user']['id']}/status",
+        headers=admin_headers, json={"account_status": "suspended"},
+    )
+    assert suspended.status_code == 200
+    assert postgres_client.get("/api/v1/auth/me", headers=expert_headers).status_code == 401
+
+    with psycopg.connect(url) as connection:
+        event_types = {
+            row[0] for row in connection.execute(
+                "SELECT event_type FROM audit_events"
+            ).fetchall()
+        }
+    assert {
+        "account.registration_submitted", "auth.session_created",
+        "admin.account_status_changed", "admin.invitation_created",
+        "account.invitation_accepted",
+    }.issubset(event_types)
+
+
+def test_sessions_are_revoked_when_user_is_suspended(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _create_admin(url)
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": "Admin-Password-2026!"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert postgres_client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    self_suspend = postgres_client.patch(
+        f"/api/v1/admin/users/{login.json()['user']['id']}/status",
+        headers=headers, json={"account_status": "suspended"},
+    )
+    assert self_suspend.status_code == 409
+
+
+def test_audit_events_are_append_only(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    admin_id, _ = _create_admin(url)
+    with psycopg.connect(url) as connection:
+        event_id = connection.execute(
+            """INSERT INTO audit_events (actor_user_id, event_type, target_user_id)
+               VALUES (%s, 'test.immutable', %s) RETURNING id""",
+            (admin_id, admin_id),
+        ).fetchone()[0]
+    with psycopg.connect(url) as connection:
+        with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+            connection.execute("UPDATE audit_events SET event_type = 'changed' WHERE id = %s",
+                               (event_id,))
+    with psycopg.connect(url) as connection:
+        with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+            connection.execute("DELETE FROM audit_events WHERE id = %s", (event_id,))
+
+
+def test_invitation_is_one_time_and_expired_tokens_are_rejected(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _, password = _create_admin(url)
+    admin_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": password},
+    )
+    headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+    invite = postgres_client.post(
+        "/api/v1/admin/invitations", headers=headers,
+        json={"email": "once@tirs.example.org", "role": "expert"},
+    ).json()
+    payload = {"token": invite["invitation_token"], "password": "One-Time-Password-2026!"}
+    assert postgres_client.post("/api/v1/auth/accept-invitation", json=payload).status_code == 201
+    assert postgres_client.post("/api/v1/auth/accept-invitation", json=payload).status_code == 400
+
+    expired = postgres_client.post(
+        "/api/v1/admin/invitations", headers=headers,
+        json={"email": "expired@example.org", "role": "expert"},
+    ).json()
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            "UPDATE user_invitations SET expires_at = NOW() - INTERVAL '1 minute' WHERE id = %s",
+            (expired["id"],),
+        )
+    assert postgres_client.post(
+        "/api/v1/auth/accept-invitation",
+        json={"token": expired["invitation_token"], "password": "Expired-Password-2026!"},
+    ).status_code == 400
+
+
+def _create_expert(client, url: str, admin_headers: dict[str, str], email: str) -> dict[str, str]:
+    invitation = client.post(
+        "/api/v1/admin/invitations", headers=admin_headers,
+        json={"email": email, "role": "expert"},
+    )
+    assert invitation.status_code == 201
+    accepted = client.post(
+        "/api/v1/auth/accept-invitation",
+        json={"token": invitation.json()["invitation_token"],
+              "password": "Expert-Password-2026!"},
+    )
+    assert accepted.status_code == 201
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": "Expert-Password-2026!"},
+    )
+    assert login.status_code == 200
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+
+def test_cpa_dictionary_requires_independent_expert_review_and_verified_rights(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _create_admin(url)
+    admin_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": "Admin-Password-2026!"},
+    )
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+    expert_one = _create_expert(postgres_client, url, admin_headers, "lexicographer1@tirs.example.org")
+    expert_two = _create_expert(postgres_client, url, admin_headers, "lexicographer2@tirs.example.org")
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """
+            INSERT INTO licenses
+              (license_code, name, allows_display, review_status, reviewed_by, reviewed_at)
+            VALUES ('CPA-DICT-OPEN', 'Test dictionary permission', TRUE,
+                    'verified', 'rights-review-test', NOW())
+            RETURNING id
+            """
+        ).fetchone()[0]
+        source_id = connection.execute(
+            """
+            INSERT INTO dictionary_sources
+              (title, bibliographic_citation, source_uri, license_id, language_scope)
+            VALUES ('CPA test lexicon', 'Synthetic integration fixture',
+                    'https://example.org/test-lexicon', %s, 'CPA')
+            RETURNING id
+            """,
+            (license_id,),
+        ).fetchone()[0]
+
+    payload = {
+        "source_id": source_id, "license_id": license_id,
+        "lemma": "ܬܣܛ", "normalized_lemma": "ܬܣܛ",
+        "language_code": "en", "dialect_code": "CPA",
+        "senses": [{
+            "sense_number": 1, "gloss": "synthetic test gloss",
+            "gloss_language": "en", "definition": "Test-only fixture; not a real lexical claim.",
+            "license_id": license_id,
+        }],
+    }
+    submitted = postgres_client.post(
+        "/api/v1/expert/dictionary/entries", headers=expert_one, json=payload,
+    )
+    assert submitted.status_code == 201
+    entry_id = submitted.json()["id"]
+    assert submitted.json()["status"] == "pending_review"
+
+    hidden = postgres_client.get("/api/v1/dictionary/entries?q=ܬܣܛ&dialect=CPA")
+    assert hidden.status_code == 200
+    assert hidden.json() == []
+
+    self_review = postgres_client.post(
+        f"/api/v1/expert/dictionary/entries/{entry_id}/review?decision=approve",
+        headers=expert_one,
+    )
+    assert self_review.status_code == 403
+
+    approved = postgres_client.post(
+        f"/api/v1/expert/dictionary/entries/{entry_id}/review?decision=approve",
+        headers=expert_two,
+    )
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "reviewed"
+
+    visible = postgres_client.get("/api/v1/dictionary/entries?q=ܬܣܛ&dialect=CPA")
+    assert visible.status_code == 200
+    assert len(visible.json()) == 1
+    assert visible.json()[0]["senses"][0]["gloss"] == "synthetic test gloss"
+
+
+def test_admin_registers_rights_and_dictionary_sources_without_granting_default_access(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _create_admin(url)
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.example.org", "password": "Admin-Password-2026!"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    created = postgres_client.post(
+        "/api/v1/admin/licenses", headers=headers,
+        json={
+            "license_code": "CPA-PENDING-RIGHTS",
+            "name": "Pending dictionary rights",
+            "rights_holder": "Test rights holder",
+            "terms_note": "Test-only pending rights assessment",
+        },
+    )
+    assert created.status_code == 201
+    assert created.json()["review_status"] == "pending"
+    assert created.json()["allows_display"] is False
+    assert created.json()["allows_training"] is False
+
+    reviewed = postgres_client.post(
+        f"/api/v1/admin/licenses/{created.json()['id']}/review",
+        headers=headers,
+        json={
+            "decision": "verify", "allows_display": True,
+            "allows_download": False, "allows_redistribution": False,
+            "allows_training": False, "attribution_required": True,
+            "reviewed_note": "Integration fixture confirms display-only scope.",
+        },
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "verified"
+    assert reviewed.json()["allows_display"] is True
+    assert reviewed.json()["allows_training"] is False
+
+    source = postgres_client.post(
+        "/api/v1/admin/dictionary/sources", headers=headers,
+        json={
+            "title": "CPA source fixture",
+            "bibliographic_citation": "Synthetic integration fixture",
+            "source_uri": "https://example.org/cpa-fixture",
+            "license_id": created.json()["id"],
+            "language_scope": "CPA",
+            "source_type": "lexicon",
+        },
+    )
+    assert source.status_code == 201
+    assert source.json()["language_scope"] == "CPA"
+
+    invalid_scope = postgres_client.post(
+        "/api/v1/admin/licenses", headers=headers,
+        json={"license_code": "CPA-REJECTED", "name": "Rejected rights fixture"},
+    )
+    assert invalid_scope.status_code == 201
+    rejected = postgres_client.post(
+        f"/api/v1/admin/licenses/{invalid_scope.json()['id']}/review",
+        headers=headers,
+        json={
+            "decision": "reject", "allows_display": True,
+            "reviewed_note": "Rejected fixture must not grant permissions.",
+        },
+    )
+    assert rejected.status_code == 422
+
+
+def test_m4_manuscript_upload_stays_private_until_verified_and_expert_published(postgres_client, monkeypatch, tmp_path):
+    import hashlib
+
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path))
+    url = os.environ["DATABASE_URL"]
+    admin_id, admin_password = _create_admin(url, "m4-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m4-admin@tirs.example.org", "password": admin_password},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=headers,
+        json={"name": "M4 Synthetic Archive", "country_code": "PS"},
+    )
+    assert institution.status_code == 201
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=headers,
+        json={"institution_id": institution.json()["id"], "name": "Manuscript Repository"},
+    )
+    assert repository.status_code == 201
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=headers,
+        json={"repository_id": repository.json()["id"], "name": "CPA Test Collection"},
+    )
+    assert collection.status_code == 201
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=headers,
+        json={
+            "collection_id": collection.json()["id"],
+            "shelfmark": "M4-TEST-001",
+            "title": "Synthetic manuscript upload fixture",
+            "language_codes": ["syc"],
+            "script_codes": ["syriac"],
+            "dialect_codes": ["CPA"],
+            "date_display": "synthetic test fixture",
+        },
+    )
+    assert manuscript.status_code == 201
+    manuscript_id = manuscript.json()["id"]
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses (license_code, name)
+               VALUES ('M4-PENDING-IMAGE', 'Pending manuscript image rights')
+               RETURNING id"""
+        ).fetchone()[0]
+
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M4 synthetic image fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript_id}/pages",
+        headers=headers,
+        data={
+            "page_label": "folio-1r", "folio_label": "1",
+            "folio_side": "recto", "sequence_number": "1",
+            "license_id": str(license_id),
+        },
+        files={"file": ("folio.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    page_id = uploaded.json()["id"]
+    assert uploaded.json()["record_status"] == "draft"
+    assert uploaded.json()["license_id"] == license_id
+
+    # Pending rights and draft state keep the image outside public page listings.
+    assert postgres_client.get("/api/v1/manuscript-pages").json() == []
+    assert postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/image").status_code == 404
+    denied_publish = postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript_id}/publish", headers=headers
+    )
+    assert denied_publish.status_code == 403
+
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            """UPDATE licenses SET review_status = 'verified', allows_display = TRUE,
+                      reviewed_by = 'm4-integration-review', reviewed_at = NOW()
+               WHERE id = %s""",
+            (license_id,),
+        )
+
+    published = postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript_id}/publish", headers=headers
+    )
+    assert published.status_code == 200
+    assert published.json()["record_status"] == "published"
+    public_image = postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/image")
+    assert public_image.status_code == 200
+    assert public_image.content == image
+
+    with psycopg.connect(url) as connection:
+        stored = connection.execute(
+            """SELECT image_sha256, image_bytes, storage_backend, record_status
+               FROM manuscript_pages WHERE id = %s""",
+            (page_id,),
+        ).fetchone()
+    assert stored == (hashlib.sha256(image).hexdigest(), len(image), "local", "published")
+    assert (tmp_path / uploaded.json()["id"].__str__()).exists() is False
+
+
+def test_m4_private_notes_and_independently_reviewed_line_geometry(postgres_client, monkeypatch, tmp_path):
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path))
+    url = os.environ["DATABASE_URL"]
+    _, password = _create_admin(url, "m4-editor-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m4-editor-admin@tirs.example.org", "password": password},
+    )
+    admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=admin_headers,
+        json={"name": "M4 Editorial Archive"},
+    ).json()
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=admin_headers,
+        json={"institution_id": institution["id"], "name": "Editorial Repository"},
+    ).json()
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=admin_headers,
+        json={"repository_id": repository["id"], "name": "Editorial Collection"},
+    ).json()
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=admin_headers,
+        json={"collection_id": collection["id"], "shelfmark": "M4-EDITOR-01",
+              "title": "Editorial workflow test manuscript"},
+    ).json()
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, review_status, reviewed_by, reviewed_at)
+               VALUES ('M4-EDITOR-DISPLAY', 'M4 editor display rights', TRUE,
+                       'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
+    image = bytes([0x89]) + b"PNG" + bytes([13, 10, 26, 10]) + b"M4 line editor fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
+        headers=admin_headers,
+        data={"page_label": "1r", "license_id": str(license_id)},
+        files={"file": ("1r.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201
+    page_id = uploaded.json()["id"]
+    published = postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript['id']}/publish",
+        headers=admin_headers,
+    )
+    assert published.status_code == 200
+
+    note = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/notes",
+        headers=admin_headers,
+        json={"note_type": "codicology", "body": "Private test note; not a manuscript claim."},
+    )
+    assert note.status_code == 201
+    assert len(postgres_client.get(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/notes",
+        headers=admin_headers,
+    ).json()) == 1
+
+    geometry = postgres_client.post(
+        f"/api/v1/research/pages/{page_id}/lines",
+        headers=admin_headers,
+        json={
+            "line_number": 1,
+            "baseline": [[10, 50], [200, 50]],
+            "polygon": [[8, 30], [202, 30], [202, 65], [8, 65]],
+        },
+    )
+    assert geometry.status_code == 201
+    line_id = geometry.json()["id"]
+    assert geometry.json()["review_status"] == "draft"
+
+    self_review = postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=admin_headers,
+        json={"decision": "approve"},
+    )
+    assert self_review.status_code == 404
+
+    expert_headers = _create_expert(
+        postgres_client, url, admin_headers, "m4-line-reviewer@tirs.example.org"
+    )
+    expert_notes = postgres_client.get(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/notes",
+        headers=expert_headers,
+    )
+    assert expert_notes.status_code == 200
+    assert expert_notes.json() == []
+
+    reviewed = postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=expert_headers,
+        json={"decision": "approve"},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "reviewed"
+
+    public_lines = postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/lines")
+    assert public_lines.status_code == 200
+    assert len(public_lines.json()) == 1
+    assert public_lines.json()[0]["id"] == line_id
