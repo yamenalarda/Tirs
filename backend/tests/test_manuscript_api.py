@@ -1,10 +1,11 @@
 from pathlib import Path
+from contextlib import contextmanager
 import io
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app import main
+from app import main, manuscripts
 from app.auth import current_user
 from app.storage import CloudflareR2StorageBackend, LocalStorageBackend
 
@@ -120,3 +121,44 @@ def test_manuscript_upload_rejects_oversized_payload(monkeypatch):
         main.app.dependency_overrides.clear()
 
     assert response.status_code == 413
+
+
+def test_download_uses_the_storage_backend_recorded_for_the_page(monkeypatch):
+    class FakeConnection:
+        def execute(self, query, params):
+            class Result:
+                @staticmethod
+                def fetchone():
+                    return {
+                        "id": 7,
+                        "image_object_key": "manuscripts/page.png",
+                        "storage_backend": "r2",
+                        "media_type": "image/png",
+                        "allows_download": True,
+                    }
+            return Result()
+
+    @contextmanager
+    def fake_connect():
+        yield FakeConnection()
+
+    requested_backends = []
+
+    class FakeStorage:
+        @staticmethod
+        def read(key):
+            assert key == "manuscripts/page.png"
+            return b"private-r2-image"
+
+    def fake_get_storage_backend(backend_name=None):
+        requested_backends.append(backend_name)
+        return FakeStorage()
+
+    monkeypatch.setattr(manuscripts, "_connect", fake_connect)
+    monkeypatch.setattr(manuscripts, "get_storage_backend", fake_get_storage_backend)
+
+    response = manuscripts.download_manuscript_page_image(7)
+
+    assert requested_backends == ["r2"]
+    assert response.body == b"private-r2-image"
+    assert response.headers["Cache-Control"] == "private, no-store"
