@@ -22,6 +22,6 @@ def test_model_storage_rejects_path_traversal(monkeypatch, tmp_path):
 def test_model_storage_resolves_only_under_private_root(monkeypatch, tmp_path):
     monkeypatch.setenv("TIRS_HTR_MODEL_ROOT", str(tmp_path / "models"))
     root = model_root()
-    path = resolve_model_key("models/model.safetensors")
-    assert path == (root / "models/model.safetensors").resolve()
+    path = resolve_model_key("model.safetensors")
+    assert path == (root / "model.safetensors").resolve()
     assert path.is_relative_to(root)
