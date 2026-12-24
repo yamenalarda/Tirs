@@ -193,3 +193,11 @@ into the repository. The migration creates provenance structures only.
 scholarly rationale for an administrator's model-validation decision. A model
 cannot enter the `validated` state without this provenance. Validation provenance
 is retained if a model is later revoked because its training rights are withdrawn.
+
+
+## Migration 011 — processing rights and private HTR inference
+
+`011_m5_htr_inference.sql` adds a separate `allows_processing` permission,
+private model artifact keys, and a durable inference job queue. Existing licenses
+default to no processing permission. Rights revocation invalidates queued/running
+jobs. The worker re-checks rights before committing any unreviewed HTR revisions.
