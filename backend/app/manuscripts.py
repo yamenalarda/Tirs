@@ -392,6 +392,33 @@ def get_manuscript_page_image(page_id: int):
     return FileResponse(path, media_type=page["media_type"], filename=None)
 
 
+@router.get("/manuscript-pages/{page_id}/download")
+def download_manuscript_page_image(page_id: int):
+    """Serve an attachment only when verified rights explicitly permit downloads."""
+    with _connect() as connection:
+        page = connection.execute(
+            """SELECT p.id, p.image_object_key, p.storage_backend, p.media_type,
+                      l.allows_download
+               FROM manuscript_pages p
+               JOIN licenses l ON l.id = p.license_id
+               WHERE p.id = %s AND p.record_status = 'published'
+                 AND l.review_status = 'verified' AND l.allows_download = TRUE""",
+            (page_id,),
+        ).fetchone()
+    if page is None:
+        raise HTTPException(status_code=404, detail="Download is not permitted for this manuscript page")
+    if page["storage_backend"] != "local":
+        raise HTTPException(status_code=503, detail="This storage adapter is not available")
+    try:
+        path = get_storage_backend().resolve(page["image_object_key"])
+    except (OSError, ValueError, RuntimeError, FileNotFoundError) as exc:
+        raise HTTPException(status_code=404, detail="Manuscript image not found") from exc
+    suffix = {"image/jpeg": ".jpg", "image/png": ".png", "image/tiff": ".tif",
+              "image/webp": ".webp"}.get(page["media_type"], ".bin")
+    return FileResponse(path, media_type=page["media_type"],
+                        filename=f"tirs-manuscript-page-{page_id}{suffix}")
+
+
 @router.get("/research/institutions")
 def list_institutions(user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES))):
     with _connect() as connection:
