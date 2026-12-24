@@ -294,7 +294,8 @@ async def upload_manuscript_page(
                 ).fetchone()
                 if license_row is None:
                     raise HTTPException(status_code=422, detail="License record does not exist")
-                check_upload_capacity(cursor, len(content))
+                if storage.backend_name == "b2":
+                    check_upload_capacity(cursor, len(content))
                 try:
                     object_key = storage.put(content, suffix)
                 except (OSError, ValueError, RuntimeError) as exc:
@@ -322,7 +323,8 @@ async def upload_manuscript_page(
                      hashlib.sha256(content).hexdigest(), media_type, len(content),
                      original_filename, user["id"], storage.backend_name, license_id),
                 ).fetchone()
-                record_storage_snapshot(cursor)
+                if storage.backend_name == "b2":
+                    record_storage_snapshot(cursor)
                 cursor.execute(
                     "UPDATE manuscripts SET updated_by = %s, updated_at = NOW() WHERE id = %s",
                     (user["id"], manuscript_id),
@@ -391,7 +393,7 @@ def get_manuscript_page_image(page_id: int):
             (page_id,),
         ).fetchone()
         if page is not None and page["storage_backend"] == "b2":
-            reserve_egress(connection.cursor(), int(page["image_bytes"]))
+            reserve_egress(connection, int(page["image_bytes"]))
     if page is None:
         raise HTTPException(status_code=404, detail="Manuscript image not found")
     try:
