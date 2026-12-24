@@ -316,14 +316,16 @@ export default function App() {
     <div className="app-shell" dir={direction}>
       <header className={scrolled ? "site-header is-scrolled" : "site-header"}>
         <div className="header-frame">
-          <a className="brand" href="#home" aria-label="Tirs — الصفحة الرئيسية" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
-            <img className="brand-mark" src="/tirs-logo.svg" alt="TIRS" />
-          </a>
-          <nav className="primary-nav" aria-label="القائمة الرئيسية">
+          <div className="header-identity">
+            <a className="brand" href="#home" aria-label="Tirs — الصفحة الرئيسية" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
+              <img className="brand-mark" src="/tirs-logo.svg" alt="TIRS" />
+            </a>
+            <nav className="primary-nav" aria-label="القائمة الرئيسية">
             <button className="icon-nav" type="button" aria-label="فتح القائمة" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><span className="menu-glyph"><i></i><i></i></span></button>
             <button className="icon-nav search-nav" type="button" aria-label="البحث في القاموس" onClick={() => { setTab("dictionary"); setSelectedPage(null); document.getElementById("research-workspace")?.scrollIntoView({behavior:"smooth"}); }}><span className="search-glyph"></span></button>
-            <a href="#services">الخدمات</a><a href="#manuscripts">المخطوطات</a><a href="#about">من نحن</a><a href="#contact">تواصل معنا</a>
-          </nav>
+              <a href="#services">الخدمات</a><a href="#manuscripts">المخطوطات</a><a href="#about">من نحن</a><a href="#contact">تواصل معنا</a>
+            </nav>
+          </div>
           <button className="request-cta" type="button" onClick={() => document.getElementById("translation-request")?.scrollIntoView({behavior:"smooth"})}>اطلب ترجمة</button>
         </div>
       </header>
