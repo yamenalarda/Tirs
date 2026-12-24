@@ -382,9 +382,11 @@ def list_htr_evaluation_jobs(
             """SELECT j.id, j.model_id, m.model_name, m.model_version,
                       j.evaluation_export_id, j.status, j.evaluation_id,
                       j.report_sha256, j.error_code, j.created_at,
-                      j.started_at, j.completed_at
+                      j.started_at, j.completed_at,
+                      ev.cer, ev.wer, ev.metrics
                FROM htr_model_evaluation_jobs j
                JOIN htr_models m ON m.id = j.model_id
+               LEFT JOIN htr_model_evaluations ev ON ev.id = j.evaluation_id
                ORDER BY j.created_at DESC, j.id DESC LIMIT 100"""
         ).fetchall()
     return [dict(row) for row in rows]
