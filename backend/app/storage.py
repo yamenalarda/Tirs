@@ -63,6 +63,25 @@ class LocalStorageBackend(StorageBackend):
         self._path(object_key).unlink(missing_ok=True)
 
 
+class UnavailableStorageBackend(StorageBackend):
+    """Fail closed until private object storage is provisioned in the storage milestone."""
+
+    backend_name = "disabled"
+
+    @staticmethod
+    def _unavailable() -> None:
+        raise RuntimeError("Private manuscript storage has not been configured.")
+
+    def put(self, content: bytes, suffix: str) -> str:
+        self._unavailable()
+
+    def read(self, object_key: str) -> bytes:
+        self._unavailable()
+
+    def delete(self, object_key: str) -> None:
+        self._unavailable()
+
+
 class CloudflareR2StorageBackend(StorageBackend):
     """S3-compatible private object storage backed by Cloudflare R2."""
 
@@ -148,4 +167,6 @@ def get_storage_backend(backend_name: str | None = None) -> StorageBackend:
         return LocalStorageBackend()
     if backend == "r2":
         return CloudflareR2StorageBackend()
+    if backend == "disabled":
+        return UnavailableStorageBackend()
     raise RuntimeError(f"Unsupported TIRS_STORAGE_BACKEND '{backend}'.")
