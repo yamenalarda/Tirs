@@ -221,8 +221,8 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
 
   function imagePoint(event: ReactPointerEvent<SVGSVGElement>): [number, number] {
     const rect = event.currentTarget.getBoundingClientRect();
-    return [Math.max(0, Math.min(1000, Math.round((event.clientX-rect.left)/rect.width*1000))),
-      Math.max(0, Math.min(1000, Math.round((event.clientY-rect.top)/rect.height*1000)))];
+    return [Math.max(0, Math.min(imageDimensions.width, Math.round((event.clientX-rect.left)/rect.width*imageDimensions.width))),
+      Math.max(0, Math.min(imageDimensions.height, Math.round((event.clientY-rect.top)/rect.height*imageDimensions.height)))];
   }
   function beginLineDraw(event: ReactPointerEvent<SVGSVGElement>) {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -383,8 +383,8 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
             </select>
             <p className="muted">{t.drawHelp}</p>
             <div className="line-image-stage">
-              <img src={"/api/v1/manuscript-pages/" + selectedPageId + "/image"} alt="Manuscript page" />
-              <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label={t.lineEditor} onPointerDown={beginLineDraw} onPointerMove={moveLineDraw} onPointerUp={finishLineDraw}>
+              <img src={"/api/v1/manuscript-pages/" + selectedPageId + "/image"} alt="Manuscript page" onLoad={(event) => setImageDimensions({ width: event.currentTarget.naturalWidth || 1000, height: event.currentTarget.naturalHeight || 1000 })} />
+              <svg viewBox={"0 0 " + imageDimensions.width + " " + imageDimensions.height} preserveAspectRatio="none" aria-label={t.lineEditor} onPointerDown={beginLineDraw} onPointerMove={moveLineDraw} onPointerUp={finishLineDraw}>
                 {lineRows.map(line=><polygon key={line.id} points={line.polygon.map(p=>p.join(",")).join(" ")} className={"line-region "+line.review_status}/>)}
                 {drawingStart && drawingPreview && <rect className="line-region-preview" x={Math.min(drawingStart[0],drawingPreview[0])} y={Math.min(drawingStart[1],drawingPreview[1])} width={Math.abs(drawingPreview[0]-drawingStart[0])} height={Math.abs(drawingPreview[1]-drawingStart[1])}/>}
               </svg>
