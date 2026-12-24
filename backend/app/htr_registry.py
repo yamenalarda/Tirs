@@ -293,6 +293,30 @@ def validate_htr_model(
     return dict(updated)
 
 
+@router.post("/admin/htr/models/{model_id}/revoke")
+def revoke_htr_model(
+    model_id: int,
+    user: dict[str, Any] = Depends(require_roles("admin")),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            model = cursor.execute(
+                """UPDATE htr_models
+                   SET status = 'revoked'
+                   WHERE id = %s AND status IN ('candidate', 'validated', 'retired')
+                   RETURNING id, model_name, model_version, status, artifact_object_key""",
+                (model_id,),
+            ).fetchone()
+            if model is None:
+                exists = cursor.execute("SELECT id FROM htr_models WHERE id = %s", (model_id,)).fetchone()
+                if exists is None:
+                    raise HTTPException(status_code=404, detail="HTR model not found")
+                raise HTTPException(status_code=409, detail="Model is already revoked or cannot be revoked")
+            _audit(cursor, user["id"], "htr.model_revoked", None,
+                   {"model_id": model_id, "artifact_purge_required": bool(model["artifact_object_key"])})
+    return dict(model)
+
+
 @router.post("/expert/htr/models/{model_id}/evaluation-jobs", status_code=202)
 def queue_htr_model_evaluation(
     model_id: int,
