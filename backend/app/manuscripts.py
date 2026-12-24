@@ -422,3 +422,136 @@ def list_collections(user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLE
                ORDER BY i.name, r.name, c.name, c.id"""
         ).fetchall()
     return [_dict(row) for row in rows]
+
+
+from pydantic import field_validator
+import json
+
+
+class LineGeometryInput(BaseModel):
+    line_number: int = Field(gt=0)
+    baseline: list[tuple[float, float]] = Field(min_length=2, max_length=1000)
+    polygon: list[tuple[float, float]] = Field(min_length=3, max_length=1000)
+
+    @field_validator("baseline", "polygon")
+    @classmethod
+    def coordinates_must_be_nonnegative(cls, points):
+        if any(x < 0 or y < 0 for x, y in points):
+            raise ValueError("Line geometry coordinates must be non-negative")
+        return points
+
+
+class LineReviewInput(BaseModel):
+    decision: str = Field(pattern="^(approve|reject)$")
+
+
+class ResearchNoteInput(BaseModel):
+    note_type: str = Field(default="research", pattern="^(research|codicology|palaeography|rights|question)$")
+    body: str = Field(min_length=1, max_length=12000)
+
+
+@router.post("/research/pages/{page_id}/lines", status_code=201)
+def create_page_line(
+    page_id: int,
+    payload: LineGeometryInput,
+    user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES)),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            page = cursor.execute(
+                """SELECT p.id, p.manuscript_id, m.created_by
+                   FROM displayable_manuscript_pages p
+                   JOIN manuscripts m ON m.id = p.manuscript_id
+                   WHERE p.id = %s""",
+                (page_id,),
+            ).fetchone()
+            if page is None or (
+                user["role"] == "researcher" and page["created_by"] != user["id"]
+            ):
+                raise HTTPException(status_code=404, detail="Displayable manuscript page not found")
+            row = cursor.execute(
+                """INSERT INTO page_lines
+                   (page_id, line_number, baseline, polygon, submitted_by, review_status)
+                   VALUES (%s, %s, %s::jsonb, %s::jsonb, %s, 'draft')
+                   RETURNING id, page_id, line_number, baseline, polygon, review_status, created_at""",
+                (page_id, payload.line_number, json.dumps(payload.baseline),
+                 json.dumps(payload.polygon), user["id"]),
+            ).fetchone()
+            _audit(cursor, user["id"], "manuscript.line_geometry_submitted", None,
+                   {"page_id": page_id, "line_id": row["id"], "review_status": "draft"})
+    return _dict(row)
+
+
+@router.post("/expert/pages/{page_id}/lines/{line_id}/review")
+def review_page_line(
+    page_id: int,
+    line_id: int,
+    payload: LineReviewInput,
+    user: dict[str, Any] = Depends(require_roles("expert", "admin")),
+):
+    status = "reviewed" if payload.decision == "approve" else "rejected"
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            row = cursor.execute(
+                """UPDATE page_lines
+                   SET review_status = %s, reviewed_by = %s, reviewed_at = NOW()
+                   WHERE id = %s AND page_id = %s AND review_status = 'draft'
+                   RETURNING id, page_id, line_number, review_status, reviewed_by, reviewed_at""",
+                (status, user["id"], line_id, page_id),
+            ).fetchone()
+            if row is None:
+                raise HTTPException(status_code=404, detail="Pending line geometry not found")
+            _audit(cursor, user["id"], "manuscript.line_geometry_reviewed", None,
+                   {"page_id": page_id, "line_id": line_id, "decision": payload.decision})
+    return _dict(row)
+
+
+@router.post("/research/manuscripts/{manuscript_id}/notes", status_code=201)
+def create_research_note(
+    manuscript_id: int,
+    payload: ResearchNoteInput,
+    user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES)),
+):
+    with _connect() as connection:
+        with connection.cursor() as cursor:
+            manuscript = cursor.execute(
+                """SELECT id, created_by FROM manuscripts WHERE id = %s
+                   AND (created_by = %s OR %s IN ('expert', 'admin') OR record_status = 'published')""",
+                (manuscript_id, user["id"], user["role"]),
+            ).fetchone()
+            if manuscript is None:
+                raise HTTPException(status_code=404, detail="Manuscript not found")
+            row = cursor.execute(
+                """INSERT INTO manuscript_research_notes
+                   (manuscript_id, user_id, note_type, body)
+                   VALUES (%s, %s, %s, %s)
+                   RETURNING id, manuscript_id, user_id, note_type, body, visibility, created_at""",
+                (manuscript_id, user["id"], payload.note_type, payload.body.strip()),
+            ).fetchone()
+            _audit(cursor, user["id"], "manuscript.research_note_created", None,
+                   {"manuscript_id": manuscript_id, "note_id": row["id"],
+                    "note_type": payload.note_type})
+    return _dict(row)
+
+
+@router.get("/research/manuscripts/{manuscript_id}/notes")
+def list_research_notes(
+    manuscript_id: int,
+    user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES)),
+):
+    with _connect() as connection:
+        manuscript = connection.execute(
+            """SELECT id FROM manuscripts WHERE id = %s
+               AND (created_by = %s OR %s IN ('expert', 'admin') OR record_status = 'published')""",
+            (manuscript_id, user["id"], user["role"]),
+        ).fetchone()
+        if manuscript is None:
+            raise HTTPException(status_code=404, detail="Manuscript not found")
+        rows = connection.execute(
+            """SELECT id, manuscript_id, page_id, user_id, note_type, body, created_at
+               FROM manuscript_research_notes
+               WHERE manuscript_id = %s AND user_id = %s
+               ORDER BY created_at DESC, id DESC""",
+            (manuscript_id, user["id"]),
+        ).fetchall()
+    return [_dict(row) for row in rows]
