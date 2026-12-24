@@ -5,8 +5,7 @@ on:
     branches: [main]
     paths:
       - "docker-compose.production.yml"
-      - "frontend/Dockerfile.production"
-      - "frontend/nginx.production.conf"
+      - "backend/**"
       - "frontend/**"
       - "docs/M11_DEPLOYMENT_AND_DEMO.md"
       - ".github/workflows/m11-production.yml"
@@ -19,11 +18,27 @@ permissions:
 jobs:
   production-compose:
     runs-on: ubuntu-latest
+    env:
+      POSTGRES_PASSWORD: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      POSTGRES_DB: tirs
+      POSTGRES_USER: tirs
+      TIRS_HTTP_PORT: 8080
     steps:
       - uses: actions/checkout@v4
       - name: Validate production Compose configuration
-        env:
-          POSTGRES_PASSWORD: ci-only-not-a-secret
         run: docker compose -f docker-compose.production.yml config --quiet
-      - name: Build production frontend image
-        run: docker build -f frontend/Dockerfile.production -t tirs-frontend:m11 frontend
+      - name: Build production images
+        run: docker compose -f docker-compose.production.yml build
+      - name: Start production stack
+        run: docker compose -f docker-compose.production.yml up -d --wait
+      - name: Apply fresh database migrations
+        run: docker compose -f docker-compose.production.yml exec -T backend python -m app.migrations
+      - name: Smoke-test SPA, health endpoints, and same-origin API
+        run: |
+          curl --fail --retry 20 --retry-connrefused --retry-delay 2 http://localhost:8080/
+          curl --fail http://localhost:8080/healthz
+          curl --fail http://localhost:8080/health
+          curl --fail http://localhost:8080/api/v1/licenses
+      - name: Stop production stack
+        if: always()
+        run: docker compose -f docker-compose.production.yml down
