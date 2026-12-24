@@ -712,3 +712,103 @@ def test_admin_registers_rights_and_dictionary_sources_without_granting_default_
         },
     )
     assert rejected.status_code == 422
+
+
+def test_m4_manuscript_upload_stays_private_until_verified_and_expert_published(postgres_client, monkeypatch, tmp_path):
+    import hashlib
+
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path))
+    url = os.environ["DATABASE_URL"]
+    admin_id, admin_password = _create_admin(url, "m4-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m4-admin@tirs.example.org", "password": admin_password},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=headers,
+        json={"name": "M4 Synthetic Archive", "country_code": "PS"},
+    )
+    assert institution.status_code == 201
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=headers,
+        json={"institution_id": institution.json()["id"], "name": "Manuscript Repository"},
+    )
+    assert repository.status_code == 201
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=headers,
+        json={"repository_id": repository.json()["id"], "name": "CPA Test Collection"},
+    )
+    assert collection.status_code == 201
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=headers,
+        json={
+            "collection_id": collection.json()["id"],
+            "shelfmark": "M4-TEST-001",
+            "title": "Synthetic manuscript upload fixture",
+            "language_codes": ["syc"],
+            "script_codes": ["syriac"],
+            "dialect_codes": ["CPA"],
+            "date_display": "synthetic test fixture",
+        },
+    )
+    assert manuscript.status_code == 201
+    manuscript_id = manuscript.json()["id"]
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses (license_code, name)
+               VALUES ('M4-PENDING-IMAGE', 'Pending manuscript image rights')
+               RETURNING id"""
+        ).fetchone()[0]
+
+    image = b"\\x89PNG\\r\\n\\x1a\\nM4 synthetic image fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript_id}/pages",
+        headers=headers,
+        data={
+            "page_label": "folio-1r", "folio_label": "1",
+            "folio_side": "recto", "sequence_number": "1",
+            "license_id": str(license_id),
+        },
+        files={"file": ("folio.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    page_id = uploaded.json()["id"]
+    assert uploaded.json()["record_status"] == "draft"
+    assert uploaded.json()["license_id"] == license_id
+
+    # Pending rights and draft state keep the image outside public page listings.
+    assert postgres_client.get("/api/v1/manuscript-pages").json() == []
+    assert postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/image").status_code == 404
+    denied_publish = postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript_id}/publish", headers=headers
+    )
+    assert denied_publish.status_code == 403
+
+    with psycopg.connect(url) as connection:
+        connection.execute(
+            """UPDATE licenses SET review_status = 'verified', allows_display = TRUE,
+                      reviewed_by = 'm4-integration-review', reviewed_at = NOW()
+               WHERE id = %s""",
+            (license_id,),
+        )
+
+    published = postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript_id}/publish", headers=headers
+    )
+    assert published.status_code == 200
+    assert published.json()["record_status"] == "published"
+    public_image = postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/image")
+    assert public_image.status_code == 200
+    assert public_image.content == image
+
+    with psycopg.connect(url) as connection:
+        stored = connection.execute(
+            """SELECT image_sha256, image_bytes, storage_backend, record_status
+               FROM manuscript_pages WHERE id = %s""",
+            (page_id,),
+        ).fetchone()
+    assert stored == (hashlib.sha256(image).hexdigest(), len(image), "local", "published")
+    assert (tmp_path / uploaded.json()["id"].__str__()).exists() is False
