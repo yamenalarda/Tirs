@@ -58,3 +58,19 @@ def test_read_api_indexes_are_added_in_a_follow_up_migration():
     assert "transcription_revisions_reviewed_line_idx" in sql
     assert "transcription_annotations_revision_offset_idx" in sql
     assert "word_dictionary_candidates_revision_token_idx" in sql
+
+
+def test_verified_catalogue_and_bibliography_seed_migration():
+    migration = (
+        Path(__file__).resolve().parents[1]
+        / "migrations"
+        / "003_seed_verified_catalogue_and_bibliography.sql"
+    )
+    sql = migration.read_text(encoding="utf-8")
+    assert "Vat. sir. 19" in sql
+    assert "Vat. sir. 628" in sql
+    assert "Sinai Syr. 8" in sql
+    assert "Sinai Syr. 243" in sql
+    assert "CC-BY-4.0-ECF-CPA-2026" in sql
+    assert "research_bibliography" in sql
+    assert "allows_training" in sql
