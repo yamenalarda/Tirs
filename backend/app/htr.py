@@ -148,7 +148,7 @@ def create_htr_dataset_snapshot(
         with connection.cursor() as cursor:
             eligible = cursor.execute(
                 """SELECT DISTINCT ON (tr.page_line_id)
-                          tr.id AS revision_id, tr.page_line_id, p.id AS page_id,
+                          tr.id AS revision_id, eligible.approval_id, tr.page_line_id, p.id AS page_id,
                           m.id AS manuscript_id, p.license_id, p.image_sha256
                    FROM training_eligible_revisions eligible
                    JOIN transcription_revisions tr ON tr.id = eligible.revision_id
@@ -189,9 +189,9 @@ def create_htr_dataset_snapshot(
             for item in eligible:
                 cursor.execute(
                     """INSERT INTO htr_dataset_export_items
-                       (export_id, revision_id, page_id, license_id, image_sha256, split)
-                       VALUES (%s, %s, %s, %s, %s, %s)""",
-                    (export["id"], item["revision_id"], item["page_id"],
+                       (export_id, revision_id, training_approval_id, page_id, license_id, image_sha256, split)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                    (export["id"], item["revision_id"], item["approval_id"], item["page_id"],
                      item["license_id"], item["image_sha256"],
                      _split_for_manuscript(item["manuscript_id"])),
                 )
