@@ -77,7 +77,7 @@ The first administrator is bootstrapped from a trusted server-side terminal usin
 python -m app.admin_cli create-first-admin <email>
 ```
 
-The CLI prompts for the password without echoing it, requires at least 12 characters, and refuses to create a second first administrator. Do not put the password in command-line arguments, environment files, GitHub, or chat.
+The CLI prompts for the password without echoing it, requires at least 12 characters, and refuses to create a second first administrator. If the supplied email already belongs to a pending researcher account, the command promotes that account, activates it, marks its email as verified, and replaces its password with the newly confirmed administrator password. Do not put the password in command-line arguments, environment files, GitHub, or chat.
 
 The Render service's administrative terminal/bootstrap step has not yet been verified. Until it is completed, the administrator-only M14 diagnostic cannot be called with a valid admin session.
 
