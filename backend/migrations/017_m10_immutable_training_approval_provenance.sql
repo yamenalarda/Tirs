@@ -13,7 +13,7 @@ CREATE TABLE htr_training_approval_events (
       CHECK (approval_snapshot_sha256 IS NULL OR approval_snapshot_sha256 ~ '^[0-9a-f]{64}$'),
     approved_by_user_id BIGINT REFERENCES users(id) ON DELETE RESTRICT,
     expert_identifier TEXT NOT NULL,
-    approval_note TEXT NOT NULL,
+    approval_note TEXT,
     approved_at TIMESTAMPTZ NOT NULL,
     revoked_at TIMESTAMPTZ,
     occurred_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

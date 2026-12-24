@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
+from psycopg.rows import dict_row
 
 from app import main
 from app.tei_export import TEI_NS
@@ -160,7 +161,7 @@ def test_tei_endpoint_exports_postgres_rows_and_filters_hidden_data(tei_postgres
 
 def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres_client):
     url = os.environ["DATABASE_URL"]
-    with psycopg.connect(url) as connection:
+    with psycopg.connect(url, row_factory=dict_row) as connection:
         reviewer_id = connection.execute(
             """INSERT INTO users
                (email, password_hash, role, account_status, email_verified_at)
