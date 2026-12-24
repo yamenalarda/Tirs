@@ -248,7 +248,7 @@ def create_htr_dataset_snapshot(
             if not eligible:
                 raise HTTPException(status_code=409, detail="No fully reviewed, explicitly training-authorized lines are currently eligible")
             for item in eligible:
-                current_digest = approval_snapshot_sha256({
+                current_digest = build_approval_snapshot_sha256({
                     "id": item["revision_id"],
                     "revision_number": item["revision_number"],
                     "text_syriac": item["text_syriac"],

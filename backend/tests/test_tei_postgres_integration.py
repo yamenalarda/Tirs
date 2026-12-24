@@ -167,29 +167,29 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                (email, password_hash, role, account_status, email_verified_at)
                VALUES ('m10-reviewer@tirs.example.org', 'not-used', 'expert', 'active', NOW())
                RETURNING id"""
-        ).fetchone()[0]
+        ).fetchone()["id"]
         approver_id = connection.execute(
             """INSERT INTO users
                (email, password_hash, role, account_status, email_verified_at)
                VALUES ('m10-approver@tirs.example.org', 'not-used', 'expert', 'active', NOW())
                RETURNING id"""
-        ).fetchone()[0]
+        ).fetchone()["id"]
         page_license = connection.execute(
             """INSERT INTO licenses
                (license_code, name, allows_training, review_status, reviewed_by, reviewed_at)
                VALUES ('M10-PAGE-TRAIN', 'Synthetic page training', TRUE,
                        'verified', 'integration-test', NOW()) RETURNING id"""
-        ).fetchone()[0]
+        ).fetchone()["id"]
         text_license = connection.execute(
             """INSERT INTO licenses
                (license_code, name, allows_training, review_status, reviewed_by, reviewed_at)
                VALUES ('M10-TEXT-TRAIN', 'Synthetic text training', TRUE,
                        'verified', 'integration-test', NOW()) RETURNING id"""
-        ).fetchone()[0]
+        ).fetchone()["id"]
         source_id = connection.execute(
             """INSERT INTO archival_sources (institution, title)
                VALUES ('Synthetic M10 Archive', 'Synthetic approval witness') RETURNING id"""
-        ).fetchone()[0]
+        ).fetchone()["id"]
         page_id = connection.execute(
             """INSERT INTO manuscript_pages
                (source_id, page_label, image_object_key, image_sha256, media_type,
@@ -197,7 +197,7 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                VALUES (%s, 'M10-1r', 'private/m10-synthetic.png', %s,
                        'image/png', %s, 'published') RETURNING id""",
             (source_id, "b" * 64, page_license),
-        ).fetchone()[0]
+        ).fetchone()["id"]
         line_id = connection.execute(
             """INSERT INTO page_lines
                (page_id, line_number, baseline, polygon, review_status, reviewed_by, reviewed_at)
@@ -205,7 +205,7 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                        '[[0, 0], [100, 0], [100, 20], [0, 20]]',
                        'reviewed', %s, NOW()) RETURNING id""",
             (page_id, reviewer_id),
-        ).fetchone()[0]
+        ).fetchone()["id"]
         revision_id = connection.execute(
             """INSERT INTO transcription_revisions
                (page_line_id, revision_number, text_syriac, origin, review_status,
@@ -213,7 +213,7 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed',
                        'synthetic-author', %s, NOW(), %s) RETURNING id""",
             (line_id, reviewer_id, text_license),
-        ).fetchone()[0]
+        ).fetchone()["id"]
         digest = "c" * 64
         approval_id = connection.execute(
             """INSERT INTO expert_training_approvals
@@ -222,7 +222,7 @@ def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres
                VALUES (%s, 'synthetic-expert', 'Synthetic independent approval',
                        %s, 'active', %s) RETURNING id""",
             (revision_id, approver_id, digest),
-        ).fetchone()[0]
+        ).fetchone()["id"]
 
         eligible = connection.execute(
             "SELECT approval_event_id FROM training_eligible_revisions WHERE revision_id = %s",
