@@ -232,13 +232,20 @@ def revoke_htr_dataset_snapshot(
     with _connect() as connection:
         with connection.cursor() as cursor:
             row = cursor.execute(
-                """UPDATE htr_dataset_exports SET status = 'revoked'
-                   WHERE id = %s AND status IN ('prepared', 'exported')
-                   RETURNING id, dataset_name, dataset_version, status, export_key""",
+                """SELECT id, dataset_name, dataset_version, status, export_key
+                   FROM htr_dataset_exports WHERE id = %s FOR UPDATE""",
                 (export_id,),
             ).fetchone()
             if row is None:
-                raise HTTPException(status_code=404, detail="Active HTR dataset snapshot not found")
+                raise HTTPException(status_code=404, detail="HTR dataset snapshot not found")
+            if row["status"] in ("prepared", "exported"):
+                cursor.execute(
+                    "UPDATE htr_dataset_exports SET status = 'revoked' WHERE id = %s",
+                    (export_id,),
+                )
+                row["status"] = "revoked"
+            if row["status"] != "revoked":
+                raise HTTPException(status_code=409, detail="HTR dataset snapshot cannot be revoked from its current state")
             purged = _purge_revoked_export(cursor, row["id"], row["export_key"])
             _audit(cursor, user["id"], "htr.dataset_snapshot_revoked", None,
                    {"dataset_export_id": export_id, "purged": purged})
