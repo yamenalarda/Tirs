@@ -386,3 +386,39 @@ def get_manuscript_page_image(page_id: int):
     except (OSError, ValueError, RuntimeError, FileNotFoundError) as exc:
         raise HTTPException(status_code=404, detail="Manuscript image not found") from exc
     return FileResponse(path, media_type=page["media_type"], filename=None)
+
+
+@router.get("/research/institutions")
+def list_institutions(user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES))):
+    with _connect() as connection:
+        rows = connection.execute(
+            "SELECT id, name, country_code, website_uri FROM archival_institutions ORDER BY name, id"
+        ).fetchall()
+    return [_dict(row) for row in rows]
+
+
+@router.get("/research/repositories")
+def list_repositories(user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES))):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT r.id, r.institution_id, r.name, r.repository_code,
+                      i.name AS institution_name
+               FROM archival_repositories r
+               JOIN archival_institutions i ON i.id = r.institution_id
+               ORDER BY i.name, r.name, r.id"""
+        ).fetchall()
+    return [_dict(row) for row in rows]
+
+
+@router.get("/research/collections")
+def list_collections(user: dict[str, Any] = Depends(require_roles(*RESEARCH_ROLES))):
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT c.id, c.repository_id, c.name, c.collection_code,
+                      r.name AS repository_name, i.name AS institution_name
+               FROM archival_collections c
+               JOIN archival_repositories r ON r.id = c.repository_id
+               JOIN archival_institutions i ON i.id = r.institution_id
+               ORDER BY i.name, r.name, c.name, c.id"""
+        ).fetchall()
+    return [_dict(row) for row in rows]
