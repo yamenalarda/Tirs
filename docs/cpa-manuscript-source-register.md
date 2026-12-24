@@ -91,6 +91,12 @@ separate, but the catalogue records alone are not image downloads or image licen
   of the Virgin, Jeremiah, and other fragments.
 - The undertext folios belong to one physical codex and must remain in one
   manuscript-level split.
+- The portal identifies CPA undertexts in Matthew (f. 1), Cyril of Jerusalem's
+  Catecheses (ff. 2–3, 6–7, 55, 60), Dormition material (ff. 4–5 and 8–9),
+  Jeremiah (ff. 10–11), a lectionary (f. 58), unidentified text (ff. 59 and 62),
+  and Pseudo-Chrysostom's *On Penitence* (f. 61). Several of these folios also
+  carry Greek undertexts. Record the exact layer, not just the folio, and never
+  treat the folio's overtext or Greek undertext as CPA.
 
 ### Sinai Georgian NF M 55
 
@@ -98,8 +104,10 @@ separate, but the catalogue records alone are not image downloads or image licen
 - Ark: `ark:/21198/z1d50wzn`
 - Georgian codex dated to the 10th century; the portal identifies CPA undertext
   fragments including Mark (ff. 19–20) and an unidentified text.
-- Treat it as a distinct manuscript object from NF M 19 and NF frag 5, subject
-  to expert confirmation of the relevant folio identities.
+- The portal links Georgian NF M 13 as disjecta membra of NF M 55. Keep those
+  fragments linked as one reconstructed manuscript unit for corpus splitting
+  unless a specialist establishes a different physical relationship.
+- Treat it as distinct from NF M 19 and NF frag 5, subject to expert confirmation.
 
 The portal's metadata is useful for page/layer identification, but does not by
 itself grant access to, or rights in, manuscript images. Before adding image bytes,
