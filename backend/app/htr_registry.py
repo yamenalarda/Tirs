@@ -379,7 +379,25 @@ def queue_htr_model_evaluation(
             ).fetchone()
             if overlap:
                 raise HTTPException(status_code=409, detail="Evaluation test manuscripts overlap with this model's training or validation manuscripts")
-            try:
+            existing_job = cursor.execute(
+                """SELECT id, status FROM htr_model_evaluation_jobs
+                   WHERE model_id = %s AND evaluation_export_id = %s FOR UPDATE""",
+                (model_id, payload.evaluation_export_id),
+            ).fetchone()
+            if existing_job:
+                if existing_job["status"] != "failed":
+                    raise HTTPException(status_code=409, detail="An evaluation job already exists for this model and dataset")
+                job = cursor.execute(
+                    """UPDATE htr_model_evaluation_jobs
+                       SET status = 'queued', error_code = NULL, evaluation_id = NULL,
+                           report_object_key = NULL, report_sha256 = NULL,
+                           started_at = NULL, completed_at = NULL, updated_at = NOW(),
+                           requested_by = %s
+                       WHERE id = %s
+                       RETURNING id, model_id, evaluation_export_id, status, created_at""",
+                    (user["id"], existing_job["id"]),
+                ).fetchone()
+            else:
                 job = cursor.execute(
                     """INSERT INTO htr_model_evaluation_jobs
                        (model_id, evaluation_export_id, requested_by)
