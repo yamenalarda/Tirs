@@ -266,6 +266,7 @@ def update_account_status(user_id: int, payload: AccountStatusInput,
         raise HTTPException(status_code=409, detail="Administrators cannot change their own account status")
     with _connect() as connection:
         with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(424242, 1)")
             target = cursor.execute(
                 "SELECT id, role, account_status FROM users WHERE id = %s FOR UPDATE",
                 (user_id,),
