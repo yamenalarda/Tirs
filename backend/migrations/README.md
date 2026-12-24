@@ -152,3 +152,34 @@ Image display and image download are separate permissions. The public image rout
 requires verified display permission; the download route additionally requires
 verified `allows_download = TRUE`. Neither permission implies training or
 redistribution permission. HTR and model-training pipelines remain outside M4.
+
+
+## Migration 009 — rights-gated HTR datasets and model provenance
+
+`009_m5_htr_foundation.sql` adds authenticated expert training-approval provenance,
+revocation, immutable dataset snapshots and item-level license/image hashes, HTR model
+registry metadata, evaluation metrics, and model/confidence references on generated
+transcription revisions.
+
+The training eligibility view is deliberately stricter than the earlier foundation:
+the transcription must be reviewed; its line geometry must be legacy-reviewed or
+expert-reviewed; the manuscript page must be published; its license must be verified
+and explicitly allow training; and a current approval linked to an authenticated expert
+must exist. Old approval rows without an authenticated reviewer are held and are not
+eligible until re-approved through the M5 workflow.
+
+M5 dataset snapshots select only the latest revision for each line. Revisions with
+`uncertain` or `restored` reading annotations are excluded from supervised training
+until a reviewed transcription policy explicitly handles those categories. Dataset
+splits are stable at manuscript level so pages/lines from the same manuscript cannot
+leak across train, validation, and test sets.
+
+The optional Kraken 7.3.0 environment is isolated from the FastAPI runtime:
+`requirements-htr.txt` and `Dockerfile.htr` are only for dataset export/training.
+The exporter produces PAGE XML 2019-07-15 with Syriac Unicode preserved as reviewed.
+It re-checks current rights at export time and records a SHA-256 manifest. Exported
+images and transcriptions remain private training data; export does not grant
+redistribution or public-display rights.
+
+No real manuscript images or transcriptions are included in this migration or seeded
+into the repository. The migration creates provenance structures only.
