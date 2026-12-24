@@ -712,3 +712,118 @@ def test_admin_registers_rights_and_dictionary_sources_without_granting_default_
         },
     )
     assert rejected.status_code == 422
+
+
+def test_manuscript_catalog_admin_workflow_and_page_rights_filter(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    admin_id, password = _create_admin(url, "m4-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m4-admin@tirs.example.org", "password": password},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    assert postgres_client.post(
+        "/api/v1/admin/institutions",
+        json={"name": "M4 Test Archive", "country_code": "PS"},
+    ).status_code == 401
+
+    institution = postgres_client.post(
+        "/api/v1/admin/institutions", headers=headers,
+        json={"name": "M4 Test Archive", "country_code": "PS"},
+    )
+    assert institution.status_code == 201
+    collection = postgres_client.post(
+        "/api/v1/admin/collections", headers=headers,
+        json={"institution_id": institution.json()["id"], "name": "CPA Test Collection"},
+    )
+    assert collection.status_code == 201
+
+    with psycopg.connect(url) as connection:
+        source_id = connection.execute(
+            """INSERT INTO archival_sources (institution, collection_name, shelfmark, title)
+               VALUES ('M4 Test Archive', 'CPA Test Collection', 'M4-1', 'Synthetic catalog source')
+               RETURNING id"""
+        ).fetchone()[0]
+        license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, review_status, reviewed_by, reviewed_at)
+               VALUES ('M4-DISPLAY', 'M4 display test', TRUE, 'verified', 'm4-test', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
+    manuscript = postgres_client.post(
+        "/api/v1/admin/manuscripts", headers=headers,
+        json={
+            "collection_id": collection.json()["id"],
+            "archival_source_id": source_id,
+            "shelfmark": "M4-1",
+            "title": "Synthetic manuscript metadata fixture",
+            "language_codes": ["syc", "arc"],
+            "date_display": "c. 1200–1300",
+            "date_earliest": "1200-01-01",
+            "date_latest": "1300-12-31",
+        },
+    )
+    assert manuscript.status_code == 201
+    manuscript_id = manuscript.json()["id"]
+    assert manuscript.json()["record_status"] == "draft"
+    assert postgres_client.get("/api/v1/manuscripts").json() == []
+
+    published = postgres_client.patch(
+        f"/api/v1/admin/manuscripts/{manuscript_id}/status",
+        headers=headers, json={"record_status": "published"},
+    )
+    assert published.status_code == 200
+    catalog = postgres_client.get("/api/v1/manuscripts")
+    assert catalog.status_code == 200
+    assert len(catalog.json()) == 1
+    assert catalog.json()[0]["institution_name"] == "M4 Test Archive"
+
+    with psycopg.connect(url) as connection:
+        allowed_page_id = connection.execute(
+            """INSERT INTO manuscript_pages
+               (source_id, manuscript_id, page_label, image_object_key, image_sha256,
+                media_type, license_id, record_status, folio_label, folio_side, sequence_number)
+               VALUES (%s, %s, 'folio 1r', 'm4/private/folio-1r.tif', %s,
+                       'image/tiff', %s, 'published', '1r', 'recto', 1)
+               RETURNING id""",
+            (source_id, manuscript_id, "b" * 64, license_id),
+        ).fetchone()[0]
+        denied_license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, review_status, reviewed_by, reviewed_at)
+               VALUES ('M4-NO-DISPLAY', 'M4 denied display test', FALSE, 'verified', 'm4-test', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+        connection.execute(
+            """INSERT INTO manuscript_pages
+               (source_id, manuscript_id, page_label, image_object_key, image_sha256,
+                media_type, license_id, record_status, sequence_number)
+               VALUES (%s, %s, 'folio 1v', 'm4/private/folio-1v.tif', %s,
+                       'image/tiff', %s, 'published', 2)""",
+            (source_id, manuscript_id, "c" * 64, denied_license_id),
+        )
+
+    pages = postgres_client.get(f"/api/v1/manuscripts/{manuscript_id}/pages")
+    assert pages.status_code == 200
+    assert [page["id"] for page in pages.json()] == [allowed_page_id]
+    assert "image_object_key" not in pages.json()[0]
+    assert pages.json()[0]["folio_side"] == "recto"
+
+    hidden = postgres_client.get("/api/v1/manuscripts/999999")
+    assert hidden.status_code == 404
+
+    with psycopg.connect(url) as connection:
+        event_types = {
+            row[0] for row in connection.execute(
+                "SELECT event_type FROM audit_events WHERE actor_user_id = %s", (admin_id,)
+            ).fetchall()
+        }
+    assert {
+        "manuscript.institution_created",
+        "manuscript.collection_created",
+        "manuscript.record_created",
+        "manuscript.record_status_changed",
+    }.issubset(event_types)
