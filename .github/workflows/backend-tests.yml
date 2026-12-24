@@ -4,7 +4,7 @@ on:
   push:
     branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary"]
   pull_request:
-    branches: ["main", "m1/data-foundation", "m2/auth-and-audit"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary"]
 
 permissions:
   contents: read
