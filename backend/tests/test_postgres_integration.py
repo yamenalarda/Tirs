@@ -11,7 +11,7 @@ from pathlib import Path
 
 import psycopg
 import pytest
-from fastapi.example.orgclient import TestClient
+from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
 
 from app import main
