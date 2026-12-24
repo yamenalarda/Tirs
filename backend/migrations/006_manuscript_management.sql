@@ -88,3 +88,13 @@ CREATE INDEX manuscript_pages_manuscript_sequence_idx
 
 -- The catalogue API never publishes a manuscript automatically. Existing legacy
 -- page visibility remains governed by displayable_manuscript_pages and its license view.
+
+-- Refresh the view after adding columns: PostgreSQL expands p.* at view creation
+-- time, so CREATE OR REPLACE is required for the new storage metadata field.
+CREATE OR REPLACE VIEW displayable_manuscript_pages AS
+SELECT p.*
+FROM manuscript_pages AS p
+JOIN licenses AS l ON l.id = p.license_id
+WHERE p.record_status = 'published'
+  AND l.review_status = 'verified'
+  AND l.allows_display = TRUE;
