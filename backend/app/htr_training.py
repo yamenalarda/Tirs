@@ -192,8 +192,11 @@ def _verify_export(job: dict[str, Any], export_dir: Path) -> tuple[dict[str, Any
     items = manifest.get("items")
     if not isinstance(items, list) or len(items) != manifest.get("page_count"):
         raise ValueError("dataset_manifest_page_count_mismatch")
-    listed_paths = {path.relative_to(export_dir).as_posix()
-                    for paths in split_paths.values() for path in paths}
+    listed_entries = [path.relative_to(export_dir).as_posix()
+                      for paths in split_paths.values() for path in paths]
+    listed_paths = set(listed_entries)
+    if len(listed_entries) != len(listed_paths):
+        raise ValueError("duplicate_page_xml_across_splits")
     item_paths = set()
     manuscript_splits: dict[int, str] = {}
     total_lines = 0
@@ -203,6 +206,8 @@ def _verify_export(job: dict[str, Any], export_dir: Path) -> tuple[dict[str, Any
         split = item.get("split")
         if not isinstance(relative_xml, str) or split not in split_paths:
             raise ValueError("invalid_manifest_item")
+        if not relative_xml.startswith(f"{split}/"):
+            raise ValueError("page_xml_in_wrong_split_directory")
         if relative_xml in item_paths or relative_xml not in listed_paths:
             raise ValueError("duplicate_or_unlisted_page_xml")
         item_paths.add(relative_xml)
