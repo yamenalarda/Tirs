@@ -222,3 +222,25 @@ def list_reviewed_transcription_annotations(
         """,
         (revision_id, limit, offset),
     )
+
+
+@app.get("/api/v1/bibliography", tags=["scholarly metadata"])
+def list_open_bibliography(
+    limit: int = Query(default=50, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict[str, Any]]:
+    """List bibliographic records whose associated publication license is verified for display."""
+    return _fetch_all(
+        """
+        SELECT rb.id, rb.citation_key, rb.title, rb.creators, rb.publisher,
+               rb.publication_date, rb.doi, rb.source_uri, rb.resource_type,
+               rb.language_codes, rb.notes, l.name AS license_name,
+               l.license_uri, l.attribution_required
+        FROM research_bibliography AS rb
+        JOIN licenses AS l ON l.id = rb.license_id
+        WHERE l.review_status = 'verified' AND l.allows_display = TRUE
+        ORDER BY rb.publication_date DESC NULLS LAST, rb.title, rb.id
+        LIMIT %s OFFSET %s
+        """,
+        (limit, offset),
+    )
