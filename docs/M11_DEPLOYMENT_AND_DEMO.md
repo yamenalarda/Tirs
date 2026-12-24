@@ -8,7 +8,7 @@ Provide a repeatable production-shaped deployment for Tirs without exposing Post
 
 - Nginx serves the compiled Vite frontend and proxies same-origin `/api/` requests to FastAPI in the Compose deployment. For Cloudflare Pages, `frontend/functions/api/[[path]].ts` provides the same-origin API proxy to a separately hosted FastAPI origin.
 - FastAPI and PostgreSQL are reachable only on the private Compose network.
-- PostgreSQL, manuscript media, and HTR artifacts use persistent named volumes.
+- PostgreSQL and HTR artifacts use persistent named volumes in the Compose deployment. Manuscript images can use the local private volume or the Cloudflare R2 object-storage adapter.
 - Only the frontend gateway publishes a host port.
 - The development Compose stack remains unchanged.
 
@@ -65,9 +65,23 @@ The frontend is prepared for Cloudflare Pages without changing its relative `/ap
 - **Build output directory:** `dist`
 - **Pages environment variable:** `TIRS_API_ORIGIN`, set to the HTTPS origin of the separately hosted FastAPI service (for example, `https://api.example.org`; do not include a path or trailing API prefix).
 
-The Pages Function at `frontend/functions/api/[[path]].ts` forwards API requests, including query strings, request bodies, and bearer authorization headers, to that origin. This keeps browser requests same-origin and avoids exposing backend CORS configuration to the browser. The API service still needs its own database, persistent manuscript storage, secrets, HTTPS, backups, and monitoring. A missing or invalid API origin fails closed with an explicit error; it does not silently send API traffic elsewhere.
+The Pages Function at `frontend/functions/api/[[path]].ts` forwards API requests, including query strings, request bodies, and bearer authorization headers, to that origin. This keeps browser requests same-origin and avoids exposing backend CORS configuration to the browser. The API service still needs its own database, R2 credentials (or a deliberately selected persistent local volume), secrets, HTTPS, backups, and monitoring. A missing or invalid API origin fails closed with an explicit error; it does not silently send API traffic elsewhere.
 
 Configure `TIRS_API_ORIGIN` separately for production and preview environments. Do not put database credentials or other backend secrets in frontend build variables. This repository change prepares the Pages integration; it does not create a Cloudflare project or deploy a public URL.
+
+## Cloudflare R2 manuscript storage
+
+The backend supports a private Cloudflare R2 bucket through its S3-compatible API. Create a bucket and an API token scoped to that bucket, then configure these **backend-only** environment variables on the API host:
+
+- `TIRS_STORAGE_BACKEND=r2`
+- `TIRS_R2_ACCOUNT_ID`
+- `TIRS_R2_ACCESS_KEY_ID`
+- `TIRS_R2_SECRET_ACCESS_KEY`
+- `TIRS_R2_BUCKET`
+
+The adapter uses the account endpoint `https://<account-id>.r2.cloudflarestorage.com`, stores objects under opaque server-generated keys, and never exposes the bucket publicly. Keep the bucket private and do not put R2 credentials in Cloudflare Pages variables or browser code. Image retrieval remains behind the Tirs API and the existing display/download controls. The local adapter remains available for development and self-hosted deployments.
+
+For Cloudflare Pages, configure only `TIRS_API_ORIGIN` in Pages. Configure the R2 variables on the separate FastAPI hosting service. Verify upload, image display, permitted download, object deletion on failed database writes, and persistence after an API redeploy before accepting research images.
 
 ## Public hosting requirements
 
