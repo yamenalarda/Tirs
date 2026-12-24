@@ -269,12 +269,13 @@ def export_dataset(export_id: int, output_dir: Path | None = None) -> dict[str, 
         return result
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
+        shutil.rmtree(output_dir, ignore_errors=True)
         # If the final directory handoff fails, restore a retryable snapshot.
         try:
             with _db_connect() as connection:
                 connection.execute(
                     """UPDATE htr_dataset_exports
-                       SET status = 'prepared', manifest_sha256 = NULL, exported_at = NULL
+                       SET status = 'prepared', manifest_sha256 = NULL, exported_at = NULL, export_key = NULL
                        WHERE id = %s AND status = 'exported'""",
                     (export_id,),
                 )
