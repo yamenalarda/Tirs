@@ -134,7 +134,9 @@ def load_records(manifest_path: Path) -> list[dict[str, Any]]:
                 raise CorpusValidationError(f"line {line_number}: language_code must be a string")
             if record.get("script_code") and not isinstance(record["script_code"], str):
                 raise CorpusValidationError(f"line {line_number}: script_code must be a string")
-            if not isinstance(record["dialect_code"], str) or record["dialect_code"].strip().lower() not in TARGET_DIALECT_CODES:
+            dialect_code = record["dialect_code"]
+            if (not isinstance(dialect_code, str)
+                    or dialect_code.strip().lower() not in TARGET_DIALECT_CODES):
                 raise CorpusValidationError(
                     f"line {line_number}: dialect_code must explicitly identify Christian Palestinian Aramaic (cpa)"
                 )
