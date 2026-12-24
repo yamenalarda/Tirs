@@ -198,7 +198,7 @@ def list_research_manuscripts(
         else:
             rows = connection.execute(
                 """SELECT m.id, m.shelfmark, m.title, m.date_display, m.record_status,
-                          c.name AS collection_name, r.name AS repository_name,
+                          COUNT(p.id)::int AS page_count, c.name AS collection_name, r.name AS repository_name,
                           i.name AS institution_name
                    FROM manuscripts m
                    JOIN archival_collections c ON c.id = m.collection_id
