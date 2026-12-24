@@ -17,8 +17,3 @@ services:
         sync: false
       - key: TIRS_STORAGE_BACKEND
         value: disabled
-        sync: false
-        sync: false
-        sync: false
-        sync: false
-
