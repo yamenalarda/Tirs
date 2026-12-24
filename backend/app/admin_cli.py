@@ -11,8 +11,18 @@ from pwdlib import PasswordHash
 
 
 def main() -> int:
-    if len(sys.argv) != 3 or sys.argv[1] != "create-first-admin":
-        print("Usage: python -m app.admin_cli create-first-admin <email>", file=sys.stderr)
+    if len(sys.argv) not in (3, 4) or sys.argv[1] != "create-first-admin":
+        print(
+            "Usage: python -m app.admin_cli create-first-admin <email> [--password-from-env]",
+            file=sys.stderr,
+        )
+        return 2
+    non_interactive = len(sys.argv) == 4 and sys.argv[3] == "--password-from-env"
+    if len(sys.argv) == 4 and not non_interactive:
+        print("Unsupported bootstrap option.", file=sys.stderr)
+        return 2
+    if non_interactive and os.environ.get("GITHUB_ACTIONS") != "true":
+        print("Environment-password mode is restricted to GitHub Actions.", file=sys.stderr)
         return 2
     email = sys.argv[2].strip().lower()
     if not re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email):
@@ -22,10 +32,19 @@ def main() -> int:
     if not url:
         print("DIRECT_DATABASE_URL or DATABASE_URL is not set.", file=sys.stderr)
         return 1
-    password = getpass.getpass("Admin password (12+ characters): ")
-    confirmation = getpass.getpass("Confirm password: ")
-    if password != confirmation or len(password) < 12 or len(password) > 256:
-        print("Passwords must match and contain 12–256 characters.", file=sys.stderr)
+    if non_interactive:
+        password = os.environ.get("TIRS_FIRST_ADMIN_PASSWORD", "")
+        if not password:
+            print("TIRS_FIRST_ADMIN_PASSWORD is required for GitHub Actions bootstrap.", file=sys.stderr)
+            return 2
+    else:
+        password = getpass.getpass("Admin password (12+ characters): ")
+        confirmation = getpass.getpass("Confirm password: ")
+        if password != confirmation:
+            print("Passwords must match and contain 12–256 characters.", file=sys.stderr)
+            return 2
+    if len(password) < 12 or len(password) > 256:
+        print("Passwords must contain 12–256 characters.", file=sys.stderr)
         return 2
     try:
         with psycopg.connect(
@@ -64,7 +83,7 @@ def main() -> int:
                            VALUES (%s, %s, 'admin', 'active', NOW())
                            RETURNING id""",
                         (email, password_hash),
-                    ).fetchone()["id"]
+                    ).fetchone()[0]
                     action = "admin.first_account_created"
                     message = "Created first administrator account"
                 cursor.execute(
