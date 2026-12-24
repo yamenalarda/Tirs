@@ -405,10 +405,6 @@ def queue_htr_model_evaluation(
                        RETURNING id, model_id, evaluation_export_id, status, created_at""",
                     (model_id, payload.evaluation_export_id, user["id"]),
                 ).fetchone()
-            except Exception as exc:
-                if getattr(exc, "sqlstate", None) == "23505":
-                    raise HTTPException(status_code=409, detail="An evaluation job already exists for this model and dataset") from exc
-                raise
             _audit(cursor, user["id"], "htr.model_evaluation_queued", None,
                    {"evaluation_job_id": job["id"], "model_id": model_id,
                     "evaluation_export_id": payload.evaluation_export_id})
