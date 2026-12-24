@@ -6,22 +6,16 @@
     <a href="https://github.com/yamenalarda/Tirs/commits/main"><img src="https://img.shields.io/github/last-commit/yamenalarda/Tirs?label=updated" alt="Last updated" /></a>
     <a href="https://github.com/yamenalarda/Tirs"><img src="https://img.shields.io/github/repo-size/yamenalarda/Tirs?label=repository" alt="Repository size" /></a>
   </p>
-  <p>
-    <a href="#about">About</a> ·
-    <a href="#research-workspace">Research workspace</a> ·
-    <a href="#architecture">Architecture</a> ·
-    <a href="#run-locally">Run locally</a> ·
-    <a href="#project-status">Status</a>
-  </p>
+  <p><a href="#about">About</a> · <a href="#research-workspace">Research workspace</a> · <a href="#architecture">Architecture</a> · <a href="#run-locally">Run locally</a> · <a href="#project-readiness">Readiness</a></p>
 </div>
 
 ---
 
 ## About
 
-**Tirs (طِرْس)** is a digital research platform for preserving, reading, and studying Christian Palestinian Aramaic heritage. Its purpose is to give manuscript-based scholarship a careful digital home: from cataloguing sources and folios to recording transcriptions, comparing readings, and preparing structured language resources.
+**Tirs (طِرْس)** is a digital research platform for preserving, reading, and studying Christian Palestinian Aramaic heritage. It provides a careful digital workspace for manuscript cataloguing, folio images, transcription, review, lexical research, translation, and structured scholarly resources.
 
-The visual identity takes its cue from the manuscript tradition itself: a folio, scribal ruling, a colophon-like seal, and the Syriac name — rather than the visual language of a generic software product.
+The wordmark is drawn as **TIRS in Latin letters**, with Syriac-inspired calligraphic proportions, on an aged yellow manuscript leaf. The visual direction takes inspiration from the restrained manuscript-first presentation of [Syri.ac](https://www.syri.ac/) without reusing its artwork.
 
 ## Research workspace
 
@@ -32,7 +26,7 @@ The visual identity takes its cue from the manuscript tradition itself: a folio,
 - **Structured export** — prepare research data for interoperable formats such as TEI P5.
 - **Roles and auditability** — manage access and preserve important research actions.
 
-Tirs is an evolving research platform. Feature availability and completeness vary by milestone; it does not claim complete manuscript coverage or finished automated transcription.
+Tirs is an evolving research platform. Feature availability and completeness vary; it does not claim complete manuscript coverage or finished automated transcription.
 
 ## Architecture
 
@@ -64,28 +58,28 @@ docker compose up --build
 
 Use the local frontend and API addresses printed by Docker Compose.
 
-### Production-shaped deployment
+### Hosting and deployment
 
-See [M11 — Deployment and public demo readiness](docs/M11_DEPLOYMENT_AND_DEMO.md) for Cloudflare Pages settings, the API proxy, private R2 configuration, migrations, and operational checks.
+See [the deployment guide](docs/DEPLOYMENT_GUIDE.md) for Cloudflare Pages settings, the API proxy, private R2 configuration, database migrations, and operational checks.
 
 ## Language support
 
 The interface defaults to English and supports Arabic with right-to-left layout when selected. The research focus is Christian Palestinian Aramaic.
 
-## Project status
+## Project readiness
 
-- M0–M11 implementation milestones are merged into `main`.
-- Production-shaped Docker build, migration, startup, and smoke-test checks pass in CI.
+- Core research application, API, database, and role-management foundations are implemented.
+- Production-shaped Docker build, migration, startup, and smoke-test checks run in CI.
 - Cloudflare Pages build and same-origin API proxy are implemented and type-checked.
 - Private Cloudflare R2 storage adapter and automated adapter tests are implemented.
-- A live Cloudflare project, R2 bucket, backend host, database service, and public URL still need account-level setup and end-to-end verification.
+- A live Cloudflare project, R2 bucket, backend host, database service, and public URL still require account-level provisioning and end-to-end verification.
 - Web deployment is separate from any future model training or inference work.
 
 Follow [GitHub Actions](https://github.com/yamenalarda/Tirs/actions) for automated checks.
 
 ## Documentation
 
-- [Deployment and public demo readiness](docs/M11_DEPLOYMENT_AND_DEMO.md)
+- [Deployment guide](docs/DEPLOYMENT_GUIDE.md)
 - [Documentation index](docs/README.md)
 
 ## Principles
