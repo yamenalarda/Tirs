@@ -29,6 +29,7 @@ from PIL import Image
 from psycopg.rows import dict_row
 
 from app.storage import get_storage_backend
+from app.htr_storage import export_root, purge_export, resolve_export_key
 
 PAGE_NS = "http://schema.primaresearch.org/PAGE/gts/pagecontent/2019-07-15"
 ET.register_namespace("", PAGE_NS)
@@ -239,9 +240,15 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
 
 
 
-def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
+def export_dataset(export_id: int, output_dir: Path | None = None) -> dict[str, Any]:
     """Build in a private staging directory and publish only after rights checks pass."""
-    output_dir = output_dir.expanduser().resolve()
+    root = export_root()
+    output_dir = (output_dir or (root / f"dataset-{export_id}")).expanduser().resolve()
+    try:
+        export_key = output_dir.relative_to(root).as_posix()
+        resolve_export_key(export_key)
+    except ValueError as exc:
+        raise ValueError("HTR output must be inside TIRS_HTR_EXPORT_ROOT") from exc
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError("Output directory must be new or empty")
     output_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -251,6 +258,14 @@ def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
         if output_dir.exists():
             output_dir.rmdir()
         staging.replace(output_dir)
+        with _db_connect() as connection:
+            updated = connection.execute(
+                """UPDATE htr_dataset_exports SET export_key = %s
+                   WHERE id = %s AND status = 'exported'""",
+                (export_key, export_id),
+            )
+            if updated.rowcount != 1:
+                raise RuntimeError("Dataset snapshot changed before export path registration")
         return result
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
@@ -268,17 +283,41 @@ def export_dataset(export_id: int, output_dir: Path) -> dict[str, Any]:
         raise
 
 
+def purge_revoked_exports() -> dict[str, int]:
+    with _db_connect() as connection:
+        rows = connection.execute(
+            """SELECT id, export_key FROM htr_dataset_exports
+               WHERE status = 'revoked' AND export_key IS NOT NULL
+               ORDER BY id"""
+        ).fetchall()
+    purged = 0
+    for row in rows:
+        purge_export(row["export_key"])
+        with _db_connect() as connection:
+            connection.execute(
+                """UPDATE htr_dataset_exports SET export_key = NULL, purged_at = NOW()
+                   WHERE id = %s AND status = 'revoked' AND export_key = %s""",
+                (row["id"], row["export_key"]),
+            )
+        purged += 1
+    return {"purged_exports": purged}
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Export a rights-approved Tirs HTR dataset snapshot.")
+    parser = argparse.ArgumentParser(description="Manage private Tirs HTR dataset exports.")
     sub = parser.add_subparsers(dest="command", required=True)
     export = sub.add_parser("export")
     export.add_argument("export_id", type=int)
-    export.add_argument("--output", required=True, type=Path)
+    export.add_argument("--output", type=Path)
+    sub.add_parser("purge-revoked")
     args = parser.parse_args()
     try:
-        result = export_dataset(args.export_id, args.output)
+        if args.command == "purge-revoked":
+            result = purge_revoked_exports()
+        else:
+            result = export_dataset(args.export_id, args.output)
     except Exception as exc:
-        print(f"HTR dataset export failed: {exc}", file=sys.stderr)
+        print(f"HTR dataset operation failed: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 0
