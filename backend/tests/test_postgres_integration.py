@@ -341,3 +341,37 @@ def test_dictionary_entry_is_hidden_when_its_source_license_is_not_displayable(p
     response = postgres_client.get("/api/v1/dictionary/entries?q=ܒܝܬܐ")
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_verified_cpa_catalogue_and_open_bibliography_are_seeded(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url) as connection:
+        catalogue = connection.execute(
+            """
+            SELECT shelfmark, institution, catalog_uri
+            FROM archival_sources
+            WHERE shelfmark IN ('Vat. sir. 19', 'Vat. sir. 628',
+                                'Sinai Syr. 8', 'Sinai Syr. 243')
+            ORDER BY shelfmark
+            """
+        ).fetchall()
+        bibliography = connection.execute(
+            """
+            SELECT rb.title, rb.doi, l.review_status, l.allows_display,
+                   l.allows_training
+            FROM research_bibliography AS rb
+            JOIN licenses AS l ON l.id = rb.license_id
+            WHERE rb.citation_key = 'fiori-nicosia-2026-cpa'
+            """
+        ).fetchall()
+
+    assert len(catalogue) == 4
+    assert {row[0] for row in catalogue} == {
+        "Vat. sir. 19", "Vat. sir. 628", "Sinai Syr. 8", "Sinai Syr. 243"
+    }
+    assert len(bibliography) == 1
+    assert bibliography[0][0] == (
+        "Christian Palestinian Aramaic. New Perspectives on Language and Texts"
+    )
+    assert bibliography[0][1] == "10.30687/979-12-5742-018-5"
+    assert bibliography[0][2:] == ("verified", True, False)
