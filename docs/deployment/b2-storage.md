@@ -23,7 +23,7 @@ References:
 - Pricing: https://www.backblaze.com/cloud-storage/pricing
 - S3-compatible setup: https://www.backblaze.com/docs/en/cloud-storage-get-started-with-a-backblaze-integration
 
-**Never add a payment method or upgrade the account.** Until the application has an enforced storage/egress quota and monitoring, do not upload real manuscript material. Keep synthetic tests small. M14 cannot be marked production-ready until a conservative quota guard and usage monitoring are implemented and verified.
+**Never add a payment method or upgrade the account.** The application now enforces an 8 GiB aggregate B2 object-storage ceiling. It also reserves monthly image-delivery bytes against a conservative lower-bound estimate: 2× the lowest observed stored-byte total, adjusted for the fraction of the month elapsed since the first stored object. This stays below the published 3× average-storage allowance when the bucket is changed only through this API. The bucket must remain private and must not be modified manually; out-of-band uploads/deletions invalidate the application's estimate. This is an application-side guard, not live provider billing telemetry, so check B2 usage in the provider dashboard periodically. Keep synthetic tests small. Never claim costs are impossible if provider terms change.
 
 ## Create the private bucket
 
@@ -54,8 +54,8 @@ Add the following to the existing Render web service Environment page:
 | Key | Value |
 |---|---|
 | `TIRS_STORAGE_BACKEND` | `b2` |
-| `TIRS_B2_ENDPOINT_URL` | Exact S3 endpoint shown for the bucket, e.g. `https://s3.eu-central-003.backblazeb2.com` |
-| `TIRS_B2_REGION` | Region segment from that endpoint, e.g. `eu-central-003` |
+| `TIRS_B2_ENDPOINT_URL` | Exact S3 endpoint shown for the bucket, e.g. `https://s3.ca-east-006.backblazeb2.com` |
+| `TIRS_B2_REGION` | Region segment from that endpoint, e.g. `ca-east-006` |
 | `TIRS_B2_BUCKET` | `tirs-manuscripts-private` |
 | `TIRS_B2_ACCESS_KEY_ID` | Scoped application key ID |
 | `TIRS_B2_SECRET_ACCESS_KEY` | Scoped application key |
@@ -81,8 +81,9 @@ After setting variables, wait for Render to deploy. Do not upload real manuscrip
 - [ ] Scoped application key grants Read and Write only for the target bucket.
 - [ ] Render contains all six B2 configuration variables.
 - [ ] Render deployment is live with `TIRS_STORAGE_BACKEND=b2`.
-- [ ] Quota guard blocks uploads before the free storage allowance can be exceeded.
-- [ ] Egress and transaction usage monitoring is active.
+- [ ] Backend blocks aggregate B2 storage above 8 GiB before uploading an object.
+- [ ] Backend reserves each B2 image response against the conservative monthly egress budget before reading the object.
+- [ ] Provider dashboard usage is checked periodically; application ledger is not a provider billing meter.
 - [ ] Synthetic upload/read/delete round-trip succeeds through the private API path.
 - [ ] Database backend name, opaque key, and SHA-256 match the stored object.
 - [ ] Public bucket access remains disabled.
