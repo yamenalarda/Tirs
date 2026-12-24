@@ -37,19 +37,19 @@ def main() -> int:
                 if count:
                     print("An administrator already exists; use an admin invitation instead.", file=sys.stderr)
                     return 1
-                user = cursor.execute(
+                user_id = cursor.execute(
                     """INSERT INTO users
                        (email, password_hash, role, account_status, email_verified_at)
                        VALUES (%s, %s, 'admin', 'active', NOW())
                        RETURNING id""",
                     (email, PasswordHash.recommended().hash(password)),
-                ).fetchone()
+                ).fetchone()[0]
                 cursor.execute(
                     """INSERT INTO audit_events (actor_user_id, event_type, target_user_id, details)
                        VALUES (%s, 'admin.first_account_created', %s, '{}'::jsonb)""",
-                    (user[0], user["id"]),
+                    (user_id, user_id),
                 )
-        print(f"Created first administrator account (user id {user['id']}).")
+        print(f"Created first administrator account (user id {user_id}).")
         return 0
     except psycopg.errors.UniqueViolation:
         print("An account with this email already exists.", file=sys.stderr)
