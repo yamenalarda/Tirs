@@ -64,6 +64,28 @@ Keep credentials only in Render environment variables. Never commit them or past
 
 After setting variables, wait for Render to deploy. Do not upload real manuscript files until the quota guard and monitoring are in place.
 
+## One-shot live diagnostic
+
+The API exposes a temporary diagnostic route at
+`POST /api/v1/admin/storage/diagnostics`. It is disabled by default and
+requires an active administrator session. To run it:
+
+1. Temporarily set `TIRS_ENABLE_STORAGE_DIAGNOSTICS=true` in the Render API
+   service and wait for the deployment to become live.
+2. Sign in as an administrator and send an authenticated POST request to
+   `/api/v1/admin/storage/diagnostics`.
+3. Confirm the response reports `status: passed` and all four checks are true:
+   upload, read-back match, anonymous-access denial, and delete.
+4. Immediately remove `TIRS_ENABLE_STORAGE_DIAGNOSTICS` from Render and wait
+   for the next deployment. The route then returns 404.
+5. The diagnostic uses a deterministic 1x1 synthetic PNG under a temporary
+   object key and deletes it in a `finally` cleanup path. It does not create
+   manuscript rows or use real manuscript images.
+
+Do not expose an administrator token or put it in repository files, logs, or chat.
+If cleanup fails, inspect the backend logs and remove only the diagnostic object
+after verifying its exact key in the private bucket.
+
 ## Application behavior
 
 - Uploads accept JPEG, PNG, TIFF, and WebP images up to 25 MiB and verify file signatures.
