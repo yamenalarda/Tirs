@@ -47,7 +47,7 @@ def main() -> int:
                     (email,),
                 ).fetchone()
                 if existing is not None:
-                    user_id = existing["id"]
+                    user_id = existing[0]
                     cursor.execute(
                         """UPDATE users
                            SET password_hash = %s, role = 'admin', account_status = 'active',
