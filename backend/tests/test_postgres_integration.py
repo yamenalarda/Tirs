@@ -1295,6 +1295,18 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
         headers=admin_headers,
     ).status_code == 200
 
+    line_response = postgres_client.post(
+        f"/api/v1/research/pages/{page_id}/lines", headers=admin_headers,
+        json={"line_number": 1, "baseline": [[10, 50], [200, 50]],
+              "polygon": [[8, 30], [202, 30], [202, 65], [8, 65]]},
+    )
+    assert line_response.status_code == 201
+    line_id = line_response.json()["id"]
+    assert postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=expert_headers, json={"decision": "approve"},
+    ).status_code == 200
+
     with psycopg.connect(url) as connection:
         model_id = connection.execute(
             """INSERT INTO htr_models
@@ -1332,4 +1344,32 @@ def test_m5_inference_requires_separate_processing_permission(postgres_client, t
             "SELECT status FROM htr_inference_jobs WHERE id = %s",
             (allowed.json()["id"],),
         ).fetchone()[0]
+        connection.execute(
+            "UPDATE htr_inference_jobs SET status = 'running' WHERE id = %s",
+            (allowed.json()["id"],),
+        )
     assert state == "queued"
+
+    from app.htr_inference import _complete_job
+    _complete_job(
+        {"id": allowed.json()["id"], "page_id": page_id,
+         "model_id": model_id, "requested_by": int(login.json()["user"]["id"])},
+        [{"line_id": line_id, "text": "ܫܠܡܐ", "confidence": 0.87}],
+    )
+    with psycopg.connect(url) as connection:
+        job_state, revision_ids = connection.execute(
+            "SELECT status, result_revision_ids FROM htr_inference_jobs WHERE id = %s",
+            (allowed.json()["id"],),
+        ).fetchone()
+        revision = connection.execute(
+            """SELECT origin, review_status, htr_model_id, htr_confidence
+               FROM transcription_revisions WHERE id = %s""",
+            (revision_ids[0],),
+        ).fetchone()
+    assert job_state == "completed"
+    assert revision == ("htr", "unreviewed", model_id, 0.87)
+    public_text = postgres_client.get(
+        f"/api/v1/manuscript-pages/{page_id}/transcriptions"
+    )
+    assert public_text.status_code == 200
+    assert public_text.json() == []
