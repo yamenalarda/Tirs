@@ -22,8 +22,12 @@ services:
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-tirs}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-tirs}
-      TIRS_STORAGE_BACKEND: local
+      TIRS_STORAGE_BACKEND: ${TIRS_STORAGE_BACKEND:-local}
       TIRS_STORAGE_ROOT: /var/lib/tirs/private
+      TIRS_R2_ACCOUNT_ID: ${TIRS_R2_ACCOUNT_ID:-}
+      TIRS_R2_ACCESS_KEY_ID: ${TIRS_R2_ACCESS_KEY_ID:-}
+      TIRS_R2_SECRET_ACCESS_KEY: ${TIRS_R2_SECRET_ACCESS_KEY:-}
+      TIRS_R2_BUCKET: ${TIRS_R2_BUCKET:-}
     volumes:
       - manuscript_data:/var/lib/tirs/private
       - htr_data:/var/lib/tirs/htr
