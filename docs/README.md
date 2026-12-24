@@ -20,3 +20,8 @@ Project architecture, database design, scholarly standards, transcription conven
 ## M9 — TEI P5 export
 
 - [TEI P5 XML Export](M9_TEI_XML_EXPORT.md)
+
+
+## M10 — Expert approval provenance and snapshot integrity
+
+- [M10 approval provenance and snapshot integrity](M10_APPROVAL_PROVENANCE.md)

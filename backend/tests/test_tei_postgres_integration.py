@@ -10,6 +10,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 from psycopg.conninfo import make_conninfo
+from psycopg.rows import dict_row
 
 from app import main
 from app.tei_export import TEI_NS
@@ -155,3 +156,186 @@ def test_tei_endpoint_exports_postgres_rows_and_filters_hidden_data(tei_postgres
     assert [child.tag.rsplit("}", 1)[-1] for child in root] == [
         "teiHeader", "facsimile", "text", "standOff"
     ]
+
+
+
+def test_m10_approval_events_are_append_only_and_revoke_eligibility(tei_postgres_client):
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url, row_factory=dict_row) as connection:
+        reviewer_id = connection.execute(
+            """INSERT INTO users
+               (email, password_hash, role, account_status, email_verified_at)
+               VALUES ('m10-reviewer@tirs.example.org', 'not-used', 'expert', 'active', NOW())
+               RETURNING id"""
+        ).fetchone()["id"]
+        approver_id = connection.execute(
+            """INSERT INTO users
+               (email, password_hash, role, account_status, email_verified_at)
+               VALUES ('m10-approver@tirs.example.org', 'not-used', 'expert', 'active', NOW())
+               RETURNING id"""
+        ).fetchone()["id"]
+        page_license = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_training, review_status, reviewed_by, reviewed_at)
+               VALUES ('M10-PAGE-TRAIN', 'Synthetic page training', TRUE,
+                       'verified', 'integration-test', NOW()) RETURNING id"""
+        ).fetchone()["id"]
+        text_license = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_training, review_status, reviewed_by, reviewed_at)
+               VALUES ('M10-TEXT-TRAIN', 'Synthetic text training', TRUE,
+                       'verified', 'integration-test', NOW()) RETURNING id"""
+        ).fetchone()["id"]
+        source_id = connection.execute(
+            """INSERT INTO archival_sources (institution, title)
+               VALUES ('Synthetic M10 Archive', 'Synthetic approval witness') RETURNING id"""
+        ).fetchone()["id"]
+        page_id = connection.execute(
+            """INSERT INTO manuscript_pages
+               (source_id, page_label, image_object_key, image_sha256, media_type,
+                license_id, record_status)
+               VALUES (%s, 'M10-1r', 'private/m10-synthetic.png', %s,
+                       'image/png', %s, 'published') RETURNING id""",
+            (source_id, "b" * 64, page_license),
+        ).fetchone()["id"]
+        line_id = connection.execute(
+            """INSERT INTO page_lines
+               (page_id, line_number, baseline, polygon, review_status, reviewed_by, reviewed_at)
+               VALUES (%s, 1, '[[0, 10], [100, 10]]',
+                       '[[0, 0], [100, 0], [100, 20], [0, 20]]',
+                       'reviewed', %s, NOW()) RETURNING id""",
+            (page_id, reviewer_id),
+        ).fetchone()["id"]
+        revision_id = connection.execute(
+            """INSERT INTO transcription_revisions
+               (page_line_id, revision_number, text_syriac, origin, review_status,
+                created_by, reviewed_by, reviewed_at, transcription_license_id)
+               VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed',
+                       'synthetic-author', %s, NOW(), %s) RETURNING id""",
+            (line_id, reviewer_id, text_license),
+        ).fetchone()["id"]
+        digest = "c" * 64
+        approval_id = connection.execute(
+            """INSERT INTO expert_training_approvals
+               (revision_id, expert_identifier, approval_note, approved_by_user_id,
+                approval_status, approval_snapshot_sha256)
+               VALUES (%s, 'synthetic-expert', 'Synthetic independent approval',
+                       %s, 'active', %s) RETURNING id""",
+            (revision_id, approver_id, digest),
+        ).fetchone()["id"]
+
+        eligible = connection.execute(
+            "SELECT approval_event_id FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchone()
+        assert eligible is not None
+        first_event_id = eligible["approval_event_id"]
+
+        first_export_id = connection.execute(
+            """INSERT INTO htr_dataset_exports
+               (dataset_name, dataset_version, created_by, item_count)
+               VALUES ('m10-synthetic-first', '1', %s, 1) RETURNING id""",
+            (approver_id,),
+        ).fetchone()["id"]
+        connection.execute(
+            """INSERT INTO htr_dataset_export_items
+               (export_id, revision_id, training_approval_id,
+                training_approval_event_id, approval_snapshot_sha256,
+                page_id, license_id, transcription_license_id, image_sha256, split)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'train')""",
+            (first_export_id, revision_id, approval_id, first_event_id, digest,
+             page_id, page_license, text_license, "b" * 64),
+        )
+
+        # A re-approval is a new event and cannot reactivate a snapshot tied to the old event.
+        connection.execute(
+            """UPDATE expert_training_approvals
+               SET approval_status = 'revoked', revoked_at = NOW()
+               WHERE id = %s""",
+            (approval_id,),
+        )
+        assert connection.execute(
+            "SELECT status FROM htr_dataset_exports WHERE id = %s", (first_export_id,)
+        ).fetchone()["status"] == "revoked"
+        connection.execute(
+            """UPDATE expert_training_approvals
+               SET approval_status = 'active', revoked_at = NULL, approved_at = NOW(),
+                   approval_note = 'Synthetic independent re-approval'
+               WHERE id = %s""",
+            (approval_id,),
+        )
+        latest = connection.execute(
+            "SELECT approval_event_id FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchone()
+        assert latest is not None and latest["approval_event_id"] != first_event_id
+        assert connection.execute(
+            "SELECT status FROM htr_dataset_exports WHERE id = %s", (first_export_id,)
+        ).fetchone()["status"] == "revoked"
+
+        second_export_id = connection.execute(
+            """INSERT INTO htr_dataset_exports
+               (dataset_name, dataset_version, created_by, item_count)
+               VALUES ('m10-synthetic-second', '1', %s, 1) RETURNING id""",
+            (approver_id,),
+        ).fetchone()["id"]
+        connection.execute(
+            """INSERT INTO htr_dataset_export_items
+               (export_id, revision_id, training_approval_id,
+                training_approval_event_id, approval_snapshot_sha256,
+                page_id, license_id, transcription_license_id, image_sha256, split)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'train')""",
+            (second_export_id, revision_id, approval_id, latest["approval_event_id"], digest,
+             page_id, page_license, text_license, "b" * 64),
+        )
+        connection.execute(
+            """INSERT INTO htr_models
+               (model_name, model_version, engine_version, artifact_sha256,
+                artifact_license, training_export_id, created_by)
+               VALUES ('m10-synthetic-model', '0.1', '7.3.0', %s,
+                       'synthetic-only', %s, %s)""",
+            ("d" * 64, second_export_id, approver_id),
+        )
+        connection.execute(
+            """INSERT INTO htr_training_jobs
+               (dataset_export_id, requested_by, model_name, model_version,
+                artifact_license, architecture, epochs, batch_size, seed)
+               VALUES (%s, %s, 'm10-synthetic-job', '0.1',
+                       'synthetic-only', 'vgsl', 1, 1, 7)""",
+            (second_export_id, approver_id),
+        )
+
+        # Withdrawing the text license must cascade just like withdrawing the image license.
+        connection.execute(
+            "UPDATE licenses SET allows_training = FALSE WHERE id = %s",
+            (text_license,),
+        )
+        assert connection.execute(
+            "SELECT status FROM htr_dataset_exports WHERE id = %s", (second_export_id,)
+        ).fetchone()["status"] == "revoked"
+        assert connection.execute(
+            "SELECT status FROM htr_models WHERE training_export_id = %s", (second_export_id,)
+        ).fetchone()["status"] == "revoked"
+        assert connection.execute(
+            "SELECT status FROM htr_training_jobs WHERE dataset_export_id = %s", (second_export_id,)
+        ).fetchone()["status"] == "revoked"
+
+        events = connection.execute(
+            """SELECT event_type, approval_status FROM htr_training_approval_events
+               WHERE approval_id = %s ORDER BY id""",
+            (approval_id,),
+        ).fetchall()
+        assert [(row["event_type"], row["approval_status"]) for row in events] == [
+            ("approved", "active"), ("revoked", "revoked"), ("reapproved", "active")
+        ]
+        assert connection.execute(
+            "SELECT 1 FROM training_eligible_revisions WHERE revision_id = %s",
+            (revision_id,),
+        ).fetchone() is None
+
+        with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+            connection.execute(
+                "UPDATE htr_training_approval_events SET approval_note = 'tampered' WHERE id = %s",
+                (first_event_id,),
+            )
+        connection.rollback()
