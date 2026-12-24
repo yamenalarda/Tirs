@@ -13,7 +13,7 @@ const text = {
     kicker: "M5 · HANDWRITTEN TEXT RECOGNITION",
     title: "HTR workspace",
     intro: "Manage licensed Kraken models, evaluate them on held-out manuscripts, and queue recognition only where processing rights are verified.",
-    datasets: "Dataset snapshots", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
+    datasets: "Dataset snapshots", createDataset: "Create snapshot from eligible reviewed lines", datasetName: "Dataset name", datasetVersion: "Version", snapshot: "Create snapshot", exportCommand: "Private export command", noDatasets: "No dataset snapshots yet. Create an eligible snapshot in the expert training workflow first.", dataset: "Training dataset",
     modelRegistration: "Register a model", modelName: "Model name", modelVersion: "Model version", engineVersion: "Kraken version", artifactLicense: "Artifact license / terms", artifact: "Safetensors model file", checksum: "SHA-256 checksum", chooseFile: "Choose a .safetensors file", registerUpload: "Register and upload privately", uploadArtifact: "Retry artifact upload", registering: "Registering…",
     models: "Model registry", noModels: "No HTR models registered yet.", candidate: "Candidate", validated: "Validated", revoked: "Revoked", retired: "Retired", uploaded: "Artifact stored privately", missingArtifact: "Artifact not uploaded", evaluations: "Evaluations",
     evaluation: "Record held-out evaluation", evaluationDataset: "Evaluation dataset snapshot", cer: "CER", wer: "WER", lineCount: "Test line count", charCount: "Character count", wordCount: "Word count", reportHash: "Evaluation report SHA-256", normalization: "Unicode normalization", whitespace: "Whitespace policy", method: "Evaluation method", recordEvaluation: "Record evaluation",
@@ -26,7 +26,7 @@ const text = {
     kicker: "M5 · التعرّف على الكتابة اليدوية",
     title: "مساحة عمل HTR",
     intro: "إدارة نماذج Kraken المرخّصة وتقييمها على مخطوطات مستقلة، وتشغيل التعرّف فقط عندما يكون إذن المعالجة موثّقاً.",
-    datasets: "لقطات مجموعات البيانات", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
+    datasets: "لقطات مجموعات البيانات", createDataset: "إنشاء لقطة من الأسطر المراجعة والمؤهلة", datasetName: "اسم مجموعة البيانات", datasetVersion: "الإصدار", snapshot: "إنشاء لقطة", exportCommand: "أمر التصدير الخاص", noDatasets: "لا توجد لقطات بعد. أنشئ لقطة مؤهلة من مسار موافقات التدريب أولاً.", dataset: "مجموعة بيانات التدريب",
     modelRegistration: "تسجيل نموذج", modelName: "اسم النموذج", modelVersion: "إصدار النموذج", engineVersion: "إصدار Kraken", artifactLicense: "ترخيص النموذج أو شروطه", artifact: "ملف النموذج Safetensors", checksum: "بصمة SHA-256", chooseFile: "اختر ملف .safetensors", registerUpload: "تسجيل ورفع خاص", uploadArtifact: "إعادة رفع ملف النموذج", registering: "جارٍ التسجيل…",
     models: "سجل النماذج", noModels: "لا توجد نماذج HTR مسجلة بعد.", candidate: "مرشح", validated: "معتمد", revoked: "مسحوب", retired: "متقاعد", uploaded: "الملف محفوظ بشكل خاص", missingArtifact: "لم يُرفع الملف", evaluations: "التقييمات",
     evaluation: "تسجيل تقييم مستقل", evaluationDataset: "لقطة بيانات الاختبار", cer: "معدل خطأ الأحرف CER", wer: "معدل خطأ الكلمات WER", lineCount: "عدد أسطر الاختبار", charCount: "عدد الأحرف", wordCount: "عدد الكلمات", reportHash: "بصمة تقرير التقييم SHA-256", normalization: "تطبيع Unicode", whitespace: "سياسة المسافات", method: "طريقة التقييم", recordEvaluation: "حفظ التقييم",
@@ -69,6 +69,7 @@ export default function HtrWorkspace({ token, language, userRole }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [datasetForm, setDatasetForm] = useState({ dataset_name: "cpa-htr", dataset_version: "0.1.0" });
   const [modelForm, setModelForm] = useState({ model_name: "", model_version: "0.1.0", engine_version: "7.3.0", artifact_license: "", training_export_id: "", artifact_sha256: "" });
   const [artifactFile, setArtifactFile] = useState<File | null>(null);
   const [evaluationForm, setEvaluationForm] = useState({ model_id: "", evaluation_export_id: "", cer: "", wer: "", line_count: "", character_count: "", word_count: "", report_sha256: "", unicode_normalization: "none", whitespace_policy: "Unicode whitespace tokenization", evaluation_method: "Kraken ketos test" });
@@ -96,6 +97,19 @@ export default function HtrWorkspace({ token, language, userRole }: {
   useEffect(() => { void refresh(); }, [refresh]);
 
   const validatedModels = useMemo(() => models.filter((model) => model.status === "validated" && model.artifact_uploaded), [models]);
+
+  async function createDataset(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await request(token, "/api/v1/expert/htr/datasets", {
+        method: "POST", body: JSON.stringify(datasetForm),
+      });
+      setMessage(t.saved); await refresh();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : t.failed); }
+    finally { setBusy(false); }
+  }
 
   async function chooseArtifact(file: File | null) {
     setArtifactFile(file);
@@ -206,8 +220,15 @@ export default function HtrWorkspace({ token, language, userRole }: {
 
       <section className="htr-block">
         <h3>{t.datasets}</h3>
+        <form className={input + " workflow-grid"} onSubmit={createDataset}>
+          <input required minLength={3} maxLength={120} pattern="[A-Za-z0-9][A-Za-z0-9._-]*" value={datasetForm.dataset_name} placeholder={t.datasetName} onChange={(e) => setDatasetForm({ ...datasetForm, dataset_name: e.target.value })} />
+          <input required minLength={1} maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9._-]*" value={datasetForm.dataset_version} placeholder={t.datasetVersion} onChange={(e) => setDatasetForm({ ...datasetForm, dataset_version: e.target.value })} />
+          <button type="submit" disabled={busy}>{t.snapshot}</button>
+        </form>
         {datasets.length ? <div className="htr-list">{datasets.map((dataset) => <article className="htr-row" key={dataset.id}>
-          <div><strong>{dataset.dataset_name} · {dataset.dataset_version}</strong><span>#{dataset.id} · {dataset.status} · {dataset.item_count} lines</span></div>
+          <div><strong>{dataset.dataset_name} · {dataset.dataset_version}</strong><span>#{dataset.id} · {dataset.status} · {dataset.item_count} lines</span>
+            {dataset.status === "prepared" && <code>{t.exportCommand}: docker compose --profile htr run --rm htr export {dataset.id}</code>}
+          </div>
           {dataset.manifest_sha256 && <code>{dataset.manifest_sha256.slice(0, 16)}…</code>}
         </article>)}</div> : <p className="muted">{t.noDatasets}</p>}
       </section>
