@@ -60,13 +60,17 @@ def approve_revision_for_training(
         with connection.cursor() as cursor:
             revision = cursor.execute(
                 """SELECT tr.id, tr.created_by, tr.reviewed_by, tr.review_status,
+                          tr.transcription_license_id,
                           pl.review_status AS line_review_status,
                           p.id AS page_id, p.record_status, p.license_id,
-                          l.review_status AS license_review_status, l.allows_training
+                          l.review_status AS license_review_status, l.allows_training,
+                          tl.review_status AS transcription_license_review_status,
+                          tl.allows_training AS transcription_allows_training
                    FROM transcription_revisions tr
                    JOIN page_lines pl ON pl.id = tr.page_line_id
                    JOIN manuscript_pages p ON p.id = pl.page_id
                    JOIN licenses l ON l.id = p.license_id
+                   LEFT JOIN licenses tl ON tl.id = tr.transcription_license_id
                    WHERE tr.id = %s
                    FOR UPDATE OF tr""",
                 (revision_id,),
@@ -75,8 +79,15 @@ def approve_revision_for_training(
                 raise HTTPException(status_code=404, detail="Transcription revision not found")
             if revision["review_status"] != "reviewed" or revision["line_review_status"] != "reviewed":
                 raise HTTPException(status_code=409, detail="Transcription and line geometry must be reviewed first")
-            if revision["record_status"] != "published" or revision["license_review_status"] != "verified" or not revision["allows_training"]:
-                raise HTTPException(status_code=403, detail="Verified manuscript training permission is required")
+            if (
+                revision["record_status"] != "published"
+                or revision["license_review_status"] != "verified"
+                or not revision["allows_training"]
+                or revision["transcription_license_id"] is None
+                or revision["transcription_license_review_status"] != "verified"
+                or not revision["transcription_allows_training"]
+            ):
+                raise HTTPException(status_code=403, detail="Verified training permission is required separately for the page image and transcription")
             if str(revision["created_by"]) == str(user["id"]) or revision["reviewed_by"] == user["id"]:
                 raise HTTPException(status_code=403, detail="Training approval must be independent of the author and transcription reviewer")
             existing = cursor.execute(
@@ -149,7 +160,7 @@ def create_htr_dataset_snapshot(
             eligible = cursor.execute(
                 """SELECT DISTINCT ON (tr.page_line_id)
                           tr.id AS revision_id, eligible.approval_id, tr.page_line_id, p.id AS page_id,
-                          m.id AS manuscript_id, p.license_id, p.image_sha256
+                          m.id AS manuscript_id, p.license_id, tr.transcription_license_id, p.image_sha256
                    FROM training_eligible_revisions eligible
                    JOIN transcription_revisions tr ON tr.id = eligible.revision_id
                    JOIN page_lines pl ON pl.id = tr.page_line_id
@@ -189,10 +200,10 @@ def create_htr_dataset_snapshot(
             for item in eligible:
                 cursor.execute(
                     """INSERT INTO htr_dataset_export_items
-                       (export_id, revision_id, training_approval_id, page_id, license_id, image_sha256, split)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+                       (export_id, revision_id, training_approval_id, page_id, license_id, transcription_license_id, image_sha256, split)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
                     (export["id"], item["revision_id"], item["approval_id"], item["page_id"],
-                     item["license_id"], item["image_sha256"],
+                     item["license_id"], item["transcription_license_id"], item["image_sha256"],
                      _split_for_manuscript(item["manuscript_id"])),
                 )
             _audit(cursor, user["id"], "htr.dataset_snapshot_created", None,
