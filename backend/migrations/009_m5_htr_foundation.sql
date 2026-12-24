@@ -10,6 +10,11 @@ ALTER TABLE expert_training_approvals
 CREATE INDEX IF NOT EXISTS expert_training_approvals_status_idx
     ON expert_training_approvals (approval_status, revision_id);
 
+-- Transcription text has rights independent from its source page image.
+-- Legacy revisions remain without a transcription license and are not trainable.
+ALTER TABLE transcription_revisions
+    ADD COLUMN IF NOT EXISTS transcription_license_id BIGINT REFERENCES licenses(id) ON DELETE RESTRICT;
+
 -- Rebuild the eligibility view: display rights alone are insufficient; explicit
 -- training permission, a current expert approval, and reviewed line geometry
 -- are all required. Legacy rows without a linked authenticated reviewer are held.
@@ -24,6 +29,7 @@ SELECT
     pp.image_sha256,
     pp.license_id,
     eta.id AS approval_id,
+    tr.transcription_license_id,
     eta.expert_identifier,
     eta.approved_by_user_id,
     eta.approved_at
@@ -32,11 +38,14 @@ JOIN expert_training_approvals AS eta ON eta.revision_id = tr.id
 JOIN page_lines AS pl ON pl.id = tr.page_line_id
 JOIN manuscript_pages AS pp ON pp.id = pl.page_id
 JOIN licenses AS l ON l.id = pp.license_id
+JOIN licenses AS tl ON tl.id = tr.transcription_license_id
 WHERE tr.review_status = 'reviewed'
   AND pl.review_status = 'reviewed'
   AND pp.record_status = 'published'
   AND l.review_status = 'verified'
   AND l.allows_training = TRUE
+  AND tl.review_status = 'verified'
+  AND tl.allows_training = TRUE
   AND eta.approval_status = 'active'
   AND eta.approved_by_user_id IS NOT NULL
   AND eta.revoked_at IS NULL;
@@ -67,6 +76,7 @@ CREATE TABLE htr_dataset_export_items (
     training_approval_id BIGINT NOT NULL REFERENCES expert_training_approvals(id) ON DELETE RESTRICT,
     page_id BIGINT NOT NULL REFERENCES manuscript_pages(id) ON DELETE RESTRICT,
     license_id BIGINT NOT NULL REFERENCES licenses(id) ON DELETE RESTRICT,
+    transcription_license_id BIGINT NOT NULL REFERENCES licenses(id) ON DELETE RESTRICT,
     image_sha256 CHAR(64) NOT NULL CHECK (image_sha256 ~ '^[0-9a-f]{64}$'),
     split TEXT NOT NULL CHECK (split IN ('train', 'validation', 'test')),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
