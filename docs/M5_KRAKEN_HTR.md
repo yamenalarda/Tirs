@@ -322,3 +322,10 @@ and training rights. The bilingual HTR workspace exposes the license register to
 administrators and records a reason for every grant or revocation. Enabling processing
 is rejected unless the license record is already verified. Revocation invalidates
 queued/running inference jobs through the database trigger.
+
+
+## CPA source register
+
+See [M5 CPA Data Sources and Rights Register](M5_CPA_DATA_SOURCES.md) for verified
+catalogue references, image-source licenses, transcription references, and the
+separate rights checks required before a page can enter a training snapshot.
