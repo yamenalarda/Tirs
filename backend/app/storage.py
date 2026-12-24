@@ -137,9 +137,13 @@ class CloudflareR2StorageBackend(StorageBackend):
             raise RuntimeError("Could not delete manuscript image from R2.") from exc
 
 
-def get_storage_backend() -> StorageBackend:
-    """Return the configured private storage implementation."""
-    backend = os.environ.get("TIRS_STORAGE_BACKEND", "local").strip().lower()
+def get_storage_backend(backend_name: str | None = None) -> StorageBackend:
+    """Return the configured private storage implementation.
+
+    Passing a persisted backend name allows deployments to read existing objects
+    after a controlled storage migration without making the bucket public.
+    """
+    backend = (backend_name or os.environ.get("TIRS_STORAGE_BACKEND", "local")).strip().lower()
     if backend == "local":
         return LocalStorageBackend()
     if backend == "r2":
