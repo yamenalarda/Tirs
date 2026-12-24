@@ -148,7 +148,9 @@ def review_translation_suggestion(
             suggestion = cursor.execute(
                 """
                 SELECT ts.id, ts.revision_id, ts.status, ts.source_text_sha256,
-                       ts.created_by, tr.text_syriac, tr.review_status
+                       ts.created_by, tr.text_syriac, tr.review_status,
+                       (SELECT COUNT(*) FROM translation_suggestion_evidence e
+                        WHERE e.suggestion_id = ts.id) AS evidence_count
                 FROM translation_suggestions ts
                 JOIN transcription_revisions tr ON tr.id = ts.revision_id
                 WHERE ts.id = %s
@@ -167,6 +169,10 @@ def review_translation_suggestion(
             current_hash = hashlib.sha256(suggestion["text_syriac"].encode("utf-8")).hexdigest()
             if suggestion["source_text_sha256"] and suggestion["source_text_sha256"].strip() != current_hash:
                 raise HTTPException(status_code=409, detail="Source transcription changed after this suggestion was created")
+            if payload.decision == "accept" and (
+                suggestion["source_text_sha256"] is None or suggestion["evidence_count"] < 1
+            ):
+                raise HTTPException(status_code=409, detail="A grounded source snapshot and at least one evidence link are required")
             updated = cursor.execute(
                 """
                 UPDATE translation_suggestions
@@ -179,5 +185,6 @@ def review_translation_suggestion(
             _audit(cursor, user["id"], "translation.suggestion_reviewed", None, {
                 "suggestion_id": suggestion_id, "revision_id": suggestion["revision_id"],
                 "decision": payload.decision, "source_text_sha256": current_hash,
+                "evidence_count": suggestion["evidence_count"],
             })
     return _row(updated)
