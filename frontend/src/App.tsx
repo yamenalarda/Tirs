@@ -216,7 +216,7 @@ export default function App() {
         lemma: entryForm.lemma, normalized_lemma: entryForm.normalized_lemma,
         language_code: entryForm.language_code, dialect_code: "CPA",
         grammatical_note: entryForm.grammatical_note || null,
-        senses: [{ sense_number: 1, gloss: entryForm.gloss, gloss_language: entryForm.gloss_language, definition: entryForm.definition || null, evidence_note: entryForm.evidence_note || null, license_id: Number(entryForm.license_id) }],
+        senses: [{ sense_number: 1, gloss: entryForm.gloss, gloss_language: entryForm.gloss_language, definition: entryForm.definition || null, evidence_note: entryForm.evidence_note || null, license_id: Number(entryForm.sense_license_id) }],
       }) });
       setEntryForm({ source_id: "", license_id: "", sense_license_id: "", lemma: "", normalized_lemma: "", language_code: "syc", grammatical_note: "", gloss: "", gloss_language: language, definition: "", evidence_note: "" });
       setWorkflowMessage(t.pendingReview); await refreshDictionaryWorkflow();
