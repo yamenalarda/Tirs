@@ -1,18 +1,23 @@
 # Documentation
 
-This index is organized by capability and purpose rather than internal milestone codes.
+This index is organized by research capability and project responsibility. The original milestone identifiers are retained only in the historical implementation record, not in the navigation labels.
 
-## Project and architecture
-- [Project guide and delivery areas](PROJECT_GUIDE.md)
+## Project and research workspace
+- [Project guide and repository layout](PROJECT_GUIDE.md)
+- [Manuscript research workspace](manuscript-research-workspace.md)
+- [Corpus preparation and validation](corpus-preparation-and-validation.md)
+- [CPA manuscript source catalogue](cpa-manuscript-source-register.md)
 
-## Language resources and translation
-- [Dictionary data import and lookup](M7_DICTIONARY_IMPORT_LOOKUP.md)
-- [Grounded translation foundation](M8_GROUNDED_TRANSLATION.md)
-- [Translation request contract](M8_TRANSLATION_REQUEST_CONTRACT.md)
+## Handwriting and language resources
+- [Handwriting recognition workflow](handwriting-recognition-workflow.md)
+- [Dictionary data import and lookup](dictionary-data-import-and-lookup.md)
+- [Source-grounded translation](source-grounded-translation.md)
+- [Translation request contract](translation-request-contract.md)
+- [Translation candidate validation](translation-candidate-validation.md)
 
 ## Scholarly export and review
-- [TEI P5 XML export](M9_TEI_XML_EXPORT.md)
-- [Review provenance and snapshot integrity](M10_APPROVAL_PROVENANCE.md)
+- [TEI P5 scholarly export](scholarly-tei-xml-export.md)
+- [Review provenance and snapshot integrity](review-provenance-and-snapshot-integrity.md)
 
 ## Hosting and operations
-- [Deployment and public demo readiness](M11_DEPLOYMENT_AND_DEMO.md)
+- [Deployment and public demo readiness](deployment-and-public-demo.md)
