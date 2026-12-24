@@ -183,13 +183,15 @@ def list_research_manuscripts(
         if user["role"] == "researcher":
             rows = connection.execute(
                 """SELECT m.id, m.shelfmark, m.title, m.date_display, m.record_status,
-                          c.name AS collection_name, r.name AS repository_name,
+                          COUNT(p.id)::int AS page_count, c.name AS collection_name, r.name AS repository_name,
                           i.name AS institution_name
                    FROM manuscripts m
                    JOIN archival_collections c ON c.id = m.collection_id
                    JOIN archival_repositories r ON r.id = c.repository_id
                    JOIN archival_institutions i ON i.id = r.institution_id
+                   LEFT JOIN manuscript_pages p ON p.manuscript_id = m.id
                    WHERE m.created_by = %s OR m.record_status = 'published'
+                   GROUP BY m.id, c.name, r.name, i.name
                    ORDER BY m.updated_at DESC, m.id DESC""",
                 (user["id"],),
             ).fetchall()
@@ -202,6 +204,8 @@ def list_research_manuscripts(
                    JOIN archival_collections c ON c.id = m.collection_id
                    JOIN archival_repositories r ON r.id = c.repository_id
                    JOIN archival_institutions i ON i.id = r.institution_id
+                   LEFT JOIN manuscript_pages p ON p.manuscript_id = m.id
+                   GROUP BY m.id, c.name, r.name, i.name
                    ORDER BY m.updated_at DESC, m.id DESC"""
             ).fetchall()
     return [_dict(row) for row in rows]
@@ -228,7 +232,7 @@ def get_research_manuscript(
             raise HTTPException(status_code=404, detail="Manuscript not found")
         pages = connection.execute(
             """SELECT id, page_label, folio_label, folio_side, sequence_number,
-                      media_type, width_px, height_px, license_id, record_status
+                      media_type, width_px, height_px, license_id, storage_backend, record_status
                FROM manuscript_pages WHERE manuscript_id = %s
                ORDER BY sequence_number NULLS LAST, id""",
             (manuscript_id,),
