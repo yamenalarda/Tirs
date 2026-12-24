@@ -73,7 +73,7 @@ def approve_revision_for_training(
             ).fetchone()
             if revision is None:
                 raise HTTPException(status_code=404, detail="Transcription revision not found")
-            if revision["review_status"] != "reviewed" or revision["line_review_status"] not in ("legacy", "reviewed"):
+            if revision["review_status"] != "reviewed" or revision["line_review_status"] != "reviewed":
                 raise HTTPException(status_code=409, detail="Transcription and line geometry must be reviewed first")
             if revision["record_status"] != "published" or revision["license_review_status"] != "verified" or not revision["allows_training"]:
                 raise HTTPException(status_code=403, detail="Verified manuscript training permission is required")
