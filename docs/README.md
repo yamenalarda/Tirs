@@ -10,3 +10,8 @@ Project architecture, database design, scholarly standards, transcription conven
 ## M8 — Grounded AI Translation
 
 - [Grounded AI Translation Foundation](M8_GROUNDED_TRANSLATION.md)
+
+## M8 — Grounded AI Translation
+
+- [Grounded Translation Foundation](M8_GROUNDED_TRANSLATION.md)
+- [Grounded Translation Request Contract](M8_TRANSLATION_REQUEST_CONTRACT.md)

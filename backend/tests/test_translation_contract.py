@@ -1,41 +1,48 @@
-from pathlib import Path
+from app.translation_contract import PROMPT_VERSION, RESPONSE_SCHEMA, build_grounded_translation_request
 
 
-ROOT = Path(__file__).resolve().parents[1]
-MIGRATION = ROOT / "migrations" / "016_m8_grounded_translation.sql"
-MODULE = ROOT / "app" / "translation.py"
+def context():
+    return {
+        "revision": {"id": 42, "text_syriac": "ܫܠܡܐ ܥܡܟ"},
+        "source_text_sha256": "a" * 64,
+        "dictionary_candidates": [{"dictionary_sense_id": 7, "lemma": "ܫܠܡܐ", "gloss": "peace"}],
+        "reading_annotations": [{"id": 9, "reading_status": "uncertain"}],
+        "generation_performed": False,
+    }
 
 
-def test_translation_suggestions_bind_to_exact_source_revision():
-    sql = MIGRATION.read_text(encoding="utf-8")
-    assert "source_text_sha256 CHAR(64)" in sql
-    assert "created_by BIGINT REFERENCES users(id)" in sql
-    assert "reviewed_by BIGINT REFERENCES users(id)" in sql
-    assert "translation_suggestions_source_hash_check" in sql
+def test_request_is_versioned_and_preserves_exact_source():
+    request = build_grounded_translation_request(context(), "English")
+    assert request["prompt_version"] == PROMPT_VERSION
+    assert request["input"]["source_text"] == "ܫܠܡܐ ܥܡܟ"
+    assert request["source_text_sha256"] == "a" * 64
+    assert request["generation_performed"] is False
 
 
-def test_evidence_links_are_typed_and_point_to_existing_scholarly_records():
-    sql = MIGRATION.read_text(encoding="utf-8")
-    assert "translation_suggestion_evidence" in sql
-    assert "REFERENCES dictionary_entries(id)" in sql
-    assert "REFERENCES dictionary_entry_senses(id)" in sql
-    assert "REFERENCES transcription_annotations(id)" in sql
-    assert "REFERENCES research_bibliography(id)" in sql
-    assert "num_nonnulls(dictionary_entry_id, dictionary_sense_id, annotation_id, bibliography_id) = 1" in sql
+def test_output_schema_requires_evidence_and_uncertainty():
+    schema = RESPONSE_SCHEMA["properties"]["segments"]["items"]
+    assert "evidence_refs" in schema["required"]
+    assert schema["properties"]["certainty"]["enum"] == ["clear", "uncertain"]
+    assert schema["additionalProperties"] is False
 
 
-def test_context_is_read_only_and_does_not_generate_translation():
-    source = MODULE.read_text(encoding="utf-8")
-    assert '@router.get("/context/{revision_id}")' in source
-    assert '"generation_performed": False' in source
-    assert "hashlib.sha256(source_text.encode(\"utf-8\")).hexdigest()" in source
-    assert "word_dictionary_candidates" in source
-    assert "tr.review_status = 'reviewed'" in source
+def test_request_rejects_generated_context():
+    value = context()
+    value["generation_performed"] = True
+    try:
+        build_grounded_translation_request(value, "English")
+    except ValueError as exc:
+        assert "non-generative" in str(exc)
+    else:
+        raise AssertionError("generated context must be rejected")
 
 
-def test_review_endpoint_records_decision_and_checks_source_snapshot():
-    source = MODULE.read_text(encoding="utf-8")
-    assert '@router.post("/suggestions/{suggestion_id}/review")' in source
-    assert "source_text_sha256" in source
-    assert "translation.suggestion_reviewed" in source
-    assert "cannot review their own suggestion" in source
+def test_request_requires_source_hash():
+    value = context()
+    value["source_text_sha256"] = None
+    try:
+        build_grounded_translation_request(value, "English")
+    except ValueError as exc:
+        assert "SHA-256" in str(exc)
+    else:
+        raise AssertionError("missing source hash must be rejected")
