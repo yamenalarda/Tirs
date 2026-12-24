@@ -123,6 +123,7 @@ def test_manuscript_upload_rejects_oversized_payload(monkeypatch):
 
 
 def test_download_uses_the_storage_backend_recorded_for_the_page(monkeypatch):
+    monkeypatch.setattr(manuscripts, "reserve_egress", lambda connection, size: None)
     class FakeConnection:
         def execute(self, query, params):
             class Result:
@@ -133,6 +134,7 @@ def test_download_uses_the_storage_backend_recorded_for_the_page(monkeypatch):
                         "image_object_key": "manuscripts/page.png",
                         "storage_backend": "b2",
                         "media_type": "image/png",
+                        "image_bytes": 18,
                         "allows_download": True,
                     }
             return Result()
