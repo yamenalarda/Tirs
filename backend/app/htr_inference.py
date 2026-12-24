@@ -81,6 +81,22 @@ def _load_job_inputs(job_id: int) -> dict[str, Any]:
     return dict(row)
 
 
+def _confidence_provenance(confidences):
+    if confidences is None:
+        return None, [], None
+    try:
+        values = [float(value) for value in confidences]
+    except (TypeError, ValueError):
+        return None, [], None
+    if not values or not all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in values):
+        return None, [], None
+    return (
+        sum(values) / len(values),
+        values,
+        "mean_kraken_decoder_output_confidence_uncalibrated",
+    )
+
+
 def _predict(image_path, model_path, lines):
     from PIL import Image
     from kraken.containers import BaselineLine, Segmentation
@@ -110,16 +126,9 @@ def _predict(image_path, model_path, lines):
         prediction = getattr(record, "prediction", None)
         if not isinstance(prediction, str) or not prediction:
             raise RuntimeError("kraken_empty_prediction")
-        confidences = getattr(record, "confidences", None)
-        raw_confidences = []
-        confidence = None
-        confidence_method = None
-        if confidences is not None:
-            values = [float(value) for value in confidences]
-            if values and all(math.isfinite(value) and 0.0 <= value <= 1.0 for value in values):
-                raw_confidences = values
-                confidence = sum(values) / len(values)
-                confidence_method = "mean_kraken_decoder_output_confidence_uncalibrated"
+        confidence, raw_confidences, confidence_method = _confidence_provenance(
+            getattr(record, "confidences", None)
+        )
         cuts = getattr(record, "cuts", None) or []
         output.append({
             "line_id": line["id"], "text": prediction, "confidence": confidence,
