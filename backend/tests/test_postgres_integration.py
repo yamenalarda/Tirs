@@ -890,6 +890,15 @@ def test_m4_private_notes_and_independently_reviewed_line_geometry(postgres_clie
     line_id = geometry.json()["id"]
     assert geometry.json()["review_status"] == "draft"
 
+    revised_geometry = postgres_client.put(
+        f"/api/v1/research/pages/{page_id}/lines/{line_id}",
+        headers=admin_headers,
+        json={"line_number": 1, "baseline": [[12, 52], [204, 52]],
+              "polygon": [[10, 32], [206, 32], [206, 67], [10, 67]]},
+    )
+    assert revised_geometry.status_code == 200
+    assert revised_geometry.json()["baseline"] == [[12, 52], [204, 52]]
+
     self_review = postgres_client.post(
         f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
         headers=admin_headers,
