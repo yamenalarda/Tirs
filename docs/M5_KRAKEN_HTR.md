@@ -294,3 +294,24 @@ The worker is not a calibration procedure: raw Kraken decoder scores remain
 uncalibrated and must not be interpreted as scholarly certainty. Statistical
 calibration requires a representative, independently reviewed calibration set
 and is a separate research task.
+
+
+## Rights revocation and private derivative cleanup
+
+Administrators can revoke a candidate or validated model through the audited
+model-revocation endpoint. Revoking a source training approval or license
+invalidates its dataset snapshots and dependent models/jobs. File deletion is
+performed by the private maintenance task, not by a database trigger:
+
+```bash
+docker compose --profile htr run --rm htr-maintenance
+```
+
+The task purges revoked dataset exports, model artifacts, training run
+directories derived from revoked datasets/jobs, and revoked evaluation reports.
+It is safe to rerun after partial failures; database object keys are cleared only
+after the corresponding private files are removed.
+
+Worker jobs also expire abandoned running leases: six hours for inference,
+48 hours for evaluation, and 72 hours for training. Expired jobs are marked
+failed and are not silently restarted, preventing duplicate inference/training.
