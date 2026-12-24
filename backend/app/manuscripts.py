@@ -261,8 +261,8 @@ async def upload_manuscript_page(
         raise HTTPException(status_code=415, detail="Unsupported or invalid image format")
     _, media_type, suffix = signature
     original_filename = Path(file.filename or "manuscript-image").name[:255]
-    storage = get_storage_backend()
     try:
+        storage = get_storage_backend()
         object_key = storage.put(content, suffix)
     except (OSError, ValueError, RuntimeError) as exc:
         raise HTTPException(status_code=503, detail="Image storage is unavailable") from exc
