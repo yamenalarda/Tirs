@@ -298,7 +298,7 @@ export default function App() {
     <div className="app-shell" dir={direction}>
       <header className="topbar">
         <a className="brand" href="#" onClick={() => { setSelectedPage(null); setTab("sources"); }}>
-          <img className="brand-mark" src="/tirs-manuscript.png" alt="" /><span>Tirs</span>
+          <img className="brand-mark" src="/tirs-logo.svg" alt="Tirs — Christian Palestinian Aramaic Manuscript Heritage" />
         </a>
         <div className="topbar-right">
           <span className="topbar-note">SCHOLARLY ARCHIVE</span>
