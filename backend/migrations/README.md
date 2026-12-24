@@ -29,7 +29,6 @@ The initial schema is deliberately license-aware:
 This migration creates metadata structures only. It does not upload, publish, or train
 on manuscript images, and it does not add authenticated manuscript content.
 
-
 ## Migration 002 — read API indexes
 
 `002_read_api_indexes.sql` adds indexes for reviewed transcription lookup,
@@ -39,7 +38,6 @@ that already applied migration 001 should run the migration runner again:
 ```bash
 python -m app.migrations
 ```
-
 
 ## Migration 003 — verified catalogue metadata and bibliography
 
@@ -53,7 +51,6 @@ images, transcriptions, or permission to reproduce the underlying manuscripts.
 The CC BY 4.0 license record is scoped only to the named 2026 publication and
 does not apply to manuscript images or third-party material. Training permission
 is deliberately not enabled.
-
 
 ## Migration 004 — accounts, roles, invitations, and audit
 
@@ -97,7 +94,6 @@ a verified email-delivery workflow before opening account creation to the
 public internet. Invitation delivery is manual in this milestone; share
 single-use tokens only through a secure channel.
 
-
 ## Migration 005 — CPA dictionary editorial workflow
 
 `005_cpa_dictionary_workflow.sql` adds explicit language-scope metadata to
@@ -118,7 +114,6 @@ in its language scope before it can be used to submit a CPA entry. Other
 Aramaic varieties must remain separately identified. Public search is
 read-only; this milestone does not enable bulk imports, scraping, model
 training, or automatic lexical inference.
-
 
 ## Migration 006 — manuscript catalogue and private image storage
 
@@ -143,16 +138,15 @@ reviewed by an expert.
 
 `008_m4_transcription_review.sql` adds reviewer identity/timestamp to transcription
 revisions and annotation authorship. Researchers can submit versioned human
-transcription drafts and attach character-range annotations with `clear`,
-`uncertain`, or `restored` reading states. Annotation offsets are validated against
-the exact Unicode text. Reviewed revisions are immutable and become publicly
-readable only on pages whose display rights are currently verified.
+transcription drafts and attach character-range annotations with `clear`, `uncertain`,
+or `restored` reading states. Annotation offsets are validated against the exact
+Unicode text. Reviewed revisions are immutable and become publicly readable only on
+pages whose display rights are currently verified.
 
 Image display and image download are separate permissions. The public image route
 requires verified display permission; the download route additionally requires
 verified `allows_download = TRUE`. Neither permission implies training or
 redistribution permission. HTR and model-training pipelines remain outside M4.
-
 
 ## Migration 009 — rights-gated HTR datasets and model provenance
 
@@ -186,14 +180,12 @@ redistribution or public-display rights.
 No real manuscript images or transcriptions are included in this migration or seeded
 into the repository. The migration creates provenance structures only.
 
-
 ## Migration 010 — independent HTR model validation
 
 `010_m5_htr_model_validation.sql` adds the identity, timestamp, and required
 scholarly rationale for an administrator's model-validation decision. A model
 cannot enter the `validated` state without this provenance. Validation provenance
 is retained if a model is later revoked because its training rights are withdrawn.
-
 
 ## Migration 011 — processing rights and private HTR inference
 
@@ -202,17 +194,14 @@ private model artifact keys, and a durable inference job queue. Existing license
 default to no processing permission. Rights revocation invalidates queued/running
 jobs. The worker re-checks rights before committing any unreviewed HTR revisions.
 
-
 The M5 phase 3 inference worker also requires a separate verified page license
 with `allows_processing = TRUE`. This permission does not imply display,
 download, redistribution, or training rights. Public transcription text is
 independently gated by its own verified license with `allows_display = TRUE`.
 
-
 The expert HTR workspace uses authenticated read-only listings for dataset
 snapshots and pages whose processing permission is verified. It does not grant
 or change rights; rights remain managed through the reviewed license workflow.
-
 
 ## Migration 012 — raw HTR confidence provenance
 
@@ -221,7 +210,6 @@ confidence values and character-cut geometry separately from the mean confidence
 summary. These values are not calibrated probabilities and are not automatically
 mapped to Unicode code points. They must not be interpreted as scholarly certainty.
 
-
 ## Migration 013 — private HTR recognition training jobs
 
 `013_m5_htr_training_jobs.sql` adds a durable training queue tied to an exported
@@ -229,7 +217,6 @@ dataset snapshot. Revoking the source snapshot revokes queued/running jobs. The
 trainer checks current training eligibility before and after training, uses only
 train/validation splits for fitting, and registers any resulting model as a
 private candidate requiring independent evaluation and validation.
-
 
 ## Migration 014 — server-verified held-out HTR evaluation
 
@@ -242,7 +229,6 @@ without implicit normalization. The private JSON report is SHA-256 protected.
 Manual metric submission is disabled for model validation; only a server-run
 evaluation can satisfy the validation gate.
 
-
 ## Migration 015 — M7 dictionary CSV imports
 
 `015_m7_dictionary_csv_import.sql` records each committed dictionary CSV
@@ -252,7 +238,6 @@ a reference to their batch. Unique source/checksum pairs prevent accidental
 re-imports. The migration also adds focused lookup indexes. It creates no
 lexical entries or sample corpus data.
 
-
 ## Migration 016 — M8 grounded translation foundation
 
 `016_m8_grounded_translation.sql` adds source-text digests and reviewer
@@ -261,3 +246,11 @@ for dictionary entries, dictionary senses, reading annotations, and
 bibliography records. Evidence rows point to existing records; they do not
 copy source passages. The migration creates no translations and starts no
 model operation.
+
+## M9 — TEI P5 export
+
+M9 adds a read-only TEI P5 XML export endpoint. It serializes published manuscript
+catalogue metadata, pages, eligible reviewed transcription revisions, transliterations,
+and reading annotations. The endpoint re-checks current display visibility for manuscript
+pages and transcription text at export time. No schema migration is required; existing
+records are not modified.

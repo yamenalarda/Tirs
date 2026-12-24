@@ -1,0 +1,157 @@
+"""PostgreSQL-backed integration tests for the TEI P5 export endpoint."""
+from __future__ import annotations
+
+import os
+import uuid
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from psycopg.conninfo import make_conninfo
+
+from app import main
+from app.tei_export import TEI_NS
+
+MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
+TEST_DATABASE_URL = os.environ.get("TIRS_TEST_DATABASE_URL")
+
+
+@pytest.fixture()
+def tei_postgres_client(monkeypatch):
+    if not TEST_DATABASE_URL:
+        pytest.skip("Set TIRS_TEST_DATABASE_URL to run PostgreSQL integration tests")
+    schema = f"tirs_tei_test_{uuid.uuid4().hex}"
+    with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as admin:
+        admin.execute(f'CREATE SCHEMA "{schema}"')
+    isolated_url = make_conninfo(TEST_DATABASE_URL, options=f"-c search_path={schema}")
+    try:
+        with psycopg.connect(isolated_url) as connection:
+            for migration_path in sorted(MIGRATIONS_DIR.glob("*.sql")):
+                connection.execute(migration_path.read_text(encoding="utf-8"), prepare=False)
+        monkeypatch.setenv("DATABASE_URL", isolated_url)
+        yield TestClient(main.app)
+    finally:
+        with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as admin:
+            admin.execute(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE')
+
+
+def test_tei_endpoint_exports_postgres_rows_and_filters_hidden_data(tei_postgres_client):
+    url = os.environ["DATABASE_URL"]
+    with psycopg.connect(url) as connection:
+        user_id = connection.execute(
+            """INSERT INTO users
+               (email, password_hash, role, account_status, email_verified_at)
+               VALUES ('tei-export-fixture@tirs.example.org', 'not-used',
+                       'admin', 'active', NOW()) RETURNING id"""
+        ).fetchone()[0]
+        institution_id = connection.execute(
+            "INSERT INTO archival_institutions (name) VALUES ('Synthetic TEI Archive') RETURNING id"
+        ).fetchone()[0]
+        repository_id = connection.execute(
+            """INSERT INTO archival_repositories (institution_id, name)
+               VALUES (%s, 'Synthetic Repository') RETURNING id""", (institution_id,)
+        ).fetchone()[0]
+        collection_id = connection.execute(
+            """INSERT INTO archival_collections (repository_id, name)
+               VALUES (%s, 'Synthetic CPA Collection') RETURNING id""", (repository_id,)
+        ).fetchone()[0]
+        manuscript_id = connection.execute(
+            """INSERT INTO manuscripts
+               (collection_id, shelfmark, title, language_codes, date_display,
+                description, record_status, created_by, updated_by)
+               VALUES (%s, 'SYN-TEI-001', 'Synthetic Syriac Witness', ARRAY['arc'],
+                       '18th century', 'Synthetic integration fixture', 'published',
+                       %s, %s) RETURNING id""",
+            (collection_id, user_id, user_id),
+        ).fetchone()[0]
+
+        def license_row(code: str, display: bool) -> int:
+            return connection.execute(
+                """INSERT INTO licenses
+                   (license_code, name, allows_display, review_status, reviewed_by, reviewed_at)
+                   VALUES (%s, %s, %s, 'verified', 'integration-test', NOW())
+                   RETURNING id""", (code, f"Synthetic {code}", display)
+            ).fetchone()[0]
+
+        visible_license = license_row("TEI-VISIBLE-PAGE", True)
+        hidden_page_license = license_row("TEI-HIDDEN-PAGE", False)
+        hidden_text_license = license_row("TEI-HIDDEN-TEXT", False)
+
+        def page_row(label: str, sequence: int, license_id: int) -> int:
+            source_id = connection.execute(
+                """INSERT INTO archival_sources (institution, title)
+                   VALUES ('Synthetic TEI Archive', %s) RETURNING id""",
+                (f"Synthetic source {label}",),
+            ).fetchone()[0]
+            return connection.execute(
+                """INSERT INTO manuscript_pages
+                   (source_id, manuscript_id, page_label, folio_label, sequence_number,
+                    image_object_key, image_sha256, media_type, license_id, record_status)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s, 'image/png', %s, 'published')
+                   RETURNING id""",
+                (source_id, manuscript_id, label, label, sequence,
+                 f"private/{label}.png", "a" * 64, license_id),
+            ).fetchone()[0]
+
+        visible_page = page_row("1r", 1, visible_license)
+        hidden_page = page_row("1v", 2, hidden_page_license)
+
+        def line_row(page_id: int) -> int:
+            return connection.execute(
+                """INSERT INTO page_lines (page_id, line_number, baseline, polygon)
+                   VALUES (%s, 1, '[[0, 10], [100, 10]]',
+                           '[[0, 0], [100, 0], [100, 20], [0, 20]]')
+                   RETURNING id""", (page_id,)
+            ).fetchone()[0]
+
+        visible_line = line_row(visible_page)
+        hidden_line = line_row(hidden_page)
+        visible_revision = connection.execute(
+            """INSERT INTO transcription_revisions
+               (page_line_id, revision_number, text_syriac, transliteration_latn,
+                transliteration_ar, origin, review_status, created_by, transcription_license_id)
+               VALUES (%s, 1, 'ܫܠܡܐ ܥܡܟ', 'šlāmā ʿammāḵ', 'سلام معك',
+                       'human', 'reviewed', 'integration-test', %s) RETURNING id""",
+            (visible_line, visible_license),
+        ).fetchone()[0]
+        connection.execute(
+            """INSERT INTO transcription_revisions
+               (page_line_id, revision_number, text_syriac, origin, review_status,
+                created_by, transcription_license_id)
+               VALUES (%s, 2, 'ܡܠܟܐ-DO-NOT-EXPORT', 'human', 'reviewed',
+                       'integration-test', %s)""", (visible_line, hidden_text_license)
+        )
+        connection.execute(
+            """INSERT INTO transcription_revisions
+               (page_line_id, revision_number, text_syriac, origin, review_status,
+                created_by, transcription_license_id)
+               VALUES (%s, 1, 'ܒܝܬܐ-DO-NOT-EXPORT', 'human', 'reviewed',
+                       'integration-test', %s)""", (hidden_line, visible_license)
+        )
+        connection.execute(
+            """INSERT INTO transcription_annotations
+               (revision_id, start_offset, end_offset, segment_text, reading_status, note)
+               VALUES (%s, 0, 4, 'ܫܠܡܐ', 'uncertain', 'Synthetic uncertain reading')""",
+            (visible_revision,),
+        )
+
+    response = tei_postgres_client.get(f"/api/v1/manuscripts/{manuscript_id}/tei")
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/tei+xml")
+    assert f'tirs-manuscript-{manuscript_id}.tei.xml' in response.headers["content-disposition"]
+    root = ET.fromstring(response.content)
+    ns = {"tei": TEI_NS}
+    assert root.find(".//tei:msIdentifier/tei:idno", ns).text == "SYN-TEI-001"
+    assert root.find(".//tei:ab", ns).text == "ܫܠܡܐ ܥܡܟ"
+    assert root.find(".//tei:note[@subtype='latin']", ns).text == "šlāmā ʿammāḵ"
+    assert root.find(".//tei:note[@subtype='arabic']", ns).text == "سلام معك"
+    assert root.find(".//tei:span[@ana='#reading-status-uncertain']/tei:desc", ns).text == "ܫܠܡܐ"
+    assert "ܡܠܟܐ-DO-NOT-EXPORT" not in response.text
+    assert "ܒܝܬܐ-DO-NOT-EXPORT" not in response.text
+    assert "private/1r.png" not in response.text
+    assert [node.attrib["n"] for node in root.findall(".//tei:div[@type='page']", ns)] == ["1r"]
+    assert [child.tag.rsplit("}", 1)[-1] for child in root] == [
+        "teiHeader", "facsimile", "text", "standOff"
+    ]

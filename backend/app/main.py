@@ -160,6 +160,7 @@ from app.htr_registry import router as htr_registry_router  # noqa: E402
 from app.dictionary_import import router as dictionary_import_router  # noqa: E402
 from app.translation import router as translation_router  # noqa: E402
 from app.translation_validation_api import router as translation_validation_router  # noqa: E402
+from app.tei_export import router as tei_export_router  # noqa: E402
 
 app.include_router(auth_router)
 app.include_router(dictionary_router)
@@ -170,3 +171,4 @@ app.include_router(htr_registry_router)
 app.include_router(dictionary_import_router)
 app.include_router(translation_router)
 app.include_router(translation_validation_router)
+app.include_router(tei_export_router)
