@@ -221,6 +221,8 @@ def list_open_bibliography(
 # Authentication routes are isolated from the public, license-filtered read API.
 from app.auth import router as auth_router  # noqa: E402
 from app.dictionary import router as dictionary_router  # noqa: E402
+from app.manuscripts import router as manuscripts_router  # noqa: E402
 
 app.include_router(auth_router)
 app.include_router(dictionary_router)
+app.include_router(manuscripts_router)
