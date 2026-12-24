@@ -342,7 +342,7 @@ export default function App() {
       <main id="home">
         <section className="hero hero-museum" aria-label="مقدمة طِرس">
           <div className="hero-slides">
-            <img className={activeSlide===0?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/8/8c/4q246-manuscript.jpg" alt="مخطوطة قمران 4Q246" />
+            <img className={activeSlide===0?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/f/fd/4q246-manuscript.jpg" alt="مخطوطة قمران 4Q246" />
             <img className={activeSlide===1?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/c/c0/Amyrtaios_aramaic_papyrus_Sachau.png" alt="بردية آرامية من إلفنتين" />
             <img className={activeSlide===2?"hero-slide active":"hero-slide"} src="https://upload.wikimedia.org/wikipedia/commons/7/7c/Rabbula_Gospel_page.jpg" alt="صفحة من إنجيل رابولا" />
             <div className="hero-image-overlay"></div>
