@@ -159,6 +159,9 @@ def _export_dataset_internal(export_id: int, output_dir: Path) -> dict[str, Any]
             grouped[key]["lines"].append({
                 "line_number": row["line_number"], "baseline": row["baseline"],
                 "polygon": row["polygon"], "text_syriac": row["text_syriac"],
+                "revision_id": row["revision_id"],
+                "training_approval_id": row["training_approval_id"],
+                "license_id": row["license_id"],
             })
 
     storage = get_storage_backend()
