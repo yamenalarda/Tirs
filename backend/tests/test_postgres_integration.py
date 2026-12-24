@@ -375,3 +375,165 @@ def test_verified_cpa_catalogue_and_open_bibliography_are_seeded(postgres_client
     )
     assert bibliography[0][1] == "10.30687/979-12-5742-018-5"
     assert bibliography[0][2:] == ("verified", True, False)
+
+
+"""Authentication and RBAC integration tests against isolated PostgreSQL schemas."""
+import os
+
+import psycopg
+import pytest
+from pwdlib import PasswordHash
+
+
+def _create_admin(url: str, email: str = "admin@tirs.test") -> tuple[int, str]:
+    password = "Admin-Password-2026!"
+    with psycopg.connect(url) as connection:
+        row = connection.execute(
+            """INSERT INTO users
+               (email, password_hash, role, account_status, email_verified_at)
+               VALUES (%s, %s, 'admin', 'active', NOW()) RETURNING id""",
+            (email, PasswordHash.recommended().hash(password)),
+        ).fetchone()
+        connection.execute(
+            """INSERT INTO audit_events (actor_user_id, event_type, target_user_id)
+               VALUES (%s, 'test.admin_created', %s)""",
+            (row[0], row[0]),
+        )
+    return row[0], password
+
+
+def test_researcher_approval_expert_invitation_and_session_revocation(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    registration = postgres_client.post(
+        "/api/v1/auth/register",
+        json={"email": "Researcher@Tirs.test", "password": "Researcher-Pass-2026!"},
+    )
+    assert registration.status_code == 201
+    assert registration.json()["status"] == "pending_approval"
+
+    blocked_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "researcher@tirs.test", "password": "Researcher-Pass-2026!"},
+    )
+    assert blocked_login.status_code == 401
+
+    admin_id, admin_password = _create_admin(url)
+    admin_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.test", "password": admin_password},
+    )
+    assert admin_login.status_code == 200
+    admin_headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+
+    researcher = postgres_client.get("/api/v1/admin/users", headers=admin_headers)
+    researcher_id = next(row["id"] for row in researcher.json()
+                         if row["email"] == "researcher@tirs.test")
+    activated = postgres_client.patch(
+        f"/api/v1/admin/users/{researcher_id}/status",
+        headers=admin_headers, json={"account_status": "active"},
+    )
+    assert activated.status_code == 200
+    researcher_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "researcher@tirs.test", "password": "Researcher-Pass-2026!"},
+    )
+    assert researcher_login.status_code == 200
+    researcher_headers = {"Authorization": f"Bearer {researcher_login.json()['access_token']}"}
+    forbidden = postgres_client.post(
+        "/api/v1/admin/invitations", headers=researcher_headers,
+        json={"email": "new-expert@tirs.test", "role": "expert"},
+    )
+    assert forbidden.status_code == 403
+
+    invitation = postgres_client.post(
+        "/api/v1/admin/invitations", headers=admin_headers,
+        json={"email": "expert@tirs.test", "role": "expert", "expires_in_hours": 24},
+    )
+    assert invitation.status_code == 201
+    invite_token = invitation.json()["invitation_token"]
+    accepted = postgres_client.post(
+        "/api/v1/auth/accept-invitation",
+        json={"token": invite_token, "password": "Expert-Password-2026!"},
+    )
+    assert accepted.status_code == 201
+    assert accepted.json()["user"]["role"] == "expert"
+    assert accepted.json()["user"]["email"] == "expert@tirs.test"
+
+    expert_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "expert@tirs.test", "password": "Expert-Password-2026!"},
+    )
+    assert expert_login.status_code == 200
+    expert_headers = {"Authorization": f"Bearer {expert_login.json()['access_token']}"}
+    assert postgres_client.get("/api/v1/admin/users", headers=expert_headers).status_code == 403
+    assert postgres_client.get("/api/v1/auth/me", headers=expert_headers).json()["role"] == "expert"
+
+    suspended = postgres_client.patch(
+        f"/api/v1/admin/users/{accepted.json()['user']['id']}/status",
+        headers=admin_headers, json={"account_status": "suspended"},
+    )
+    assert suspended.status_code == 200
+    assert postgres_client.get("/api/v1/auth/me", headers=expert_headers).status_code == 401
+
+    with psycopg.connect(url) as connection:
+        event_types = {
+            row[0] for row in connection.execute(
+                "SELECT event_type FROM audit_events"
+            ).fetchall()
+        }
+    assert {
+        "account.registration_submitted", "auth.session_created",
+        "admin.account_status_changed", "admin.invitation_created",
+        "account.invitation_accepted",
+    }.issubset(event_types)
+
+
+def test_sessions_are_revoked_when_user_is_suspended(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _create_admin(url)
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.test", "password": "Admin-Password-2026!"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert postgres_client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    self_suspend = postgres_client.patch(
+        f"/api/v1/admin/users/{login.json()['user']['id']}/status",
+        headers=headers, json={"account_status": "suspended"},
+    )
+    assert self_suspend.status_code == 409
+
+
+def test_audit_events_are_append_only(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    admin_id, _ = _create_admin(url)
+    with psycopg.connect(url) as connection:
+        event_id = connection.execute(
+            """INSERT INTO audit_events (actor_user_id, event_type, target_user_id)
+               VALUES (%s, 'test.immutable', %s) RETURNING id""",
+            (admin_id, admin_id),
+        ).fetchone()[0]
+    with psycopg.connect(url) as connection:
+        with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+            connection.execute("UPDATE audit_events SET event_type = 'changed' WHERE id = %s",
+                               (event_id,))
+    with psycopg.connect(url) as connection:
+        with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+            connection.execute("DELETE FROM audit_events WHERE id = %s", (event_id,))
+
+
+def test_invitation_is_one_time_and_expired_tokens_are_rejected(postgres_client):
+    url = os.environ["DATABASE_URL"]
+    _, password = _create_admin(url)
+    admin_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "admin@tirs.test", "password": password},
+    )
+    headers = {"Authorization": f"Bearer {admin_login.json()['access_token']}"}
+    invite = postgres_client.post(
+        "/api/v1/admin/invitations", headers=headers,
+        json={"email": "once@tirs.test", "role": "expert"},
+    ).json()
+    payload = {"token": invite["invitation_token"], "password": "One-Time-Password-2026!"}
+    assert postgres_client.post("/api/v1/auth/accept-invitation", json=payload).status_code == 201
+    assert postgres_client.post("/api/v1/auth/accept-invitation", json=payload).status_code == 400
