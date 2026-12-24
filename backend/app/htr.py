@@ -49,7 +49,9 @@ def _assign_manuscript_splits(manuscript_ids: list[int]) -> dict[int, str]:
     )
     count = len(ordered)
     if count < 3:
-        raise ValueError("At least three distinct manuscripts are required for train/validation/test separation")
+        # Preserve draft snapshots for small corpora; workers block training until
+        # all three independent manuscript-level splits are populated.
+        return {manuscript_id: "train" for manuscript_id in ordered}
     train_count = max(1, int(count * 0.8))
     validation_count = max(1, int(count * 0.1))
     if train_count + validation_count >= count:
