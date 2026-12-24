@@ -154,6 +154,85 @@ def create_dictionary_source(
     return dict(row)
 
 
+@router.get("/admin/licenses")
+def list_rights_records(
+    admin: dict[str, Any] = Depends(require_roles("admin")),
+) -> list[dict[str, Any]]:
+    """List rights records for the administrative review queue."""
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, license_code, name, rights_holder, license_uri, terms_note,
+                   allows_display, allows_download, allows_redistribution,
+                   allows_training, attribution_required, review_status,
+                   reviewed_by, reviewed_at, created_at
+            FROM licenses ORDER BY created_at DESC, id DESC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/admin/dictionary/sources")
+def list_dictionary_sources(
+    admin: dict[str, Any] = Depends(require_roles("admin")),
+) -> list[dict[str, Any]]:
+    """List registered dictionary sources and their rights-review state."""
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT ds.id, ds.title, ds.bibliographic_citation, ds.source_uri,
+                   ds.language_scope, ds.source_type, ds.license_id,
+                   l.name AS license_name, l.review_status AS license_status,
+                   l.allows_display
+            FROM dictionary_sources ds
+            JOIN licenses l ON l.id = ds.license_id
+            ORDER BY ds.id DESC
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/expert/dictionary/entries")
+def list_pending_entries(
+    expert: dict[str, Any] = Depends(require_roles("expert", "admin")),
+) -> list[dict[str, Any]]:
+    """List pending CPA entries for independent expert review."""
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT de.id, de.lemma, de.normalized_lemma, de.language_code,
+                   de.dialect_code, de.grammatical_note, de.submitted_by,
+                   ds.title AS source_title, ds.bibliographic_citation,
+                   el.review_status AS entry_license_status,
+                   el.allows_display AS entry_allows_display,
+                   sl.review_status AS source_license_status,
+                   sl.allows_display AS source_allows_display,
+                   COALESCE(
+                     json_agg(json_build_object(
+                       'id', s.id, 'sense_number', s.sense_number,
+                       'gloss', s.gloss, 'gloss_language', s.gloss_language,
+                       'definition', s.definition, 'evidence_note', s.evidence_note,
+                       'license_id', s.license_id,
+                       'license_status', sel.review_status,
+                       'allows_display', sel.allows_display
+                     ) ORDER BY s.sense_number)
+                     FILTER (WHERE s.id IS NOT NULL), '[]'::json
+                   ) AS senses
+            FROM dictionary_entries de
+            JOIN dictionary_sources ds ON ds.id = de.source_id
+            JOIN licenses el ON el.id = de.license_id
+            JOIN licenses sl ON sl.id = ds.license_id
+            LEFT JOIN dictionary_entry_senses s ON s.dictionary_entry_id = de.id
+            LEFT JOIN licenses sel ON sel.id = s.license_id
+            WHERE de.entry_status = 'pending' AND de.dialect_code = 'CPA'
+            GROUP BY de.id, ds.id, el.id, sl.id
+            ORDER BY de.created_at, de.id
+            LIMIT 100
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 @router.get("/dictionary/entries")
 def search_entries(
     q: str = Query(min_length=1, max_length=100),
