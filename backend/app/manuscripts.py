@@ -332,7 +332,7 @@ async def upload_manuscript_page(
     except Exception:
         try:
             storage.delete(object_key)
-        except (OSError, ValueError):
+        except (OSError, ValueError, RuntimeError):
             pass
         raise
 
