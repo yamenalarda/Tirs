@@ -308,6 +308,7 @@ def _register_model(job: dict[str, Any], artifact: Path, metadata: dict[str, Any
                 )
                 return dict(model)
     except Exception:
+        temp_path.unlink(missing_ok=True)
         final_path.unlink(missing_ok=True)
         raise
 
