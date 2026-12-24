@@ -18,7 +18,7 @@ type Manuscript = {
 type Page = {
   id: number; page_label: string; folio_label?: string | null; folio_side: string;
   sequence_number?: number | null; media_type: string; image_bytes?: number; storage_backend?: string;
-  license_id: number; record_status: string;
+  license_id: number; record_status: string; allows_download?: boolean; license_review_status?: string;
 };
 type Props = { token: string | null; language: Language };
 
@@ -389,6 +389,8 @@ export default function ManuscriptWorkspace({ token, language }: Props) {
                 {drawingStart && drawingPreview && <rect className="line-region-preview" x={Math.min(drawingStart[0],drawingPreview[0])} y={Math.min(drawingStart[1],drawingPreview[1])} width={Math.abs(drawingPreview[0]-drawingStart[0])} height={Math.abs(drawingPreview[1]-drawingStart[1])}/>}
               </svg>
             </div>
+            {editorDetails.pages?.find((page) => page.id === Number(selectedPageId))?.license_review_status === "verified" && editorDetails.pages?.find((page) => page.id === Number(selectedPageId))?.allows_download && <a className="text-link" href={"/api/v1/manuscript-pages/" + selectedPageId + "/download"}>{t.download}</a>}
+
             <form className="workflow-form workflow-grid" onSubmit={saveLineGeometry}>
               <input type="number" min="1" required value={lineNumber} onChange={(e) => setLineNumber(e.target.value)} placeholder={t.lineNumber}/>
               <textarea required value={baselineJson} onChange={(e) => setBaselineJson(e.target.value)} placeholder={t.baseline}/>
