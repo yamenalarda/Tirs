@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
+import ManuscriptWorkspace from "./ManuscriptWorkspace";
 
 type Language = "en" | "ar";
 type Tab = "sources" | "pages" | "dictionary" | "bibliography";
@@ -325,6 +326,8 @@ export default function App() {
           {authMessage && <p className="account-message" role="status">{authMessage}</p>}
           {authError && <p className="account-error" role="alert">{authError}</p>}
         </section>
+
+        {authUser && <ManuscriptWorkspace token={sessionToken} language={language} />}
 
         {authUser?.role === "admin" && <section className="admin-panel" aria-label={t.adminTools}>
           <div className="section-heading"><div><p className="section-kicker">TIRS · ACCESS CONTROL</p><h2>{t.adminTools}</h2></div></div>
