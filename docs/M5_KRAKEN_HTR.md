@@ -204,3 +204,10 @@ docker compose --profile htr run --rm htr-worker
 No model or manuscript content is seeded. No real inference has been run in
 this phase because no CPA model and processing-authorized manuscript corpus
 have been supplied.
+
+
+Inference outputs are also subject to the transcription's own display rights.
+A verified page-image display license does not automatically authorize public
+display of recognized text. Public transcription and annotation reads require a
+separate verified text license with `allows_display = true`; legacy text rows
+without a text license remain hidden from public reads.
