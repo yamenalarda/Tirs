@@ -114,7 +114,13 @@ def _load_job(job_id: int) -> dict[str, Any]:
                JOIN transcription_revisions tr ON tr.id = i.revision_id
                JOIN page_lines pl ON pl.id = tr.page_line_id
                JOIN manuscript_pages p ON p.id = i.page_id AND p.id = pl.page_id
-               WHERE i.export_id = %s""",
+               JOIN manuscripts m ON m.id = p.manuscript_id
+               WHERE i.export_id = %s
+                 AND cardinality(m.dialect_codes) > 0
+                     AND NOT EXISTS (
+                       SELECT 1 FROM unnest(m.dialect_codes) AS dialect(code)
+                       WHERE lower(dialect.code) NOT IN ('cpa', 'christian-palestinian-aramaic')
+                   )""",
             (job["dataset_export_id"],),
         ).fetchall()
     split_counts = {row["split"]: row["item_count"] for row in counts}
