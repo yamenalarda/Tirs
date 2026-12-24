@@ -192,6 +192,41 @@ def list_dictionary_sources(
     return [dict(row) for row in rows]
 
 
+@router.get("/expert/dictionary/sources")
+def list_expert_dictionary_sources(
+    expert: dict[str, Any] = Depends(require_roles("expert", "admin")),
+) -> list[dict[str, Any]]:
+    """List sources available for expert submissions, including their rights status."""
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT ds.id, ds.title, ds.language_scope, ds.source_type,
+                   ds.license_id, l.review_status AS license_status,
+                   l.allows_display
+            FROM dictionary_sources ds
+            JOIN licenses l ON l.id = ds.license_id
+            ORDER BY ds.title, ds.id
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
+@router.get("/dictionary/licenses/eligible")
+def list_eligible_dictionary_licenses() -> list[dict[str, Any]]:
+    """Expose only verified display licenses as selectable attribution records."""
+    with _connect() as connection:
+        rows = connection.execute(
+            """
+            SELECT id, license_code, name, rights_holder, license_uri,
+                   attribution_required
+            FROM licenses
+            WHERE review_status = 'verified' AND allows_display = TRUE
+            ORDER BY name, id
+            """
+        ).fetchall()
+    return [dict(row) for row in rows]
+
+
 @router.get("/expert/dictionary/entries")
 def list_pending_entries(
     expert: dict[str, Any] = Depends(require_roles("expert", "admin")),
