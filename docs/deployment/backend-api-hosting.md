@@ -1,24 +1,51 @@
 # M12 — Backend API hosting (free tier only)
 
-## Architecture decision
+## Architecture
 
-- Keep the frontend on Cloudflare Pages.
-- Run the existing FastAPI/Python 3.12 Docker backend as a Render **Free Web Service** in Frankfurt.
-- Keep PostgreSQL external to the API host. The planned database provider is a separate free-tier decision in M13; configure `DATABASE_URL` only after that milestone.
-- Keep manuscript objects in private Cloudflare R2 storage. Until M14 configures R2, the API uses a fail-closed storage adapter and does not write manuscript files to the host's ephemeral filesystem.
-- Keep the Pages Function as the browser-facing same-origin API proxy. Set `TIRS_API_ORIGIN` in Cloudflare Pages to the deployed API origin; browser clients continue calling `/api/...` on the Tirs site.
+- Keep the public frontend on Cloudflare Pages.
+- Run the FastAPI/Python 3.12 Docker backend as a Render Free Web Service in Frankfurt.
+- Keep PostgreSQL external to the API host. The application uses the separate Prisma Postgres database configured in M13.
+- Store manuscript images in the private Backblaze B2 bucket through the S3-compatible adapter implemented in M14. Do not use the Render filesystem for durable uploads.
+- Keep the Cloudflare Pages Function as the browser-facing same-origin API proxy. Browser clients call `/api/...` on the Tirs site; the Pages Function forwards requests to the Render API origin.
 
-## Free service configuration
+## Render service configuration
 
-The root `render.yaml` defines only a free web service:
+The deployed service is:
 
-- Docker build context: `backend/`
-- Dockerfile: `backend/Dockerfile`
-- Compute: Render Free (0.1 CPU / 512 MB RAM)
+- Service name: `tirs-api-z3lj`
+- Runtime: Docker
+- Plan: Free
 - Region: Frankfurt
-- Health check: `/health` (process liveness; does not require the M13 database)
-- Storage: no persistent disk; manuscript storage stays disabled
-- No paid add-ons, paid compute, or paid workspace features are required.
+- Repository: `yamenalarda/Tirs`
+- Branch: `main`
+- Root directory: `backend`
+- Dockerfile: `backend/Dockerfile`
+- Docker build context: `backend/`
+- Health check: `/health`
+- Auto-deploy: After CI checks pass (`checksPass`)
+- Persistent disk: none
+
+The root `render.yaml` is the source configuration for the service. Keep its service name, runtime, root directory, Docker paths, health check, and deployment trigger aligned with the deployed service.
+
+## Runtime configuration
+
+The service uses environment variables configured in Render. Secrets must remain in provider secret settings and must never be committed or printed in logs.
+
+- `DATABASE_URL`: pooled PostgreSQL connection used by the running API.
+- `TIRS_STORAGE_BACKEND=b2`: selects private Backblaze B2 object storage.
+- `TIRS_B2_ENDPOINT_URL`, `TIRS_B2_REGION`, `TIRS_B2_BUCKET`, `TIRS_B2_ACCESS_KEY_ID`, and `TIRS_B2_SECRET_ACCESS_KEY`: private B2 connection settings.
+- `PORT`: API listening port, supplied by the service configuration.
+- `TIRS_ENABLE_STORAGE_DIAGNOSTICS`: temporary switch for the guarded administrator-only live storage diagnostic. Keep disabled outside the explicit M14 verification window.
+
+Use the direct PostgreSQL connection only for controlled migration and first-administrator bootstrap workflows. Do not replace the runtime pooled `DATABASE_URL` with the direct connection string.
+
+## Health and deployment verification
+
+- `GET /health` is the process liveness endpoint and should return a successful response when the API process is running.
+- `GET /health/ready` checks the dependencies required for normal operation, including PostgreSQL.
+- Verify both endpoints on the live Render service after a backend deployment.
+- Verify the public same-origin proxy at `/api/health` and `/api/health/ready` after a Pages deployment.
+- A successful GitHub Actions run alone does not prove that Render deployed the corresponding commit. Confirm the commit SHA and live status in Render's Deploys history before marking a backend release complete.
 
 ## Free-tier constraints
 
@@ -26,32 +53,21 @@ Render Free is suitable for development, demonstrations, and low-traffic evaluat
 
 - The service spins down after 15 minutes without traffic and can take about a minute to wake.
 - Render may restart a free service at any time.
-- Free web services have an ephemeral filesystem; files written there are not durable.
-- The free tier does not support persistent disks, one-off jobs, or pre-deploy commands.
+- The filesystem is ephemeral; files written there are not durable.
+- Free web services do not support persistent disks or pre-deploy commands.
 - Free web services share a 750 instance-hour monthly allowance per workspace.
 
-The API must therefore remain stateless. Do not store manuscript images, user uploads, database files, or other durable data on the service filesystem.
-
-## Environment and deployment
-
-M12 intentionally does not require a database URL, because PostgreSQL is a separate M13 milestone. Until M13 is complete:
-
-- `GET /health` returns `200` when the API process is alive.
-- `GET /health/ready` returns `503` because PostgreSQL is not configured.
-- Database-backed endpoints return a controlled `503`.
-- Manuscript upload/read operations fail closed because `TIRS_STORAGE_BACKEND=disabled`.
-
-After M13 provisions and validates the free PostgreSQL database, add `DATABASE_URL` as a secret in the Render service. Run the ordered SQL migrations through a controlled GitHub Actions migration job using the same secret; do not rely on Render pre-deploy commands, which are unavailable on the Free compute plan.
-
-After the API deploy is healthy, set the Cloudflare Pages production variable `TIRS_API_ORIGIN` to the API's HTTPS origin and redeploy Pages. Verify the public site's `/api/health` proxy, `/api/health/ready`, and representative read/auth endpoints.
+The API must remain stateless. Store manuscript images in private B2 and application records in PostgreSQL. Never write durable user uploads or database files to the Render filesystem.
 
 ## Security and scope
 
 - Keep all credentials in provider secret settings; never commit them.
-- Do not enable local manuscript storage on the ephemeral host.
-- Do not enable HTR workers or start training as part of M12.
+- Keep the B2 bucket private and serve manuscript images only through authenticated application routes.
+- Preserve fail-closed behavior when storage configuration is missing or unavailable.
+- Keep B2 quota safeguards enabled; do not raise the project's configured free-tier safety caps without a separate review.
+- Do not enable HTR workers or start training as part of backend hosting.
 - Before opening public registration, configure rate limiting for registration/login, monitoring, database backups, and a verified email-delivery workflow.
-- Do not upgrade the service, workspace, or any dependency to a paid tier. If free limits are reached, stop and ask before changing the architecture or incurring costs.
+- Do not upgrade the service, workspace, or any dependency to a paid tier. If free limits are reached, stop and review the architecture before incurring costs.
 
 ## References
 
