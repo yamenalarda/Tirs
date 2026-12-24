@@ -33,7 +33,7 @@ JOIN page_lines AS pl ON pl.id = tr.page_line_id
 JOIN manuscript_pages AS pp ON pp.id = pl.page_id
 JOIN licenses AS l ON l.id = pp.license_id
 WHERE tr.review_status = 'reviewed'
-  AND pl.review_status IN ('legacy', 'reviewed')
+  AND pl.review_status = 'reviewed'
   AND pp.record_status = 'published'
   AND l.review_status = 'verified'
   AND l.allows_training = TRUE
