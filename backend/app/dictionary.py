@@ -97,8 +97,6 @@ def review_license(
     )
     if payload.decision == "reject" and any(permissions):
         raise HTTPException(status_code=422, detail="Rejected rights records cannot grant permissions")
-    if payload.allows_training and not payload.allows_display:
-        raise HTTPException(status_code=422, detail="Training permission requires explicit display permission")
     with _connect() as connection:
         with connection.cursor() as cursor:
             row = cursor.execute(
