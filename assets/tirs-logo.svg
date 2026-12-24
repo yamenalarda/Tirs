@@ -24,6 +24,7 @@
     <path d="M1010 88 C960 133 930 147 875 151"/>
     <path d="M450 292 C510 260 540 225 570 180 C595 142 630 130 662 145"/>
   </g>
+  <text x="600" y="58" text-anchor="middle" font-family="serif" font-size="42" fill="#c99b4a" letter-spacing="8">ܛܪܣ</text>
   <g fill="#c99b4a">
     <path d="M600 62 l15 15 -15 15 -15 -15z"/>
     <circle cx="185" cy="115" r="7"/>
