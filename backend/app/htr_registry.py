@@ -42,7 +42,7 @@ async def upload_htr_model_artifact(
         raise HTTPException(status_code=409, detail="Only candidate models without an uploaded artifact can receive one")
 
     root = model_root()
-    final_key = f"models/{uuid4().hex}.safetensors"
+    final_key = f"{uuid4().hex}.safetensors"
     final_path = resolve_model_key(final_key)
     final_path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = final_path.with_name(f".{final_path.name}.{uuid4().hex}.upload")
