@@ -28,7 +28,7 @@ def test_m4_migration_keeps_page_license_and_adds_folio_and_media_links():
 
 
 def test_public_manuscript_routes_are_present_and_paginated():
-    paths = {route.path for route in main.app.routes}
+    paths = set(main.app.openapi()["paths"])
     assert "/api/v1/institutions" in paths
     assert "/api/v1/collections" in paths
     assert "/api/v1/manuscripts" in paths
