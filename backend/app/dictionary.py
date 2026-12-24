@@ -78,8 +78,9 @@ def create_pending_license(
                 (payload.license_code, payload.name, payload.rights_holder,
                  payload.license_uri, payload.terms_note),
             ).fetchone()
-            _audit(cursor, admin["id"], "rights.license_record_created", row["id"],
-                   {"license_code": payload.license_code, "initial_status": "pending"})
+            _audit(cursor, admin["id"], "rights.license_record_created", None,
+                   {"license_id": row["id"], "license_code": payload.license_code,
+                    "initial_status": "pending"})
     return dict(row)
 
 
@@ -114,8 +115,8 @@ def review_license(
             ).fetchone()
             if row is None:
                 raise HTTPException(status_code=404, detail="Pending license record not found")
-            _audit(cursor, admin["id"], "rights.license_record_reviewed", license_id,
-                   {"decision": payload.decision, "permissions": {
+            _audit(cursor, admin["id"], "rights.license_record_reviewed", None,
+                   {"license_id": license_id, "decision": payload.decision, "permissions": {
                        "display": payload.allows_display, "download": payload.allows_download,
                        "redistribution": payload.allows_redistribution,
                        "training": payload.allows_training,
@@ -147,8 +148,9 @@ def create_dictionary_source(
                 (payload.title, payload.bibliographic_citation, payload.source_uri,
                  payload.license_id, payload.language_scope, payload.source_type),
             ).fetchone()
-            _audit(cursor, admin["id"], "dictionary.source_registered", row["id"],
-                   {"language_scope": payload.language_scope, "source_type": payload.source_type})
+            _audit(cursor, admin["id"], "dictionary.source_registered", None,
+                   {"source_id": row["id"], "language_scope": payload.language_scope,
+                    "source_type": payload.source_type})
     return dict(row)
 
 
@@ -227,13 +229,13 @@ def submit_entry(
             cursor.execute(
                 """
                 INSERT INTO dictionary_entries
-                  (source_id, license_id, lemma, normalized_lemma, language_code,
+                  (source_id, license_id, lemma, normalized_lemma, language_code, gloss,
                    grammatical_note, dialect_code, entry_status, submitted_by)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', %s)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'pending', %s)
                 RETURNING id
                 """,
                 (payload.source_id, payload.license_id, payload.lemma,
-                 payload.normalized_lemma, payload.language_code,
+                 payload.normalized_lemma, payload.language_code, payload.senses[0].gloss,
                  payload.grammatical_note, payload.dialect_code, expert["id"]),
             )
             entry_id = cursor.fetchone()["id"]
@@ -249,8 +251,9 @@ def submit_entry(
                      sense.definition, sense.grammatical_note, sense.evidence_note,
                      sense.license_id),
                 )
-            _audit(cursor, expert["id"], "dictionary.entry_submitted", entry_id,
-                   {"dialect_code": payload.dialect_code, "sense_count": len(payload.senses)})
+            _audit(cursor, expert["id"], "dictionary.entry_submitted", None,
+                   {"entry_id": entry_id, "dialect_code": payload.dialect_code,
+                    "sense_count": len(payload.senses)})
     return {"id": entry_id, "status": "pending_review"}
 
 
@@ -314,5 +317,6 @@ def review_entry(
                     """,
                     (expert["id"], entry_id),
                 )
-            _audit(cursor, expert["id"], f"dictionary.entry_{target_status}", entry_id, {})
+            _audit(cursor, expert["id"], f"dictionary.entry_{target_status}", None,
+                   {"entry_id": entry_id})
     return {"id": entry_id, "status": target_status}
