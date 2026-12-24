@@ -2,9 +2,9 @@ name: Backend tests
 
 on:
   push:
-    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference", "m5/htr-workspace", "m5/htr-confidence", "m5/htr-training"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference", "m5/htr-workspace", "m5/htr-confidence", "m5/htr-training", "m5/htr-readiness"]
   pull_request:
-    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference"]
+    branches: ["main", "m1/data-foundation", "m2/auth-and-audit", "m3/cpa-dictionary", "m4/manuscript-management", "m4/research-editor-completion", "m5/kraken-htr", "m5/model-registry", "m5/htr-inference", "m5/htr-workspace", "m5/htr-confidence", "m5/htr-training"]
 
 permissions:
   contents: read
@@ -70,3 +70,15 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check and build frontend
         run: npm run build
+
+  htr-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated Kraken runtime image
+        run: docker build -f backend/Dockerfile.htr -t tirs-htr-ci:latest backend
+      - name: Verify Kraken runtime and CLI entry points
+        run: |
+          docker run --rm --entrypoint python tirs-htr-ci:latest -c "import importlib.metadata; import kraken; assert importlib.metadata.version('kraken') == '7.3.0'; print('Kraken', importlib.metadata.version('kraken'))"
+          docker run --rm --entrypoint ketos tirs-htr-ci:latest train --help
+          docker run --rm --entrypoint ketos tirs-htr-ci:latest test --help
