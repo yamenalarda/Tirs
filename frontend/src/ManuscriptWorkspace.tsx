@@ -43,7 +43,7 @@ const labels = {
     notes: "Private research notes", noteType: "Note type", noteBody: "Research note", saveNote: "Save private note",
     lineEditor: "Page line segmentation", choosePage: "Choose published page", lineNumber: "Line number",
     baseline: "Baseline JSON coordinates", polygon: "Polygon JSON coordinates", saveLine: "Submit geometry for review",
-    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", editGeometry: "Edit geometry", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
+    noNotes: "No private notes for this manuscript.", noLines: "No line geometry on this page yet.", drawHelp: "Drag across the page image to draw a line region.", editGeometry: "Edit geometry", download: "Download image", saveTranscription: "Save transcription draft", transcriptionText: "Syriac transcription", translitAr: "Arabic transliteration", translitLatn: "Latin transliteration", noTranscriptions: "No transcription revisions for this line.", review: "Approve", reject: "Reject", revision: "Revision", clear: "Clear", uncertain: "Uncertain", restored: "Restored", startOffset: "Start offset", endOffset: "End offset", annotationNote: "Annotation note", saveAnnotation: "Save reading annotation",
   },
   ar: {
     title: "M4 · مساحة أبحاث المخطوطات",
@@ -65,7 +65,7 @@ const labels = {
     notes: "ملاحظات بحثية خاصة", noteType: "نوع الملاحظة", noteBody: "الملاحظة البحثية", saveNote: "حفظ الملاحظة الخاصة",
     lineEditor: "تقسيم أسطر الصفحة", choosePage: "اختر صفحة منشورة", lineNumber: "رقم السطر",
     baseline: "إحداثيات خط الأساس بصيغة JSON", polygon: "إحداثيات المضلع بصيغة JSON", saveLine: "إرسال الهندسة للمراجعة",
-    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", editGeometry: "تعديل الهندسة", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
+    noNotes: "لا توجد ملاحظات خاصة لهذا المخطوط.", noLines: "لا توجد هندسة أسطر لهذه الصفحة بعد.", drawHelp: "اسحب فوق صورة الصفحة لتحديد منطقة السطر.", editGeometry: "تعديل الهندسة", download: "تنزيل الصورة", saveTranscription: "حفظ مسودة التفريغ", transcriptionText: "التفريغ بالسريانية", translitAr: "النقل الصوتي بالعربية", translitLatn: "النقل الصوتي باللاتينية", noTranscriptions: "لا توجد نسخ تفريغ لهذا السطر.", review: "اعتماد", reject: "رفض", revision: "نسخة", clear: "واضح", uncertain: "غير مؤكد", restored: "مستعاد", startOffset: "بداية المقطع", endOffset: "نهاية المقطع", annotationNote: "ملاحظة توضيحية", saveAnnotation: "حفظ وسم القراءة",
   },
 };
 
