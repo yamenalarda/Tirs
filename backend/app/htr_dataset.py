@@ -41,12 +41,14 @@ def _tag(name: str) -> str:
 
 
 def _db_connect():
-    url = os.environ.get("DATABASE_URL")
+    url = os.environ.get("DIRECT_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not url:
-        raise RuntimeError("DATABASE_URL is not set")
+        raise RuntimeError("DIRECT_DATABASE_URL or DATABASE_URL is not set")
     return psycopg.connect(
         url.replace("postgresql+psycopg://", "postgresql://", 1),
         row_factory=dict_row,
+        connect_timeout=10,
+        prepare_threshold=None,
     )
 
 

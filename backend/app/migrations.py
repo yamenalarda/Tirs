@@ -15,17 +15,19 @@ MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
 
 
 def _database_url() -> str:
-    url = os.environ.get("DATABASE_URL")
+    url = os.environ.get("DIRECT_DATABASE_URL") or os.environ.get("DATABASE_URL")
     if not url:
-        raise RuntimeError("DATABASE_URL is not set")
-    # docker-compose uses the SQLAlchemy-style driver name; psycopg accepts
-    # the standard PostgreSQL URI scheme directly.
+        raise RuntimeError("DIRECT_DATABASE_URL or DATABASE_URL is not set")
+    # Production migrations use the provider direct connection, bypassing
+    # transaction pooling. Local Compose may continue to use DATABASE_URL.
     return url.replace("postgresql+psycopg://", "postgresql://", 1)
 
 
 def apply_migrations() -> list[str]:
     applied_now: list[str] = []
-    with psycopg.connect(_database_url()) as connection:
+    with psycopg.connect(
+        _database_url(), connect_timeout=10, prepare_threshold=None
+    ) as connection:
         with connection.transaction():
             connection.execute(
                 """

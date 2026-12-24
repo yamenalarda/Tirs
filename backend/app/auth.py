@@ -25,8 +25,12 @@ def _connect():
     url = os.environ.get("DATABASE_URL")
     if not url:
         raise HTTPException(status_code=503, detail="Database is not configured")
-    return psycopg.connect(url.replace("postgresql+psycopg://", "postgresql://", 1),
-                           row_factory=dict_row)
+    return psycopg.connect(
+        url.replace("postgresql+psycopg://", "postgresql://", 1),
+        row_factory=dict_row,
+        connect_timeout=5,
+        prepare_threshold=None,
+    )
 
 
 def _hash_token(token: str) -> str:
