@@ -5,6 +5,8 @@ type Language = "en" | "ar";
 type Institution = { id: number; name: string; country_code?: string | null };
 type Repository = { id: number; institution_id: number; name: string; institution_name: string };
 type Collection = { id: number; repository_id: number; name: string; repository_name: string; institution_name: string };
+type ResearchNote = { id: number; note_type: string; body: string; created_at: string };
+type LineRow = { id: number; line_number: number; baseline: number[][]; polygon: number[][]; review_status: string };
 type Manuscript = {
   id: number; collection_id: number; shelfmark: string; title: string;
   date_display?: string | null; record_status: string; page_count?: number;
