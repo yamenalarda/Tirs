@@ -124,3 +124,24 @@ def get_displayable_page(page_id: int) -> dict[str, Any]:
     if page is None:
         raise HTTPException(status_code=404, detail="Manuscript page not found")
     return page
+
+
+@app.get("/api/v1/manuscript-pages/{page_id}/lines", tags=["scholarly metadata"])
+def list_displayable_page_lines(
+    page_id: int,
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+) -> list[dict[str, Any]]:
+    """Return line geometry only for pages whose display license is verified."""
+    return _fetch_all(
+        """
+        SELECT pl.id, pl.page_id, pl.line_number, pl.baseline, pl.polygon,
+               pl.created_at
+        FROM page_lines AS pl
+        JOIN displayable_manuscript_pages AS dp ON dp.id = pl.page_id
+        WHERE pl.page_id = %s
+        ORDER BY pl.line_number, pl.id
+        LIMIT %s OFFSET %s
+        """,
+        (page_id, limit, offset),
+    )
