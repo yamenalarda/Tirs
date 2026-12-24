@@ -164,7 +164,7 @@ def _run(job: dict[str, Any]) -> dict[str, Any]:
     from app.htr_storage import resolve_export_key
 
     export_dir = resolve_export_key(job["export_key"])
-    manifest, _ = _verify_export(job, export_dir)
+    manifest, _ = _verify_export({**job, 'dataset_export_id': job['evaluation_export_id']}, export_dir)
     model_path = resolve_model_key(job["artifact_object_key"])
     if _sha256(model_path) != job["artifact_sha256"]:
         raise ValueError("model_artifact_integrity_failure")
@@ -264,6 +264,8 @@ def process_one_job() -> bool:
                     })),
                 )
     except PermissionError as exc:
+        if report_path is not None:
+            report_path.unlink(missing_ok=True)
         with _connect() as connection:
             connection.execute(
                 """UPDATE htr_model_evaluation_jobs SET status = 'revoked',
@@ -272,6 +274,8 @@ def process_one_job() -> bool:
                 (str(exc)[:100], job["id"]),
             )
     except Exception as exc:
+        if report_path is not None:
+            report_path.unlink(missing_ok=True)
         with _connect() as connection:
             connection.execute(
                 """UPDATE htr_model_evaluation_jobs SET status = 'failed',
