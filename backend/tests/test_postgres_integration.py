@@ -812,3 +812,110 @@ def test_m4_manuscript_upload_stays_private_until_verified_and_expert_published(
         ).fetchone()
     assert stored == (hashlib.sha256(image).hexdigest(), len(image), "local", "published")
     assert (tmp_path / uploaded.json()["id"].__str__()).exists() is False
+
+
+def test_m4_private_notes_and_independently_reviewed_line_geometry(postgres_client, monkeypatch, tmp_path):
+    monkeypatch.setenv("TIRS_STORAGE_ROOT", str(tmp_path))
+    url = os.environ["DATABASE_URL"]
+    _, password = _create_admin(url, "m4-editor-admin@tirs.example.org")
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "m4-editor-admin@tirs.example.org", "password": password},
+    )
+    admin_headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    institution = postgres_client.post(
+        "/api/v1/research/institutions", headers=admin_headers,
+        json={"name": "M4 Editorial Archive"},
+    ).json()
+    repository = postgres_client.post(
+        "/api/v1/research/repositories", headers=admin_headers,
+        json={"institution_id": institution["id"], "name": "Editorial Repository"},
+    ).json()
+    collection = postgres_client.post(
+        "/api/v1/research/collections", headers=admin_headers,
+        json={"repository_id": repository["id"], "name": "Editorial Collection"},
+    ).json()
+    manuscript = postgres_client.post(
+        "/api/v1/research/manuscripts", headers=admin_headers,
+        json={"collection_id": collection["id"], "shelfmark": "M4-EDITOR-01",
+              "title": "Editorial workflow test manuscript"},
+    ).json()
+
+    with psycopg.connect(url) as connection:
+        license_id = connection.execute(
+            """INSERT INTO licenses
+               (license_code, name, allows_display, review_status, reviewed_by, reviewed_at)
+               VALUES ('M4-EDITOR-DISPLAY', 'M4 editor display rights', TRUE,
+                       'verified', 'rights-review', NOW())
+               RETURNING id"""
+        ).fetchone()[0]
+
+    image = b"\\x89PNG\\r\\n\\x1a\\nM4 line editor fixture"
+    uploaded = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/pages",
+        headers=admin_headers,
+        data={"page_label": "1r", "license_id": str(license_id)},
+        files={"file": ("1r.png", image, "image/png")},
+    )
+    assert uploaded.status_code == 201
+    page_id = uploaded.json()["id"]
+    published = postgres_client.post(
+        f"/api/v1/expert/manuscripts/{manuscript['id']}/publish",
+        headers=admin_headers,
+    )
+    assert published.status_code == 200
+
+    note = postgres_client.post(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/notes",
+        headers=admin_headers,
+        json={"note_type": "codicology", "body": "Private test note; not a manuscript claim."},
+    )
+    assert note.status_code == 201
+    assert len(postgres_client.get(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/notes",
+        headers=admin_headers,
+    ).json()) == 1
+
+    geometry = postgres_client.post(
+        f"/api/v1/research/pages/{page_id}/lines",
+        headers=admin_headers,
+        json={
+            "line_number": 1,
+            "baseline": [[10, 50], [200, 50]],
+            "polygon": [[8, 30], [202, 30], [202, 65], [8, 65]],
+        },
+    )
+    assert geometry.status_code == 201
+    line_id = geometry.json()["id"]
+    assert geometry.json()["review_status"] == "draft"
+
+    self_review = postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=admin_headers,
+        json={"decision": "approve"},
+    )
+    assert self_review.status_code == 404
+
+    expert_headers = _create_expert(
+        postgres_client, url, admin_headers, "m4-line-reviewer@tirs.example.org"
+    )
+    expert_notes = postgres_client.get(
+        f"/api/v1/research/manuscripts/{manuscript['id']}/notes",
+        headers=expert_headers,
+    )
+    assert expert_notes.status_code == 200
+    assert expert_notes.json() == []
+
+    reviewed = postgres_client.post(
+        f"/api/v1/expert/pages/{page_id}/lines/{line_id}/review",
+        headers=expert_headers,
+        json={"decision": "approve"},
+    )
+    assert reviewed.status_code == 200
+    assert reviewed.json()["review_status"] == "reviewed"
+
+    public_lines = postgres_client.get(f"/api/v1/manuscript-pages/{page_id}/lines")
+    assert public_lines.status_code == 200
+    assert len(public_lines.json()) == 1
+    assert public_lines.json()[0]["id"] == line_id
