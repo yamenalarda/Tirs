@@ -231,11 +231,11 @@ def test_public_transcriptions_require_review_and_display_permission(postgres_cl
             """
             INSERT INTO transcription_revisions
                 (page_line_id, revision_number, text_syriac, origin,
-                 review_status, created_by)
-            VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed', 'expert')
+                 review_status, created_by, transcription_license_id)
+            VALUES (%s, 1, 'ܫܠܡܐ', 'human', 'reviewed', 'expert', %s)
             RETURNING id
             """,
-            (line_ids[display_page],),
+            (line_ids[display_page], display_license),
         ).fetchone()[0]
         connection.execute(
             """
@@ -245,6 +245,15 @@ def test_public_transcriptions_require_review_and_display_permission(postgres_cl
             VALUES (%s, 2, 'ܒܝܬܐ', 'htr', 'unreviewed', 'system')
             """,
             (line_ids[display_page],),
+        )
+        connection.execute(
+            """
+            INSERT INTO transcription_revisions
+                (page_line_id, revision_number, text_syriac, origin,
+                 review_status, created_by, transcription_license_id)
+            VALUES (%s, 3, 'ܡܠܟܐ', 'human', 'reviewed', 'expert', %s)
+            """,
+            (line_ids[display_page], hidden_license),
         )
         connection.execute(
             """
