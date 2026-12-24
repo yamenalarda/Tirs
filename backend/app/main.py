@@ -1,7 +1,7 @@
-"""Read-only scholarly metadata API for Tirs.
+"""Public scholarly read API plus authenticated account and administration routes.
 
-Writes and review actions are intentionally withheld until authentication,
-authorization, and expert-review workflows are implemented.
+Scholarly write/review workflows remain disabled until their expert-review
+and provenance safeguards are implemented.
 """
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from psycopg.rows import dict_row
 
 app = FastAPI(
     title="Tirs API",
-    description="Read-only API for license-aware scholarly metadata.",
-    version="0.2.0",
+    description="License-aware scholarly metadata and role-based account services.",
+    version="0.3.0",
 )
 
 
