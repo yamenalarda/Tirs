@@ -43,6 +43,13 @@ def _sha256(path: Path) -> str:
 def _claim_job() -> dict[str, Any] | None:
     with _connect() as connection:
         with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE htr_training_jobs
+                   SET status = 'failed', error_code = 'worker_lease_expired',
+                       completed_at = NOW(), updated_at = NOW()
+                   WHERE status = 'running'
+                     AND started_at < NOW() - INTERVAL '72 hours'"""
+            )
             row = cursor.execute(
                 """SELECT id FROM htr_training_jobs
                    WHERE status = 'queued'
@@ -149,11 +156,11 @@ def _compile_split(xml_paths: list[Path], output: Path, cwd: Path) -> Path:
     return output
 
 
-def _experiment(job: dict[str, Any], run_dir: Path, train_arrow: Path, validation_arrow: Path) -> dict[str, Any]:
+def _experiment(job: dict[str, Any], run_dir: Path, train_manifest: Path, validation_manifest: Path) -> dict[str, Any]:
     train: dict[str, Any] = {
         "arch": job["architecture"],
-        "training_data": [str(train_arrow)],
-        "evaluation_data": [str(validation_arrow)],
+        "training_data": [str(train_manifest)],
+        "evaluation_data": [str(validation_manifest)],
         "format_type": "binary",
         "checkpoint_path": str(run_dir / "checkpoints"),
         "weights_format": "safetensors",
@@ -215,7 +222,10 @@ def _verify_export(job: dict[str, Any], export_dir: Path) -> tuple[dict[str, Any
         previous_split = manuscript_splits.setdefault(manuscript_id, split)
         if previous_split != split:
             raise ValueError("manuscript_split_leakage")
-        total_lines += int(item["line_count"])
+        line_count = int(item["line_count"])
+        if line_count < 1:
+            raise ValueError("empty_page_xml_item")
+        total_lines += line_count
         xml_path = (export_dir / relative_xml).resolve()
         if not xml_path.is_relative_to(export_dir) or _sha256(xml_path) != item["page_xml_sha256"]:
             raise ValueError("page_xml_integrity_failure")
@@ -223,6 +233,9 @@ def _verify_export(job: dict[str, Any], export_dir: Path) -> tuple[dict[str, Any
         page_node = page_root.find(f".//{namespace}Page")
         if page_node is None or not page_node.get("imageFilename"):
             raise ValueError("page_xml_image_reference_missing")
+        xml_line_count = len(page_node.findall(f".//{namespace}TextLine"))
+        if xml_line_count != line_count:
+            raise ValueError("page_xml_line_count_mismatch")
         image_path = (xml_path.parent / page_node.get("imageFilename")).resolve()
         if not image_path.is_relative_to(export_dir) or not image_path.is_file():
             raise ValueError("page_image_missing_or_outside_export")
@@ -337,7 +350,7 @@ def process_one_job() -> bool:
         train_list.write_text(str(train_arrow) + "\n", encoding="utf-8")
         validation_list.write_text(str(validation_arrow) + "\n", encoding="utf-8")
         test_list.write_text(str(test_arrow) + "\n", encoding="utf-8")
-        config = _experiment(job, run_dir, train_arrow, validation_arrow)
+        config = _experiment(job, run_dir, train_list, validation_list)
         config_path = run_dir / "experiment.yaml"
         config_bytes = json.dumps(config, ensure_ascii=False, sort_keys=True, indent=2).encode("utf-8")
         config_path.write_bytes(config_bytes)

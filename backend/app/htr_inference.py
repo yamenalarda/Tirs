@@ -35,6 +35,13 @@ def _sha256(path) -> str:
 def _claim_job() -> dict[str, Any] | None:
     with _connect() as connection:
         with connection.cursor() as cursor:
+            cursor.execute(
+                """UPDATE htr_inference_jobs
+                   SET status = 'failed', error_code = 'worker_lease_expired',
+                       completed_at = NOW(), updated_at = NOW()
+                   WHERE status = 'running'
+                     AND started_at < NOW() - INTERVAL '6 hours'"""
+            )
             row = cursor.execute(
                 """SELECT id FROM htr_inference_jobs
                    WHERE status = 'queued'
@@ -130,9 +137,15 @@ def _predict(image_path, model_path, lines):
             getattr(record, "confidences", None)
         )
         cuts = getattr(record, "cuts", None) or []
+        normalized_cuts = []
+        for cut in cuts:
+            if isinstance(cut, (list, tuple)):
+                normalized_cuts.append([int(value) for value in cut])
+            else:
+                normalized_cuts.append(int(cut))
         output.append({
             "line_id": line["id"], "text": prediction, "confidence": confidence,
-            "raw_confidences": raw_confidences, "cuts": cuts,
+            "raw_confidences": raw_confidences, "cuts": normalized_cuts,
             "confidence_method": confidence_method,
         })
     return output

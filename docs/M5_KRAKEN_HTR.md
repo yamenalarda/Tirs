@@ -262,3 +262,70 @@ No training job has been run because there is not yet an eligible, rights-cleare
 CPA corpus with all three manuscript-level splits. Kraken 7.3 documentation
 specifies PAGE XML compilation, binary manifests, recognition training, and a
 separate held-out `ketos test` step.
+
+
+## M5 phase 7 — verified held-out evaluation
+
+Model evaluation is now a server-executed job rather than user-entered CER/WER.
+The expert queues a candidate model and an exported, rights-eligible dataset.
+The isolated evaluator checks the model checksum, immutable manifest, every PAGE
+XML and image hash, current training eligibility, and manuscript-level separation
+from the model's training and validation manuscripts.
+
+Only the dataset's `test` split is evaluated. Kraken recognition predictions
+are compared with the exact reviewed Unicode text embedded in PAGE XML. Tirs
+computes micro-aggregated CER and WER over Unicode code points and
+Unicode-whitespace words, with normalization explicitly set to `none`.
+The private JSON report records the dataset manifest hash, test manuscript IDs,
+line/page counts, method, metrics, and its own SHA-256. It contains no copied
+manuscript text or page images.
+
+Manual CER/WER submission is disabled. Administrator model validation accepts
+only a completed evaluation created by the isolated evaluator. The report is
+available through an authenticated, checksum-verified endpoint.
+
+Run the evaluation worker with:
+
+```bash
+docker compose --profile htr run --rm htr-evaluator
+```
+
+The worker is not a calibration procedure: raw Kraken decoder scores remain
+uncalibrated and must not be interpreted as scholarly certainty. Statistical
+calibration requires a representative, independently reviewed calibration set
+and is a separate research task.
+
+
+## Rights revocation and private derivative cleanup
+
+Administrators can revoke a candidate or validated model through the audited
+model-revocation endpoint. Revoking a source training approval or license
+invalidates its dataset snapshots and dependent models/jobs. File deletion is
+performed by the private maintenance task, not by a database trigger:
+
+```bash
+docker compose --profile htr run --rm htr-maintenance
+```
+
+The task purges revoked dataset exports, model artifacts, training run
+directories derived from revoked datasets/jobs, and revoked evaluation reports.
+It is safe to rerun after partial failures; database object keys are cleared only
+after the corresponding private files are removed.
+
+Worker jobs also expire abandoned running leases: six hours for inference,
+48 hours for evaluation, and 72 hours for training. Expired jobs are marked
+failed and are not silently restarted, preventing duplicate inference/training.
+
+
+Processing permission is administered separately from display, download, redistribution,
+and training rights. The bilingual HTR workspace exposes the license register to
+administrators and records a reason for every grant or revocation. Enabling processing
+is rejected unless the license record is already verified. Revocation invalidates
+queued/running inference jobs through the database trigger.
+
+
+## CPA source register
+
+See [M5 CPA Data Sources and Rights Register](M5_CPA_DATA_SOURCES.md) for verified
+catalogue references, image-source licenses, transcription references, and the
+separate rights checks required before a page can enter a training snapshot.

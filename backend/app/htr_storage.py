@@ -24,6 +24,10 @@ def training_root() -> Path:
     return _private_root("TIRS_HTR_TRAINING_ROOT", "/var/lib/tirs/htr/training")
 
 
+def evaluation_root() -> Path:
+    return _private_root("TIRS_HTR_EVALUATION_ROOT", "/var/lib/tirs/htr/evaluations")
+
+
 def _resolve(root: Path, object_key: str) -> Path:
     if not object_key or Path(object_key).is_absolute():
         raise ValueError("Invalid private HTR object key")
@@ -39,6 +43,10 @@ def resolve_export_key(export_key: str) -> Path:
 
 def resolve_model_key(model_key: str) -> Path:
     return _resolve(model_root(), model_key)
+
+
+def resolve_evaluation_key(report_key: str) -> Path:
+    return _resolve(evaluation_root(), report_key)
 
 
 def purge_export(export_key: str) -> None:
