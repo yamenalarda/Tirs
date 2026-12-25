@@ -25,6 +25,12 @@ Relevant automated tests include `test_manuscript_api.py`,
 `test_postgres_integration.py`, `test_storage_diagnostics.py`,
 `test_storage_quota.py`, and the production Compose workflow.
 
+
+- Migration `019_auth_rate_limits.sql` must be applied to PostgreSQL before the
+  updated backend is deployed. Use the existing GitHub Actions workflow
+  **M13 PostgreSQL migrations** with confirmation `APPLY`; it uses the
+  `TIRS_DIRECT_DATABASE_URL` secret and rejects pooled connection URLs.
+
 ## Required live acceptance checks
 
 - [ ] Bootstrap the first administrator and verify login/logout on production.
@@ -43,7 +49,7 @@ Relevant automated tests include `test_manuscript_api.py`,
 
 ## Security gaps that remain open
 
-- Login and registration rate limiting/abuse controls are not yet verified.
+- Per-email login throttling blocks after 8 attempts per 15 minutes (5-minute cooldown); registration blocks after 3 attempts per hour (15-minute cooldown). Successful login clears its bucket. PostgreSQL integration tests cover these controls. They do not replace edge/IP abuse controls, and live abuse monitoring has not been exercised.
 - A production email-delivery and email-verification workflow is not configured.
 - Monitoring and alert response have not been exercised.
 - A backup/restore runbook is provided, but no real restore exercise is recorded.

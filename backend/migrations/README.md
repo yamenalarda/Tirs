@@ -266,3 +266,12 @@ Dataset snapshot items retain the exact approval-event ID and source digest.
 Export and training workers re-check those exact values against the current
 eligibility view; a re-approval creates a new event and cannot silently revive
 an older snapshot.
+
+## Migration 019 — M16 authentication rate limits
+
+`019_auth_rate_limits.sql` adds a bounded table keyed by a scope and a
+SHA-256 digest of the normalized email subject. Login is throttled after eight
+attempts in fifteen minutes with a five-minute cooldown; registration is
+throttled after three attempts in one hour with a fifteen-minute cooldown.
+Successful login clears its bucket. Stale buckets are pruned after seven days.
+Raw email addresses are not stored in this table.

@@ -1550,3 +1550,66 @@ def test_sessions_are_hashed_revoked_and_expire(postgres_client, monkeypatch):
     assert postgres_client.get(
         "/api/v1/admin/users", headers=researcher_headers
     ).status_code == 403
+
+def test_login_rate_limit_blocks_retries_and_resets_after_success(postgres_client, monkeypatch):
+    from app import auth
+
+    email = "rate-limit-login@tirs.example.org"
+    password = "CorrectRateLimitPassword123!"
+    password_hash = auth.password_hasher.hash(password)
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        connection.execute(
+            """INSERT INTO users (email, password_hash, role, account_status)
+               VALUES (%s, %s, 'researcher', 'active')""",
+            (email, password_hash),
+        )
+
+    monkeypatch.setattr(auth, "LOGIN_RATE_LIMIT", 2)
+    monkeypatch.setattr(auth, "LOGIN_RATE_WINDOW_SECONDS", 600)
+    monkeypatch.setattr(auth, "LOGIN_RATE_COOLDOWN_SECONDS", 60)
+
+    first = postgres_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "WrongPassword123!"}
+    )
+    assert first.status_code == 401
+    second = postgres_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": "WrongPassword123!"}
+    )
+    assert second.status_code == 429
+    assert int(second.headers["Retry-After"]) >= 1
+
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        connection.execute(
+            """UPDATE auth_rate_limits
+               SET blocked_until = NOW() - INTERVAL '1 second',
+                   window_started_at = NOW() - INTERVAL '601 seconds',
+                   attempts = 0
+               WHERE scope = 'login'"""
+        )
+
+    successful = postgres_client.post(
+        "/api/v1/auth/login", json={"email": email, "password": password}
+    )
+    assert successful.status_code == 200
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        remaining = connection.execute(
+            "SELECT count(*) FROM auth_rate_limits WHERE scope = 'login'"
+        ).fetchone()[0]
+    assert remaining == 0
+
+
+def test_registration_rate_limit_returns_retry_after(postgres_client, monkeypatch):
+    from app import auth
+
+    monkeypatch.setattr(auth, "REGISTER_RATE_LIMIT", 2)
+    monkeypatch.setattr(auth, "REGISTER_RATE_WINDOW_SECONDS", 3600)
+    monkeypatch.setattr(auth, "REGISTER_RATE_COOLDOWN_SECONDS", 900)
+    payload = {
+        "email": "rate-limit-register@tirs.example.org",
+        "password": "ValidRegistrationPassword123!",
+    }
+    first = postgres_client.post("/api/v1/auth/register", json=payload)
+    assert first.status_code == 201
+    second = postgres_client.post("/api/v1/auth/register", json=payload)
+    assert second.status_code == 429
+    assert int(second.headers["Retry-After"]) >= 1
