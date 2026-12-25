@@ -25,6 +25,12 @@ Relevant automated tests include `test_manuscript_api.py`,
 `test_postgres_integration.py`, `test_storage_diagnostics.py`,
 `test_storage_quota.py`, and the production Compose workflow.
 
+
+- Migration `019_auth_rate_limits.sql` must be applied to PostgreSQL before the
+  updated backend is deployed. Use the existing GitHub Actions workflow
+  **M13 PostgreSQL migrations** with confirmation `APPLY`; it uses the
+  `TIRS_DIRECT_DATABASE_URL` secret and rejects pooled connection URLs.
+
 ## Required live acceptance checks
 
 - [ ] Bootstrap the first administrator and verify login/logout on production.
