@@ -6,7 +6,7 @@ in the configured private asset store and use a JSONL intake manifest to refer
 to it.
 
 The line-level intake format and validation rules are documented in
-[ M6 Corpus Preparation ](../../docs/M6_CORPUS_PREPARATION.md).
+[Corpus preparation and validation](../../docs/corpus-preparation-and-validation.md).
 
 The CLI accepts JPEG, PNG, TIFF, and WebP image files and verifies each image
 against its SHA-256 digest. It preserves the supplied Syriac text and produces
