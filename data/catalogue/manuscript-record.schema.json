@@ -304,7 +304,11 @@
           ]
         },
         "language_code": {
-          "const": "arc"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Language of this text layer or derivative, for example arc, en, or ar."
         },
         "script_code": {
           "type": [
