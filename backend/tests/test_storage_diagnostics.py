@@ -105,3 +105,16 @@ def test_storage_diagnostic_reports_safe_root_cause_type():
     assert error_type == "RuntimeError"
     assert "cause=TimeoutError" in detail
     assert "sensitive transport detail" not in detail
+
+
+def test_bad_status_line_reports_only_safe_protocol_classification():
+    from http.client import BadStatusLine
+
+    try:
+        raise RuntimeError("private wrapper") from BadStatusLine(chr(0x16) + chr(0x03) + chr(0x01) + "secret-response-bytes")
+    except RuntimeError as exc:
+        detail, error_type, _ = storage_diagnostics._safe_failure("upload", exc)
+
+    assert error_type == "RuntimeError"
+    assert "protocol_hint=tls_record_received_as_http" in detail
+    assert "secret-response-bytes" not in detail
