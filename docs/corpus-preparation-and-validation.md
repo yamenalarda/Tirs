@@ -6,6 +6,27 @@ M6 establishes a reproducible path from locally obtained research materials to a
 validated, versioned corpus package. It does not run model training, inference,
 fine-tuning, or model evaluation.
 
+## Upstream manuscript catalogue (M17)
+
+Before creating line-level HTR records, catalogue each physical manuscript or
+fragment in `data/catalogue/manuscripts.jsonl`. This manuscript-level index
+preserves institution/shelfmark identity, folio labels and order, CPA text-layer
+identity, image-object provenance, and separate transcription/translation
+review states. Validate it from the backend directory:
+
+```powershell
+python -m app.catalogue_validate validate --manifest ../data/catalogue/manuscripts.jsonl
+```
+
+The initial catalogue seed contains metadata for five identified CPA targets
+and 55 folio/page references. Its image arrays are intentionally empty and all
+transcription placeholders are `not_started`; these are not corpus examples.
+Add image objects only after the corresponding source image is actually
+uploaded, retrieved, checksummed, and mapped to the correct folio and text
+layer. Add line-level records only after line geometry and transcription are
+reviewed. The M6 validator then checks the local image bytes and line-level
+manifest before producing a dataset package.
+
 ## Scope
 
 1. Define a line-level JSONL intake format connecting each transcription line to
