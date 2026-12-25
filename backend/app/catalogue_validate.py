@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 
 
 DEFAULT_SCHEMA = (
@@ -51,7 +51,7 @@ def validate_catalogue(
 ) -> dict[str, Any]:
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
-    validator = Draft202012Validator(schema)
+    validator = Draft202012Validator(schema, format_checker=FormatChecker())
     records = _read_jsonl(manifest_path)
 
     issues: list[str] = []
