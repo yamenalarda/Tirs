@@ -64,3 +64,18 @@ identified CPA targets only. Its page records intentionally have empty `images`
 arrays and transcription placeholders with `status: not_started`; no image bytes
 or transcribed content have been fabricated. Verify every folio-to-image mapping
 before adding image objects or line-level corpus records.
+
+## Validate the catalogue
+
+From the repository root:
+
+```powershell
+python -m app.catalogue_validate validate --manifest data/catalogue/manuscripts.jsonl
+```
+
+Run the command from the `backend/` directory (or set `PYTHONPATH=backend`).
+It validates each record against the Draft 2020-12 schema, then checks global
+identifier uniqueness, page sequence uniqueness per manuscript, image/text
+derivation references, and review-state consistency. It reports missing image
+mappings and unstarted text layers separately; those counts are not errors for
+the initial metadata-only index.
