@@ -59,5 +59,8 @@ not fabricated manuscript records or archival image payloads.
 The line-level HTR intake remains separately defined in
 `../corpus/record.schema.json` and validated by the corpus preparation CLI.
 
-No real manuscript content is included here. Populate records only from source
-material that has been actually inspected and catalogued.
+The initial `manuscripts.jsonl` contains source-grounded catalogue metadata for
+identified CPA targets only. Its page records intentionally have empty `images`
+arrays and transcription placeholders with `status: not_started`; no image bytes
+or transcribed content have been fabricated. Verify every folio-to-image mapping
+before adding image objects or line-level corpus records.
