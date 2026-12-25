@@ -7,6 +7,8 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any
 
+from botocore.config import Config
+
 
 class StorageBackend(ABC):
     backend_name: str
@@ -117,6 +119,10 @@ class BackblazeB2StorageBackend(StorageBackend):
                 aws_access_key_id=access_key,
                 aws_secret_access_key=secret_key,
                 region_name=self.region,
+                config=Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "path"},
+                ),
             )
         self.client = client
 
