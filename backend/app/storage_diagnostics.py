@@ -1,4 +1,4 @@
-"""One-shot, admin-only Backblaze B2 connectivity diagnostic."""
+""""One-shot, admin-only Backblaze B2 connectivity diagnostic."""
 from __future__ import annotations
 
 import os
@@ -32,7 +32,12 @@ def run_storage_diagnostic(
     if os.environ.get("TIRS_ENABLE_STORAGE_DIAGNOSTICS", "").strip().lower() != "true":
         raise HTTPException(status_code=404, detail="Storage diagnostics are disabled")
 
-    storage = get_storage_backend("b2")
+    try:
+        storage = get_storage_backend("b2")
+    except RuntimeError as exc:
+        # Safe to return: configuration errors list variable names, never values.
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
     object_key: str | None = None
     checks = {
         "upload": False,
