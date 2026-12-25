@@ -21,7 +21,11 @@ try {
         $login = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/v1/auth/login" -ContentType "application/json" -Body $loginBody -TimeoutSec 180
     }
     catch {
-        throw "Login failed. Check the email, password, and account status; no credentials were printed."
+        $status = $null
+        if ($_.Exception.Response) {
+            try { $status = [int]$_.Exception.Response.StatusCode } catch { }
+        }
+        throw "Login failed (HTTP $status). Check the email, password, and account status; no credentials were printed."
     }
 }
 finally {
@@ -49,7 +53,31 @@ $login = $null
 
 try {
     Write-Host "Running private Backblaze B2 storage diagnostic..."
-    $result = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/v1/admin/storage/diagnostics" -Headers $headers -TimeoutSec 180
+    try {
+        $result = Invoke-RestMethod -Method Post -Uri "$ApiBase/api/v1/admin/storage/diagnostics" -Headers $headers -TimeoutSec 180
+    }
+    catch {
+        $status = $null
+        $detail = $null
+        if ($_.Exception.Response) {
+            try {
+                $status = [int]$_.Exception.Response.StatusCode
+                $stream = $_.Exception.Response.GetResponseStream()
+                if ($stream) {
+                    $reader = New-Object System.IO.StreamReader($stream)
+                    $body = $reader.ReadToEnd()
+                    $reader.Dispose()
+                    if ($body) {
+                        try { $detail = ($body | ConvertFrom-Json).detail } catch { }
+                    }
+                }
+            } catch { }
+        }
+        if ($detail) {
+            throw "Storage diagnostic failed (HTTP $status): $detail"
+        }
+        throw "Storage diagnostic failed (HTTP $status). Inspect the backend logs; no credentials were printed."
+    }
     $result | ConvertTo-Json -Depth 5
 
     $checks = $result.checks
