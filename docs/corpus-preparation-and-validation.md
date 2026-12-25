@@ -15,6 +15,7 @@ identity, image-object provenance, and separate transcription/translation
 review states. Validate it from the backend directory:
 
 ```powershell
+python -m pip install -r requirements-dev.txt
 python -m app.catalogue_validate validate --manifest ../data/catalogue/manuscripts.jsonl
 ```
 
