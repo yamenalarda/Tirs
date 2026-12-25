@@ -85,3 +85,28 @@ jobs:
           docker run --rm --entrypoint python tirs-htr-ci:latest -c "import importlib.metadata; import kraken; assert importlib.metadata.version('kraken') in ('7.3', '7.3.0'); print('Kraken', importlib.metadata.version('kraken'))"
           docker run --rm --entrypoint ketos tirs-htr-ci:latest train --help
           docker run --rm --entrypoint ketos tirs-htr-ci:latest test --help
+
+  powershell-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse PowerShell operational scripts
+        shell: pwsh
+        run: |
+          $files = @(
+            "scripts/postgres-tools.ps1",
+            "scripts/backup-postgres.ps1",
+            "scripts/restore-postgres.ps1",
+            "scripts/test-b2-storage.ps1"
+          )
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              (Join-Path $PWD $file), [ref]$tokens, [ref]$errors
+            ) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error ($file + ": " + $_.Message) }
+              exit 1
+            }
+          }

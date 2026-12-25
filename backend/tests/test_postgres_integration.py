@@ -1474,3 +1474,79 @@ def test_first_admin_bootstrap_promotes_existing_pending_researcher(postgres_cli
     )
     assert login.status_code == 200
     assert login.json()["user"]["role"] == "admin"
+
+def test_sessions_are_hashed_revoked_and_expire(postgres_client, monkeypatch):
+    from app.auth import _hash_token, password_hasher
+
+    email = "session-security@tirs.example.org"
+    assert postgres_client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": "InitialResearcherPassword123!"},
+    ).status_code == 201
+
+    admin_password = "SessionSecurityAdminPassword123!"
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("TIRS_FIRST_ADMIN_PASSWORD", admin_password)
+    monkeypatch.setattr(
+        sys, "argv",
+        ["admin_cli", "create-first-admin", email, "--password-from-env"],
+    )
+    assert admin_cli.main() == 0
+
+    login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": admin_password},
+    )
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert postgres_client.get("/api/v1/auth/me", headers=headers).status_code == 200
+
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        token_hash = connection.execute(
+            "SELECT token_hash FROM auth_sessions WHERE user_id = %s",
+            (login.json()["user"]["id"],),
+        ).fetchone()[0]
+        assert token_hash == _hash_token(token)
+        assert token not in token_hash
+
+    assert postgres_client.post("/api/v1/auth/logout", headers=headers).status_code == 204
+    assert postgres_client.get("/api/v1/auth/me", headers=headers).status_code == 401
+
+    second_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": admin_password},
+    )
+    assert second_login.status_code == 200
+    expired_headers = {
+        "Authorization": f"Bearer {second_login.json()['access_token']}"
+    }
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        connection.execute(
+            """UPDATE auth_sessions SET expires_at = NOW() - INTERVAL '1 minute'
+               WHERE token_hash = %s""",
+            (_hash_token(second_login.json()["access_token"]),),
+        )
+    assert postgres_client.get(
+        "/api/v1/auth/me", headers=expired_headers
+    ).status_code == 401
+
+    researcher_hash = password_hasher.hash("ActiveResearcherPassword123!")
+    with psycopg.connect(os.environ["DATABASE_URL"]) as connection:
+        connection.execute(
+            """INSERT INTO users (email, password_hash, role, account_status)
+               VALUES ('active-researcher@tirs.example.org', %s, 'researcher', 'active')""",
+            (researcher_hash,),
+        )
+    researcher_login = postgres_client.post(
+        "/api/v1/auth/login",
+        json={"email": "active-researcher@tirs.example.org",
+              "password": "ActiveResearcherPassword123!"},
+    )
+    assert researcher_login.status_code == 200
+    researcher_headers = {
+        "Authorization": f"Bearer {researcher_login.json()['access_token']}"
+    }
+    assert postgres_client.get(
+        "/api/v1/admin/users", headers=researcher_headers
+    ).status_code == 403

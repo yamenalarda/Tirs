@@ -100,6 +100,9 @@ A training run requires a non-empty, reviewed corpus with line-level image/trans
 
 ## Operational release checklist
 
+See the [M16 security and production-readiness checklist](security-and-production-readiness.md) for role-boundary, upload-error, backup/restore, and device QA acceptance tests.
+
+
 - [x] Cloudflare Pages frontend deployed.
 - [x] Render FastAPI service deployed.
 - [x] Pages same-origin API proxy deployed.
