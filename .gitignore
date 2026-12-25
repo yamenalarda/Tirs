@@ -30,6 +30,7 @@ coverage/
 Thumbs.db
 
 # Local databases and runtime data
+backups/
 *.sqlite
 *.sqlite3
 *.db
