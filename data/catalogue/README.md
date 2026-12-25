@@ -71,6 +71,7 @@ From the repository root:
 
 ```powershell
 Set-Location backend
+python -m pip install -r requirements-dev.txt
 python -m app.catalogue_validate validate --manifest ../data/catalogue/manuscripts.jsonl
 ```
 It validates each record against the Draft 2020-12 schema, then checks global
