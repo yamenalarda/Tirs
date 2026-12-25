@@ -70,10 +70,9 @@ before adding image objects or line-level corpus records.
 From the repository root:
 
 ```powershell
-python -m app.catalogue_validate validate --manifest data/catalogue/manuscripts.jsonl
+Set-Location backend
+python -m app.catalogue_validate validate --manifest ../data/catalogue/manuscripts.jsonl
 ```
-
-Run the command from the `backend/` directory (or set `PYTHONPATH=backend`).
 It validates each record against the Draft 2020-12 schema, then checks global
 identifier uniqueness, page sequence uniqueness per manuscript, image/text
 derivation references, and review-state consistency. It reports missing image
