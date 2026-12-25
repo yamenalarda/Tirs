@@ -49,7 +49,7 @@ Relevant automated tests include `test_manuscript_api.py`,
 
 ## Security gaps that remain open
 
-- Per-email login and registration throttles are implemented and covered by PostgreSQL integration tests. They do not replace edge/IP abuse controls, and live abuse monitoring has not been exercised.
+- Per-email login throttling blocks after 8 attempts per 15 minutes (5-minute cooldown); registration blocks after 3 attempts per hour (15-minute cooldown). Successful login clears its bucket. PostgreSQL integration tests cover these controls. They do not replace edge/IP abuse controls, and live abuse monitoring has not been exercised.
 - A production email-delivery and email-verification workflow is not configured.
 - Monitoring and alert response have not been exercised.
 - A backup/restore runbook is provided, but no real restore exercise is recorded.
