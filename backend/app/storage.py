@@ -1,4 +1,4 @@
-"""Private manuscript image storage with local and Backblaze B2 adapters."""
+""""Private manuscript image storage with local and Backblaze B2 adapters."""
 from __future__ import annotations
 
 import os
@@ -93,10 +93,18 @@ class BackblazeB2StorageBackend(StorageBackend):
         access_key = os.environ.get("TIRS_B2_ACCESS_KEY_ID", "").strip()
         secret_key = os.environ.get("TIRS_B2_SECRET_ACCESS_KEY", "").strip()
         self.bucket = os.environ.get("TIRS_B2_BUCKET", "").strip()
-        if not all((self.endpoint_url, self.region, access_key, secret_key, self.bucket)):
+        configured = {
+            "TIRS_B2_ENDPOINT_URL": self.endpoint_url,
+            "TIRS_B2_REGION": self.region,
+            "TIRS_B2_ACCESS_KEY_ID": access_key,
+            "TIRS_B2_SECRET_ACCESS_KEY": secret_key,
+            "TIRS_B2_BUCKET": self.bucket,
+        }
+        missing = [name for name, value in configured.items() if not value]
+        if missing:
+            # Report names only; never include credential values in errors or logs.
             raise RuntimeError(
-                "B2 storage requires TIRS_B2_ENDPOINT_URL, TIRS_B2_REGION, "
-                "TIRS_B2_ACCESS_KEY_ID, TIRS_B2_SECRET_ACCESS_KEY, and TIRS_B2_BUCKET."
+                "B2 storage configuration is missing or empty: " + ", ".join(missing)
             )
         if client is None:
             try:
