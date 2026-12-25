@@ -1,4 +1,4 @@
-""""One-shot, admin-only Backblaze B2 connectivity diagnostic."""
+"""One-shot, admin-only Backblaze B2 connectivity diagnostic."""
 from __future__ import annotations
 
 import os
