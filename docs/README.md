@@ -19,6 +19,9 @@ This index is organized by research capability and project responsibility. The o
 - [TEI P5 scholarly export](scholarly-tei-xml-export.md)
 - [Review provenance and snapshot integrity](review-provenance-and-snapshot-integrity.md)
 
+## Security and recovery
+- [PostgreSQL backup and restore runbook](deployment/postgresql-backup-restore.md)
+
 ## Hosting and operations
 - [Deployment and public demo readiness](deployment-and-public-demo.md)
 - [Backend API hosting](deployment/backend-api-hosting.md)
