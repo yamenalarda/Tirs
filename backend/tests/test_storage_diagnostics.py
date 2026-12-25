@@ -94,3 +94,14 @@ def test_storage_diagnostic_is_disabled_by_default(monkeypatch):
     finally:
         main.app.dependency_overrides.clear()
     assert response.status_code == 404
+
+
+def test_storage_diagnostic_reports_safe_root_cause_type():
+    try:
+        raise RuntimeError("private wrapper message") from TimeoutError("sensitive transport detail")
+    except RuntimeError as exc:
+        detail, error_type, _ = storage_diagnostics._safe_failure("upload", exc)
+
+    assert error_type == "RuntimeError"
+    assert "cause=TimeoutError" in detail
+    assert "sensitive transport detail" not in detail

@@ -28,7 +28,9 @@ def _safe_failure(stage: str, exc: Exception) -> tuple[str, str, int | None]:
     error_code = ""
     http_status: int | None = None
     error_type = type(exc).__name__
+    cause_type = error_type
     while current is not None:
+        cause_type = type(current).__name__
         response = getattr(current, "response", None)
         if isinstance(response, dict):
             error = response.get("Error")
@@ -46,10 +48,10 @@ def _safe_failure(stage: str, exc: Exception) -> tuple[str, str, int | None]:
             http_status = current.code
         current = current.__cause__ or current.__context__
     logger.error(
-        "B2 diagnostic failed: stage=%s error_type=%s error_code=%s http_status=%s",
-        stage, error_type, error_code or "unavailable", http_status or "unavailable",
+        "B2 diagnostic failed: stage=%s error_type=%s cause_type=%s error_code=%s http_status=%s",
+        stage, error_type, cause_type, error_code or "unavailable", http_status or "unavailable",
     )
-    safe_detail = f"B2 diagnostic failed at stage '{stage}' ({error_type}"
+    safe_detail = f"B2 diagnostic failed at stage '{stage}' ({error_type}; cause={cause_type}"
     if error_code:
         safe_detail += f", code={error_code}"
     if http_status:
