@@ -1,6 +1,7 @@
 """One-shot, admin-only Backblaze B2 connectivity diagnostic."""
 from __future__ import annotations
 
+import logging
 import os
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
@@ -11,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.auth import require_roles
 from app.storage import get_storage_backend
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1/admin/storage", tags=["storage diagnostics"])
 
 # A deterministic 1x1 PNG; synthetic test content only, never a manuscript image.
@@ -18,6 +20,41 @@ _SYNTHETIC_PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
     "0000000b49444154789c6360000200000500017a5eab3f0000000049454e44ae426082"
 )
+
+
+def _safe_failure(stage: str, exc: Exception) -> tuple[str, str, int | None]:
+    """Extract only non-secret diagnostic metadata; never log exception text."""
+    current: BaseException | None = exc
+    error_code = ""
+    http_status: int | None = None
+    error_type = type(exc).__name__
+    while current is not None:
+        response = getattr(current, "response", None)
+        if isinstance(response, dict):
+            error = response.get("Error")
+            if isinstance(error, dict):
+                candidate = error.get("Code")
+                if isinstance(candidate, (str, int)):
+                    error_code = str(candidate)[:80]
+            metadata = response.get("ResponseMetadata")
+            if isinstance(metadata, dict) and isinstance(metadata.get("HTTPStatusCode"), int):
+                http_status = metadata["HTTPStatusCode"]
+        code = getattr(current, "code", None)
+        if http_status is None and isinstance(code, int):
+            http_status = code
+        if isinstance(current, HTTPError) and http_status is None:
+            http_status = current.code
+        current = current.__cause__ or current.__context__
+    logger.error(
+        "B2 diagnostic failed: stage=%s error_type=%s error_code=%s http_status=%s",
+        stage, error_type, error_code or "unavailable", http_status or "unavailable",
+    )
+    safe_detail = f"B2 diagnostic failed at stage '{stage}' ({error_type}"
+    if error_code:
+        safe_detail += f", code={error_code}"
+    if http_status:
+        safe_detail += f", HTTP {http_status}"
+    return safe_detail + ").", error_type, http_status
 
 
 @router.post("/diagnostics")
@@ -35,8 +72,8 @@ def run_storage_diagnostic(
     try:
         storage = get_storage_backend("b2")
     except RuntimeError as exc:
-        # Safe to return: configuration errors list variable names, never values.
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        detail, _, _ = _safe_failure("configuration", exc)
+        raise HTTPException(status_code=503, detail=detail) from exc
 
     object_key: str | None = None
     checks = {
@@ -45,48 +82,59 @@ def run_storage_diagnostic(
         "anonymous_access_denied": False,
         "delete": False,
     }
+    failure: tuple[str, Exception] | None = None
+
     try:
-        object_key = storage.put(_SYNTHETIC_PNG, ".png")
-        checks["upload"] = True
-
-        if storage.read(object_key) != _SYNTHETIC_PNG:
-            raise RuntimeError("Synthetic object read-back did not match")
-        checks["read_back_match"] = True
-
-        public_url = (
-            f"{storage.endpoint_url.rstrip('/')}/{quote(storage.bucket, safe='')}/"
-            f"{quote(object_key, safe='/')}"
-        )
         try:
-            with urlopen(Request(public_url, method="GET"), timeout=10) as response:
-                # Any successful anonymous response means the bucket/object is public.
-                response.read(1)
-                checks["anonymous_access_denied"] = False
-        except HTTPError as exc:
-            if exc.code not in {401, 403}:
-                raise RuntimeError("Anonymous B2 access did not return a deny status") from exc
-            checks["anonymous_access_denied"] = True
-        except URLError as exc:
-            raise RuntimeError("Could not verify anonymous B2 access") from exc
-    except Exception as exc:
-        raise HTTPException(
-            status_code=503,
-            detail="Private storage diagnostic failed; inspect backend logs.",
-        ) from exc
+            object_key = storage.put(_SYNTHETIC_PNG, ".png")
+            checks["upload"] = True
+        except Exception as exc:
+            failure = ("upload", exc)
+
+        if failure is None:
+            try:
+                if storage.read(object_key) != _SYNTHETIC_PNG:
+                    raise RuntimeError("Synthetic object read-back did not match")
+                checks["read_back_match"] = True
+            except Exception as exc:
+                failure = ("read_back", exc)
+
+        if failure is None:
+            public_url = (
+                f"{storage.endpoint_url.rstrip('/')}/{quote(storage.bucket, safe='')}/"
+                f"{quote(object_key, safe='/')}"
+            )
+            try:
+                try:
+                    with urlopen(Request(public_url, method="GET"), timeout=10) as response:
+                        response.read(1)
+                        raise RuntimeError("Anonymous read unexpectedly succeeded")
+                except HTTPError as exc:
+                    if exc.code not in {401, 403}:
+                        raise
+                    checks["anonymous_access_denied"] = True
+            except Exception as exc:
+                failure = ("anonymous_access", exc)
     finally:
         if object_key is not None:
             try:
                 storage.delete(object_key)
                 checks["delete"] = True
             except Exception as exc:
-                raise HTTPException(
-                    status_code=503,
-                    detail="Storage diagnostic cleanup failed; inspect backend logs.",
-                ) from exc
+                if failure is None:
+                    failure = ("delete", exc)
+                else:
+                    logger.error(
+                        "B2 diagnostic cleanup also failed: error_type=%s",
+                        type(exc).__name__,
+                    )
 
+    if failure is not None:
+        detail, _, _ = _safe_failure(failure[0], failure[1])
+        raise HTTPException(status_code=503, detail=detail) from failure[1]
     if not all(checks.values()):
         raise HTTPException(
             status_code=503,
-            detail="Private storage diagnostic did not pass every check.",
+            detail="B2 diagnostic did not pass every check; inspect stage results.",
         )
     return {"status": "passed", "checks": checks}
