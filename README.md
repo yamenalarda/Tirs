@@ -86,6 +86,7 @@ The interface defaults to **English** and supports **Arabic**, including right-t
 - The FastAPI backend is deployed on Render at https://tirs-api-z3lj.onrender.com/.
 - PostgreSQL is connected; the live readiness endpoint has returned `{"status":"ready","database":"ok"}`.
 - The private Backblaze B2 bucket and backend configuration are in place. The live upload/read/private-access/delete diagnostic has not yet passed, so M14 is not marked complete.
+- A source-grounded manuscript catalogue now indexes five identified CPA targets and 55 folio/page references; image assets and transcriptions have not yet been added.
 - HTR dataset preparation, isolated Kraken training code, and model-evaluation workflows are present in the repository. A real, reviewed CPA training corpus has not yet been assembled and no CPA model is claimed as trained or validated.
 - The first administrator account and complete authenticated production workflow still require operational verification.
 - Free-tier services may sleep, impose quotas, or change their terms. No paid upgrade or payment card is part of the project plan.

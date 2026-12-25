@@ -163,3 +163,12 @@ def test_missing_dialect_code_is_rejected_from_cpa_corpus(tmp_path: Path):
     _write_manifest(manifest, [record])
     with pytest.raises(CorpusValidationError, match="missing fields.*dialect_code"):
         load_records(manifest)
+
+def test_json_schema_matches_cpa_validator_dialect_gate():
+    schema_path = Path(__file__).resolve().parents[2] / "data" / "corpus" / "record.schema.json"
+    schema = json.loads(schema_path.read_text(encoding="utf-8"))
+    assert "dialect_code" in schema["required"]
+    assert schema["properties"]["dialect_code"]["enum"] == [
+        "cpa", "christian-palestinian-aramaic"
+    ]
+    assert schema["properties"]["dialect_code"]["type"] == "string"
