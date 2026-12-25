@@ -1,4 +1,4 @@
-""""Private manuscript image storage with local and Backblaze B2 adapters."""
+"""Private manuscript image storage with local and Backblaze B2 adapters."""
 from __future__ import annotations
 
 import os
