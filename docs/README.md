@@ -8,6 +8,9 @@ This index is organized by research capability and project responsibility. The o
 - [Corpus preparation and validation](corpus-preparation-and-validation.md)
 - [CPA manuscript source catalogue](cpa-manuscript-source-register.md)
 
+## Catalogue and data preparation
+- [Manuscript catalogue index and curation](../data/catalogue/README.md) — manuscript, page, image, and text-layer organization.
+
 ## Handwriting and language resources
 - [Handwriting recognition workflow](handwriting-recognition-workflow.md)
 - [Dictionary data import and lookup](dictionary-data-import-and-lookup.md)
