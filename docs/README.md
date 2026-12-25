@@ -20,6 +20,7 @@ This index is organized by research capability and project responsibility. The o
 - [Review provenance and snapshot integrity](review-provenance-and-snapshot-integrity.md)
 
 ## Security and recovery
+- [Security and production-readiness checklist](security-and-production-readiness.md) — implemented controls, live acceptance gates, and open security gaps.
 - [PostgreSQL backup and restore runbook](deployment/postgresql-backup-restore.md)
 
 ## Hosting and operations
