@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tirs.example/schemas/manuscript-catalogue-record.schema.json",
+  "title": "Tirs manuscript catalogue record",
+  "description": "A source-grounded manuscript-level index. It stores metadata and references to private image objects; it does not contain image bytes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "manuscript_id",
+    "source",
+    "language_code",
+    "script_code",
+    "dialect_code",
+    "pages"
+  ],
+  "properties": {
+    "manuscript_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "institution",
+        "shelfmark"
+      ],
+      "properties": {
+        "institution": {
+          "type": "string",
+          "minLength": 1
+        },
+        "collection": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "shelfmark": {
+          "type": "string",
+          "minLength": 1
+        },
+        "catalogue_uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri"
+        },
+        "bibliographic_citation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "language_code": {
+      "const": "arc"
+    },
+    "script_code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "dialect_code": {
+      "type": "string",
+      "enum": [
+        "cpa",
+        "christian-palestinian-aramaic"
+      ]
+    },
+    "date_label": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "material": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "support": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "hand_description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "pages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/page"
+      }
+    },
+    "catalogue_notes": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "$defs": {
+    "page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "page_id",
+        "sequence",
+        "page_label",
+        "side",
+        "images",
+        "texts"
+      ],
+      "properties": {
+        "page_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "page_label": {
+          "type": "string",
+          "minLength": 1
+        },
+        "folio_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "side": {
+          "type": "string",
+          "enum": [
+            "recto",
+            "verso",
+            "single",
+            "unknown"
+          ]
+        },
+        "images": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/image"
+          }
+        },
+        "texts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text_unit"
+          }
+        },
+        "page_notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "image_id",
+        "role",
+        "sha256",
+        "media_type",
+        "width_px",
+        "height_px",
+        "storage_key"
+      ],
+      "properties": {
+        "image_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "original",
+            "derivative",
+            "detail",
+            "reference"
+          ]
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-fA-F0-9]{64}$"
+        },
+        "media_type": {
+          "type": "string",
+          "enum": [
+            "image/jpeg",
+            "image/png",
+            "image/tiff",
+            "image/webp"
+          ]
+        },
+        "width_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "storage_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_image_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "processing_notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "text_unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text_id",
+        "kind",
+        "status"
+      ],
+      "properties": {
+        "text_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "original_transcription",
+            "diplomatic_transcription",
+            "normalized_transcription",
+            "transliteration",
+            "translation"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "not_started",
+            "draft",
+            "needs_review",
+            "reviewed",
+            "rejected"
+          ]
+        },
+        "language_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source_reference": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "based_on_text_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "review": {
+          "$ref": "#/$defs/review"
+        }
+      }
+    },
+    "review": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reviewer_id"
+      ],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "approved",
+            "rejected"
+          ]
+        },
+        "reviewer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reviewed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}
