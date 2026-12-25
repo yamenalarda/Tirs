@@ -29,7 +29,7 @@ def _protocol_hint(exc: BaseException) -> str:
     while current is not None:
         if isinstance(current, BadStatusLine):
             line = getattr(current, "line", "")
-            raw = line if isinstance(line, bytes) else str(line).encode("utf-8", "replace")
+            raw = line if isinstance(line, bytes) else str(line).encode("latin-1", "replace")
             if not raw:
                 return "empty_response"
             if raw.startswith(b"HTTP/"):
