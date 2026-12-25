@@ -43,7 +43,7 @@ Relevant automated tests include `test_manuscript_api.py`,
 
 ## Security gaps that remain open
 
-- Login and registration rate limiting/abuse controls are not yet verified.
+- Per-email login and registration throttles are implemented and covered by PostgreSQL integration tests. They do not replace edge/IP abuse controls, and live abuse monitoring has not been exercised.
 - A production email-delivery and email-verification workflow is not configured.
 - Monitoring and alert response have not been exercised.
 - A backup/restore runbook is provided, but no real restore exercise is recorded.
