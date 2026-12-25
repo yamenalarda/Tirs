@@ -44,3 +44,35 @@ def test_manuscript_catalogue_schema_requires_source_and_cpa_scope():
         "original_transcription", "diplomatic_transcription",
         "normalized_transcription", "transliteration", "translation",
     ]
+
+def test_seed_catalogue_contains_only_unimaged_source_grounded_cpa_targets():
+    catalogue_path = (
+        Path(__file__).resolve().parents[2]
+        / "data"
+        / "catalogue"
+        / "manuscripts.jsonl"
+    )
+    records = [
+        json.loads(line)
+        for line in catalogue_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(records) == 5
+    assert len({record["manuscript_id"] for record in records}) == 5
+
+    page_ids = set()
+    page_count = 0
+    for record in records:
+        assert record["research_scope"]["target_language_code"] == "arc"
+        assert record["research_scope"]["target_dialect_code"] == "cpa"
+        for page in record["pages"]:
+            page_count += 1
+            assert page["page_id"] not in page_ids
+            page_ids.add(page["page_id"])
+            assert page["images"] == []
+            assert page["texts"]
+            for text_unit in page["texts"]:
+                assert text_unit["dialect_code"] == "cpa"
+                assert text_unit["status"] == "not_started"
+                assert text_unit["content"] is None
+    assert page_count == 55
