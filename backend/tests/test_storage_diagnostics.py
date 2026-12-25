@@ -111,7 +111,7 @@ def test_bad_status_line_reports_only_safe_protocol_classification():
     from http.client import BadStatusLine
 
     try:
-        raise RuntimeError("private wrapper") from BadStatusLine("\\x16\\x03\\x01secret-response-bytes")
+        raise RuntimeError("private wrapper") from BadStatusLine(chr(0x16) + chr(0x03) + chr(0x01) + "secret-response-bytes")
     except RuntimeError as exc:
         detail, error_type, _ = storage_diagnostics._safe_failure("upload", exc)
 
