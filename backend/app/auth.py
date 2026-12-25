@@ -19,6 +19,92 @@ bearer = HTTPBearer(auto_error=False)
 password_hasher = PasswordHash.recommended()
 SESSION_MINUTES = 30
 
+LOGIN_RATE_LIMIT = 8
+LOGIN_RATE_WINDOW_SECONDS = 900
+LOGIN_RATE_COOLDOWN_SECONDS = 300
+REGISTER_RATE_LIMIT = 3
+REGISTER_RATE_WINDOW_SECONDS = 3600
+REGISTER_RATE_COOLDOWN_SECONDS = 900
+
+
+def _rate_limit_subject_hash(scope: str, subject: str) -> str:
+    normalized = _normal_email(subject)
+    return hashlib.sha256(f"{scope}\\0{normalized}".encode("utf-8")).hexdigest()
+
+
+def _consume_rate_limit(
+    scope: str,
+    subject: str,
+    *,
+    limit: int,
+    window_seconds: int,
+    cooldown_seconds: int,
+) -> int | None:
+    subject_hash = _rate_limit_subject_hash(scope, subject)
+    with _connect() as connection:
+        connection.execute(
+            "DELETE FROM auth_rate_limits WHERE updated_at < NOW() - INTERVAL '7 days'"
+        )
+        row = connection.execute(
+            """
+            INSERT INTO auth_rate_limits
+                (scope, subject_hash, window_started_at, attempts, updated_at)
+            VALUES (%s, %s, NOW(), 1, NOW())
+            ON CONFLICT (scope, subject_hash) DO UPDATE SET
+                window_started_at = CASE
+                    WHEN auth_rate_limits.window_started_at
+                         <= NOW() - (%s * INTERVAL '1 second')
+                      OR auth_rate_limits.blocked_until <= NOW()
+                    THEN NOW()
+                    ELSE auth_rate_limits.window_started_at
+                END,
+                attempts = CASE
+                    WHEN auth_rate_limits.window_started_at
+                         <= NOW() - (%s * INTERVAL '1 second')
+                      OR auth_rate_limits.blocked_until <= NOW()
+                    THEN 1
+                    ELSE auth_rate_limits.attempts + 1
+                END,
+                blocked_until = CASE
+                    WHEN auth_rate_limits.blocked_until > NOW()
+                    THEN auth_rate_limits.blocked_until
+                    WHEN auth_rate_limits.window_started_at
+                         <= NOW() - (%s * INTERVAL '1 second')
+                      OR auth_rate_limits.blocked_until <= NOW()
+                    THEN NULL
+                    WHEN auth_rate_limits.attempts + 1 >= %s
+                    THEN NOW() + (%s * INTERVAL '1 second')
+                    ELSE NULL
+                END,
+                updated_at = NOW()
+            RETURNING blocked_until
+            """,
+            (scope, subject_hash, window_seconds, window_seconds,
+             window_seconds, limit, cooldown_seconds),
+        ).fetchone()
+    blocked_until = row["blocked_until"]
+    if blocked_until is None:
+        return None
+    retry_after = int((blocked_until - datetime.now(timezone.utc)).total_seconds()) + 1
+    return max(1, retry_after)
+
+
+def _clear_rate_limit(connection, scope: str, subject: str) -> None:
+    connection.execute(
+        "DELETE FROM auth_rate_limits WHERE scope = %s AND subject_hash = %s",
+        (scope, _rate_limit_subject_hash(scope, subject)),
+    )
+
+
+def _raise_rate_limited(retry_after: int) -> None:
+    raise HTTPException(
+        status_code=429,
+        detail="Too many attempts. Try again later.",
+        headers={"Retry-After": str(retry_after)},
+    )
+
+
+
 
 def _connect():
     import os
@@ -128,6 +214,13 @@ def _issue_session(connection, user_id: int) -> str:
 def register(payload: RegisterInput) -> dict[str, str]:
     _validate_password(payload.password)
     email = _normal_email(str(payload.email))
+    retry_after = _consume_rate_limit(
+        "register", email, limit=REGISTER_RATE_LIMIT,
+        window_seconds=REGISTER_RATE_WINDOW_SECONDS,
+        cooldown_seconds=REGISTER_RATE_COOLDOWN_SECONDS,
+    )
+    if retry_after is not None:
+        _raise_rate_limited(retry_after)
     password_hash = password_hasher.hash(payload.password)
     try:
         with _connect() as connection:
@@ -149,6 +242,13 @@ def register(payload: RegisterInput) -> dict[str, str]:
 @router.post("/auth/login")
 def login(payload: LoginInput) -> dict[str, Any]:
     email = _normal_email(str(payload.email))
+    retry_after = _consume_rate_limit(
+        "login", email, limit=LOGIN_RATE_LIMIT,
+        window_seconds=LOGIN_RATE_WINDOW_SECONDS,
+        cooldown_seconds=LOGIN_RATE_COOLDOWN_SECONDS,
+    )
+    if retry_after is not None:
+        _raise_rate_limited(retry_after)
     with _connect() as connection:
         user = connection.execute(
             "SELECT id, email, password_hash, role, account_status FROM users WHERE lower(email) = %s",
@@ -166,6 +266,7 @@ def login(payload: LoginInput) -> dict[str, Any]:
         with connection.cursor() as cursor:
             _audit(cursor, user["id"], "auth.session_created", user["id"],
                    {"role": user["role"], "expires_in_minutes": SESSION_MINUTES})
+            _clear_rate_limit(connection, "login", email)
     return {"access_token": token, "token_type": "bearer",
             "expires_in": SESSION_MINUTES * 60,
             "user": {"id": user["id"], "email": user["email"], "role": user["role"]}}
