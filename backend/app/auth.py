@@ -29,7 +29,7 @@ REGISTER_RATE_COOLDOWN_SECONDS = 900
 
 def _rate_limit_subject_hash(scope: str, subject: str) -> str:
     normalized = _normal_email(subject)
-    return hashlib.sha256(f"{scope}\\0{normalized}".encode("utf-8")).hexdigest()
+    return hashlib.sha256(f"{scope}:{normalized}".encode("utf-8")).hexdigest()
 
 
 def _consume_rate_limit(
