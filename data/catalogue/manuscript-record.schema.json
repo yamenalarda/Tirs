@@ -2,15 +2,13 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://tirs.example/schemas/manuscript-catalogue-record.schema.json",
   "title": "Tirs manuscript catalogue record",
-  "description": "A source-grounded manuscript-level index. It stores metadata and references to private image objects; it does not contain image bytes.",
+  "description": "A source-grounded manuscript-level index. It stores CPA research metadata and references to private image objects; it does not contain image bytes.",
   "type": "object",
   "additionalProperties": false,
   "required": [
     "manuscript_id",
     "source",
-    "language_code",
-    "script_code",
-    "dialect_code",
+    "research_scope",
     "pages"
   ],
   "properties": {
@@ -61,19 +59,35 @@
         "null"
       ]
     },
-    "language_code": {
-      "const": "arc"
-    },
-    "script_code": {
-      "type": "string",
-      "minLength": 1
-    },
-    "dialect_code": {
-      "type": "string",
-      "enum": [
-        "cpa",
-        "christian-palestinian-aramaic"
-      ]
+    "research_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_language_code",
+        "target_dialect_code",
+        "target_layer_position"
+      ],
+      "properties": {
+        "target_language_code": {
+          "const": "arc"
+        },
+        "target_dialect_code": {
+          "type": "string",
+          "enum": [
+            "cpa",
+            "christian-palestinian-aramaic"
+          ]
+        },
+        "target_layer_position": {
+          "type": "string",
+          "enum": [
+            "undertext",
+            "surface",
+            "overtext",
+            "unknown"
+          ]
+        }
+      }
     },
     "date_label": {
       "type": [
@@ -244,7 +258,9 @@
       "required": [
         "text_id",
         "kind",
-        "status"
+        "status",
+        "layer_position",
+        "dialect_code"
       ],
       "properties": {
         "text_id": {
@@ -271,7 +287,38 @@
             "rejected"
           ]
         },
+        "layer_position": {
+          "type": "string",
+          "enum": [
+            "undertext",
+            "surface",
+            "overtext",
+            "unknown"
+          ]
+        },
+        "dialect_code": {
+          "type": "string",
+          "enum": [
+            "cpa",
+            "christian-palestinian-aramaic"
+          ]
+        },
         "language_code": {
+          "const": "arc"
+        },
+        "script_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "layer_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "work_title": {
           "type": [
             "string",
             "null"
@@ -287,7 +334,8 @@
           "type": [
             "string",
             "null"
-          ]
+          ],
+          "format": "uri"
         },
         "based_on_text_id": {
           "type": [
