@@ -104,7 +104,7 @@ class BackblazeB2StorageBackend(StorageBackend):
         if missing:
             # Report names only; never include credential values in errors or logs.
             raise RuntimeError(
-                "B2 storage configuration is missing or empty: " + ", ".join(missing)
+                "B2 storage requires complete configuration; missing or empty: " + ", ".join(missing)
             )
         if client is None:
             try:
