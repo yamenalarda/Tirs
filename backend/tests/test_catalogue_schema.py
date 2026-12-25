@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 
-def test_manuscript_catalogue_schema_requires_source_and_cpa_identity():
+def test_manuscript_catalogue_schema_requires_source_and_cpa_scope():
     schema_path = (
         Path(__file__).resolve().parents[2]
         / "data"
@@ -14,11 +14,14 @@ def test_manuscript_catalogue_schema_requires_source_and_cpa_identity():
     schema = json.loads(schema_path.read_text(encoding="utf-8"))
 
     assert set(schema["required"]) >= {
-        "manuscript_id", "source", "language_code", "script_code",
-        "dialect_code", "pages",
+        "manuscript_id", "source", "research_scope", "pages"
     }
-    assert schema["properties"]["language_code"]["const"] == "arc"
-    assert schema["properties"]["dialect_code"]["enum"] == [
+    scope = schema["properties"]["research_scope"]["required"]
+    assert set(scope) >= {
+        "target_language_code", "target_dialect_code", "target_layer_position"
+    }
+    assert schema["properties"]["research_scope"]["properties"]["target_language_code"]["const"] == "arc"
+    assert schema["properties"]["research_scope"]["properties"]["target_dialect_code"]["enum"] == [
         "cpa", "christian-palestinian-aramaic"
     ]
     page = schema["$defs"]["page"]
@@ -31,7 +34,12 @@ def test_manuscript_catalogue_schema_requires_source_and_cpa_identity():
         "height_px", "storage_key",
     }
     text = schema["$defs"]["text_unit"]
-    assert set(text["required"]) >= {"text_id", "kind", "status"}
+    assert set(text["required"]) >= {
+        "text_id", "kind", "status", "layer_position", "dialect_code"
+    }
+    assert text["properties"]["dialect_code"]["enum"] == [
+        "cpa", "christian-palestinian-aramaic"
+    ]
     assert text["properties"]["kind"]["enum"] == [
         "original_transcription", "diplomatic_transcription",
         "normalized_transcription", "transliteration", "translation",
