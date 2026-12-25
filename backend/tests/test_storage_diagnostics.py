@@ -94,3 +94,32 @@ def test_storage_diagnostic_is_disabled_by_default(monkeypatch):
     finally:
         main.app.dependency_overrides.clear()
     assert response.status_code == 404
+
+
+def test_storage_diagnostic_reports_safe_upload_error_code(monkeypatch):
+    class ProviderError(Exception):
+        response = {
+            "Error": {"Code": "AccessDenied", "Message": "must never be returned"},
+            "ResponseMetadata": {"HTTPStatusCode": 403},
+        }
+
+    class FailingStorage(FakeDiagnosticStorage):
+        def put(self, content, suffix):
+            raise RuntimeError("Could not write manuscript image to Backblaze B2.") from ProviderError()
+
+    storage = FailingStorage()
+    monkeypatch.setenv("TIRS_ENABLE_STORAGE_DIAGNOSTICS", "true")
+    monkeypatch.setattr(storage_diagnostics, "get_storage_backend", lambda name: storage)
+    main.app.dependency_overrides[current_user] = _admin
+    try:
+        response = TestClient(main.app).post("/api/v1/admin/storage/diagnostics")
+    finally:
+        main.app.dependency_overrides.clear()
+
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert "upload" in detail
+    assert "AccessDenied" in detail
+    assert "HTTP 403" in detail
+    assert "must never be returned" not in detail
+    assert storage.deleted is False
